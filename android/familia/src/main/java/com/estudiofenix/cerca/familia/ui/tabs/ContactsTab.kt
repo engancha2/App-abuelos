@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
@@ -146,6 +149,32 @@ fun ContactsTab(vm: SeniorViewModel) {
         }
     }
 
+    // Foto para un contacto de SU agenda (no del inicio): se sube y su móvil la guarda en ese contacto
+    var bookPhotoFor by rememberSaveable { mutableStateOf<String?>(null) }   // clave del contacto
+    val pickBookPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val key = bookPhotoFor
+        bookPhotoFor = null
+        if (uri == null || key == null) return@rememberLauncherForActivityResult
+        uploading = uploading + "book:$key"
+        vm.launch {
+            try {
+                val jpeg = contactPhotoJpeg(context.applicationContext, uri)
+                val path = FamilyApi.uploadPhoto(vm.seniorId, jpeg)
+                val r = FamilyApi.setBookPhoto(vm.seniorId, key, path)
+                vm.reload()
+                vm.toast(
+                    when {
+                        r.needsUpdate -> "Foto guardada. Le saldrá en su móvil cuando tenga la versión nueva de Grandpa."
+                        r.live -> "Foto puesta en su agenda"
+                        else -> "Foto guardada: se le pondrá en cuanto su móvil se conecte"
+                    },
+                )
+            } finally {
+                uploading = uploading - "book:$key"
+            }
+        }
+    }
+
     // "Elegir de mi agenda": el selector de teléfonos de Android. Da permiso para leer solo esa fila,
     // así que no hace falta pedir acceso a toda la agenda. Rellena el formulario para revisarlo.
     val pickFromAgenda = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -235,11 +264,25 @@ fun ContactsTab(vm: SeniorViewModel) {
                 updatedAt = detail.phoneBookAt,
                 contactsAllowed = detail.status?.contactsAllowed,
                 favorites = contacts,
+                hidden = draft.hiddenContacts.toSet(),
                 full = full,
+                uploading = uploading,
                 onAdd = { entry ->
                     form = ContactForm(name = entry.name.trim().take(MAX_NAME), phone = entry.numbers.first(), options = entry.numbers)
                 },
                 // Sin el permiso de modificar contactos en su móvil no se puede (versiones viejas: no se sabe, se deja)
+                onPhoto = if (detail.status?.contactsWritable == false) null else ({ entry ->
+                    bookPhotoFor = entry.key
+                    pickBookPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }),
+                onHide = { entry ->
+                    vm.edit { cfg -> cfg.copy(hiddenContacts = (cfg.hiddenContacts + entry.numbers.mapNotNull { Phone.matchKey(it) }).distinct()) }
+                    vm.toast("${entry.name} oculto. Pulsa «Guardar y enviar» para que deje de salirle.")
+                },
+                onShow = { entry ->
+                    val keys = entry.numbers.mapNotNull { Phone.matchKey(it) }.toSet()
+                    vm.edit { cfg -> cfg.copy(hiddenContacts = cfg.hiddenContacts.filter { it !in keys }) }
+                },
                 onDelete = if (detail.status?.contactsWritable == false) null else ({ deletingBook = it }),
             )
         }
@@ -263,7 +306,13 @@ fun ContactsTab(vm: SeniorViewModel) {
                         if (key != null) vm.launch {
                             val r = FamilyApi.deleteBookContact(vm.seniorId, key)
                             vm.reload()
-                            vm.toast(if (r.live) "${entry.name} borrado de su agenda" else "Se borrará de su agenda en cuanto su móvil se conecte")
+                            vm.toast(
+                                when {
+                                    r.needsUpdate -> "Se borrará cuando su móvil tenga la versión nueva de Grandpa"
+                                    r.live -> "${entry.name} borrado de su agenda"
+                                    else -> "Se borrará de su agenda en cuanto su móvil se conecte"
+                                },
+                            )
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -413,8 +462,9 @@ private fun ContactAction(text: String, onClick: () -> Unit, enabled: Boolean = 
 }
 
 /**
- * «Su agenda»: los contactos guardados en su móvil que aún no están en el inicio. Con «Al inicio» se abre el
- * formulario ya relleno; después se le pone la foto como a cualquier otro.
+ * «Su agenda»: los contactos guardados en su móvil. Se pueden pasar al inicio, ponerles foto (se guarda en el
+ * contacto de su móvil), ocultarlos en su pantalla «Contactos» (los de la operadora, por ejemplo, que a veces no
+ * se pueden borrar) o borrarlos de su agenda. Los ocultos van al final, para poder volver a mostrarlos.
  */
 @Composable
 private fun PhoneBookSection(
@@ -422,8 +472,13 @@ private fun PhoneBookSection(
     updatedAt: Long?,
     contactsAllowed: Boolean?,
     favorites: List<Contact>,
+    hidden: Set<String>,
     full: Boolean,
+    uploading: Set<String>,
     onAdd: (BookContact) -> Unit,
+    onPhoto: ((BookContact) -> Unit)?,
+    onHide: (BookContact) -> Unit,
+    onShow: (BookContact) -> Unit,
     onDelete: ((BookContact) -> Unit)?,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -440,15 +495,17 @@ private fun PhoneBookSection(
             )
             book.isEmpty() -> Hint("En su móvil no hay ningún contacto guardado.")
             else -> {
+                fun isHidden(e: BookContact) = e.numbers.any { Phone.matchKey(it) in hidden }
                 val favoriteKeys = favorites.mapNotNull { Phone.matchKey(it.phone) }.toSet()
-                val pending = book.filter { e -> e.numbers.none { Phone.matchKey(it) in favoriteKeys } }
+                val pending = book.filter { e -> !isHidden(e) && e.numbers.none { Phone.matchKey(it) in favoriteKeys } }
+                val hiddenEntries = book.filter(::isHidden)
                 val needle = normalize(query)
                 val shown = if (needle.isEmpty()) pending else pending.filter { e ->
                     normalize(e.name).contains(needle) || e.numbers.any { it.filter(Char::isDigit).contains(needle.filter(Char::isDigit).ifEmpty { "-" }) }
                 }
                 Hint(
                     "Los ${book.size} contactos de su móvil (actualizada ${ago(updatedAt)}). Pasa al inicio a quien " +
-                        "más llama y ponle una foto: así lo reconoce enseguida.",
+                        "más llama, ponle una foto u oculta los que sobran (⋮).",
                 )
                 if (pending.size > 8) OutlinedTextField(
                     value = query,
@@ -458,45 +515,80 @@ private fun PhoneBookSection(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 when {
-                    pending.isEmpty() -> Hint("Todos sus contactos ya están en el inicio.")
+                    pending.isEmpty() -> Hint("Todos sus contactos ya están en el inicio o ocultos.")
                     shown.isEmpty() -> Hint("No hay nadie así en su agenda.")
                 }
                 shown.take(BOOK_SHOWN).forEach { entry ->
                     BookRow(
-                        entry, enabled = !full, onAdd = { onAdd(entry) },
-                        // Sin clave (su móvil tiene una versión vieja) no se puede borrar
-                        onDelete = if (onDelete != null && entry.key != null) ({ onDelete(entry) }) else null,
+                        entry, uploading = entry.key != null && "book:${entry.key}" in uploading,
+                        primary = "Al inicio" to { onAdd(entry) }, primaryEnabled = !full,
+                        menu = buildList {
+                            // Sin clave (su móvil tiene una versión vieja) no se puede tocar el contacto en su móvil
+                            if (onPhoto != null && entry.key != null) add("Poner foto" to { onPhoto(entry) })
+                            add("Ocultar en su móvil" to { onHide(entry) })
+                            if (onDelete != null && entry.key != null) add("Borrar de su agenda…" to { onDelete(entry) })
+                        },
                     )
                 }
                 if (shown.size > BOOK_SHOWN) Hint("Y ${shown.size - BOOK_SHOWN} más: búscalos por el nombre.")
+                if (hiddenEntries.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Ocultos en su móvil (${hiddenEntries.size})", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Hint("No le salen en «Contactos». Siguen en su móvil: puedes volver a mostrarlos.")
+                    hiddenEntries.forEach { entry ->
+                        BookRow(entry, uploading = false, primary = "Mostrar" to { onShow(entry) }, primaryEnabled = true, menu = emptyList())
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BookRow(entry: BookContact, enabled: Boolean, onAdd: () -> Unit, onDelete: (() -> Unit)?) {
+private fun BookRow(
+    entry: BookContact,
+    uploading: Boolean,
+    primary: Pair<String, () -> Unit>,
+    primaryEnabled: Boolean,
+    menu: List<Pair<String, () -> Unit>>,
+) {
+    var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
-        ) { Text(initial(entry.name), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+        ) {
+            Text(initial(entry.name), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            if (entry.photo != null) AsyncImage(
+                model = FamilyApi.photoUrl(entry.photo), contentDescription = null,
+                contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize(),
+            )
+            if (uploading) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(entry.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurface)
-            Text(entry.numbers.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                entry.numbers.joinToString(" · ") + if (entry.photo == null && entry.hasPhoto == true) " · con foto" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         Spacer(Modifier.width(8.dp))
-        OutlinedButton(onClick = onAdd, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-            Text("Al inicio")
+        OutlinedButton(onClick = primary.second, enabled = primaryEnabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+            Text(primary.first)
         }
-        if (onDelete != null) TextButton(
-            onClick = onDelete,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        ) { Text("Borrar") }
+        if (menu.isNotEmpty()) Box {
+            IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Más opciones de ${entry.name}" }) {
+                Text("⋮", style = MaterialTheme.typography.titleLarge)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                menu.forEach { (text, action) -> DropdownMenuItem(text = { Text(text) }, onClick = { open = false; action() }) }
+            }
+        }
     }
 }
 

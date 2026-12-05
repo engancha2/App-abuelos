@@ -20,9 +20,9 @@ server/    Backend Node (Fastify + SQLite) + panel web de la familia, listo para
 - Asistente de configuración con los pasos específicos de Xiaomi/HyperOS (autoinicio, batería sin restricciones, pantalla de bloqueo, ventanas emergentes).
 
 **Panel web de la familia**
-- Mapa con la última posición, recorrido y botón «¿Dónde está ahora?» (respuesta en segundos por WebSocket).
+- Mapa con la última posición, recorrido, botón «¿Dónde está ahora?» (respuesta en segundos por WebSocket) y «Llévame hasta allí» (la ruta en Google Maps).
 - Contactos con foto (se recortan y reducen en el navegador), orden, WhatsApp y contacto de SOS.
-- «Su agenda»: los contactos guardados en su móvil (nombre y números), para pasarlos al inicio con un toque y ponerles foto, o borrarlos de su agenda.
+- «Su agenda»: los contactos guardados en su móvil (nombre y números), para pasarlos al inicio con un toque, ponerles foto (se guarda en el contacto de su móvil), ocultarlos en su pantalla «Contactos» (los de la operadora, que a veces no se pueden borrar) o borrarlos de su agenda.
 - Apps: en qué orden salen en «Aplicaciones», carpetas, cuáles se bloquean y desinstalar las que sobran (Android pregunta en su móvil y alguien tiene que aceptar; las de fábrica solo se pueden bloquear).
 - Filtro de llamadas, modo de ubicación, zonas (tocando el mapa), tamaño de letra, alto contraste, PIN.
 - Varios familiares por persona, notificaciones push en el navegador (instalable como PWA).

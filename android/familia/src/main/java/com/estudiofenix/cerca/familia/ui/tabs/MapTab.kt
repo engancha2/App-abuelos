@@ -219,6 +219,11 @@ fun MapTab(vm: SeniorViewModel) {
                 if (locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text("¿Dónde está ahora?")
             }
+            // Ir hasta donde está: la ruta en Google Maps (o la app de mapas que haya) desde donde estés tú
+            if (last != null) OutlinedButton(
+                onClick = { if (!openDirections(context, last, detail.name)) vm.toast("No hay ninguna app de mapas ni navegador en este móvil") },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("🧭  Llévame hasta allí") }
         }
 
         // ---- El mapa
@@ -236,13 +241,6 @@ fun MapTab(vm: SeniorViewModel) {
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
                 ) { Text("◎ Centrar") }
             }
-        }
-
-        if (last != null) {
-            OutlinedButton(
-                onClick = { if (!openDirections(context, last, detail.name)) vm.toast("No hay ninguna app de mapas ni navegador en este móvil") },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Cómo llegar") }
         }
 
         // ---- Recorrido (de pago: sin plan, solo la última posición)
@@ -297,13 +295,16 @@ private fun BatteryPill(battery: Int, charging: Boolean) {
 }
 
 /**
- * "Cómo llegar": abre la app de mapas del móvil (Google Maps u otra) en su última posición; desde ahí se piden
- * las indicaciones. Si no hay ninguna, Google Maps en el navegador. Devuelve false si no se ha podido abrir nada.
+ * "Llévame hasta allí": la ruta hasta su última posición en Google Maps (eliges a pie, en coche…). Sin Google
+ * Maps, otra app de mapas en ese punto; si no hay ninguna, Google Maps en el navegador. false si no se ha podido.
  */
 private fun openDirections(context: Context, p: LocationPoint, name: String): Boolean {
     val ll = String.format(Locale.US, "%.6f,%.6f", p.lat, p.lng)
     val label = Uri.encode(name.filterNot { it == '(' || it == ')' })
-    return listOf("geo:$ll?q=$ll($label)", "https://www.google.com/maps/dir/?api=1&destination=$ll").any { uri ->
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }.isSuccess
-    }
+    val route = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$ll")
+    return listOf(
+        Intent(Intent.ACTION_VIEW, route).setPackage("com.google.android.apps.maps"),
+        Intent(Intent.ACTION_VIEW, Uri.parse("geo:$ll?q=$ll($label)")),
+        Intent(Intent.ACTION_VIEW, route),
+    ).any { intent -> runCatching { context.startActivity(intent) }.isSuccess }
 }

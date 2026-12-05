@@ -279,7 +279,7 @@ class CercaService : LifecycleService() {
                         Ringer.preview(applicationContext, msg.ringtone ?: Store.config.value.calls.ringtone)
                     }
                     // Órdenes de la familia: desinstalar una app, borrar un contacto de la agenda
-                    "uninstall", "deleteContact" -> lifecycleScope.launch {
+                    "uninstall", "deleteContact", "setContactPhoto" -> lifecycleScope.launch {
                         if (Commands.run(applicationContext, listOf(msg))) Sync.syncNow(applicationContext)
                     }
                     "config", "hello" -> {

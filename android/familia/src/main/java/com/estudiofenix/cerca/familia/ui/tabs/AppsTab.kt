@@ -334,8 +334,11 @@ fun AppsTab(vm: SeniorViewModel) {
                         vm.launch {
                             val r = FamilyApi.uninstall(vm.seniorId, app.pkg)
                             vm.toast(
-                                if (r.live) "En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar»."
-                                else "Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte.",
+                                when {
+                                    r.needsUpdate -> "Le saldrá la pregunta cuando su móvil tenga la versión nueva de Grandpa."
+                                    r.live -> "En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar»."
+                                    else -> "Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte."
+                                },
                             )
                         }
                     },

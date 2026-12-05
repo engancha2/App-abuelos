@@ -353,6 +353,8 @@ async function tabMap(el) {
     <div class="card row">
       <div class="grow" id="mapstatus"></div>
       <button class="btn primary" id="locate">¿Dónde está ahora?</button>
+      <!-- Ir hasta donde está: la ruta en Google Maps desde donde estés (en el móvil abre la app de Maps) -->
+      <a class="btn" id="directions" target="_blank" rel="noopener" hidden>🧭 Llévame hasta allí</a>
     </div>
     ${problem ? `<div class="card"><b class="warn">${esc(problem)}</b></div>` : ''}
     <div id="map" class="map"></div>
@@ -387,6 +389,9 @@ async function tabMap(el) {
       <div class="muted" style="font-size:.9rem">${last ? `Última posición ${ago(last.ts)}${last.accuracy ? ` · ±${Math.round(last.accuracy)} m` : ''}` : 'Aún no hay posiciones'}</div>`;
     track?.remove();
     track = pts.length > 1 ? L.polyline(pts.map((p) => [p.lat, p.lng]), { color: '#d9822b', weight: 3, opacity: 0.7 }).addTo(map) : null;
+    const go = $('#directions');
+    go.hidden = !last;
+    if (last) go.href = `https://www.google.com/maps/dir/?api=1&destination=${last.lat.toFixed(6)},${last.lng.toFixed(6)}`;
     if (last) {
       const ll = [last.lat, last.lng];
       if (!marker) marker = L.marker(ll).addTo(map); else marker.setLatLng(ll);
@@ -550,35 +555,71 @@ function renderBook(el, query = '') {
   } else if (!book.length) {
     body = '<p class="hint">En su móvil no hay ningún contacto guardado.</p>';
   } else {
+    // Ocultos: no le salen en «Contactos» (los de la operadora, por ejemplo, que a veces no se pueden borrar)
+    const hidden = new Set(state.draft.hiddenContacts ?? []);
+    const isHidden = (e) => e.numbers.some((n) => hidden.has(phoneKey(n)));
     const favs = new Set(state.draft.contacts.map((c) => phoneKey(c.phone)).filter(Boolean));
-    const pending = book.filter((e) => !e.numbers.some((n) => favs.has(phoneKey(n))));
+    const pending = book.filter((e) => !isHidden(e) && !e.numbers.some((n) => favs.has(phoneKey(n))));
+    const hiddenEntries = book.filter(isHidden);
     const q = fold(query);
     const qDigits = q.replace(/\D/g, '');
     const shown = q ? pending.filter((e) => fold(e.name).includes(q) || (qDigits && e.numbers.some((n) => n.replace(/\D/g, '').includes(qDigits)))) : pending;
     const full = state.draft.contacts.length >= 12;
+    const writable = s.status?.contactsWritable !== false;
+    const avatar = (e) => (e.photo ? `<img class="avatar" src="${esc(e.photo)}" alt="">` : `<span class="avatar">${esc(e.name[0] ?? '?')}</span>`);
     body = `
-      <p class="hint">Los ${book.length} contactos de su móvil (actualizada ${esc(ago(s.phoneBookAt))}). Pasa al inicio a quien más llama y ponle una foto: así lo reconoce enseguida.</p>
+      <p class="hint">Los ${book.length} contactos de su móvil (actualizada ${esc(ago(s.phoneBookAt))}). Pasa al inicio a quien más llama, ponle una foto (se guarda en su móvil) u oculta los que sobran.</p>
       ${pending.length > 8 ? `<label class="field"><span>Buscar en su agenda</span><input id="bookq" type="search" maxlength="40" value="${esc(query)}"></label>` : ''}
-      ${!pending.length ? '<p class="hint">Todos sus contactos ya están en el inicio.</p>' : !shown.length ? '<p class="hint">No hay nadie así en su agenda.</p>' : ''}
+      ${!pending.length ? '<p class="hint">Todos sus contactos ya están en el inicio u ocultos.</p>' : !shown.length ? '<p class="hint">No hay nadie así en su agenda.</p>' : ''}
       <div id="booklist">
         ${shown.slice(0, BOOK_SHOWN).map((e, i) => `
-          <div class="contact" style="margin-top:10px">
-            <span class="avatar">${esc(e.name[0] ?? '?')}</span>
-            <div class="grow"><b>${esc(e.name)}</b><div class="muted">${e.numbers.map(esc).join(' · ')}</div></div>
+          <div class="contact" style="margin-top:10px;flex-wrap:wrap">
+            ${avatar(e)}
+            <div class="grow"><b>${esc(e.name)}</b><div class="muted">${e.numbers.map(esc).join(' · ')}${!e.photo && e.hasPhoto ? ' · con foto' : ''}</div></div>
             ${e.numbers.map((n, j) => `<button class="btn small" data-book="${i}" data-num="${j}" ${full ? 'disabled' : ''}>${e.numbers.length > 1 ? `＋ ${esc(n)}` : 'Al inicio'}</button>`).join('')}
-            ${e.key && s.status?.contactsWritable !== false ? `<button class="btn small danger" data-delbook="${i}">Borrar</button>` : ''}
+            ${e.key && writable ? `<label class="btn small">Foto<input type="file" accept="image/*" data-bookphoto="${i}" hidden></label>` : ''}
+            <button class="btn small" data-hide="${i}">Ocultar</button>
+            ${e.key && writable ? `<button class="btn small danger" data-delbook="${i}">Borrar</button>` : ''}
           </div>`).join('')}
       </div>
-      ${shown.length > BOOK_SHOWN ? `<p class="hint">Y ${shown.length - BOOK_SHOWN} más: búscalos por el nombre.</p>` : ''}`;
+      ${shown.length > BOOK_SHOWN ? `<p class="hint">Y ${shown.length - BOOK_SHOWN} más: búscalos por el nombre.</p>` : ''}
+      ${hiddenEntries.length ? `
+        <h3 style="margin:18px 0 4px">Ocultos en su móvil (${hiddenEntries.length})</h3>
+        <p class="hint" style="margin-top:0">No le salen en «Contactos». Siguen en su móvil: puedes volver a mostrarlos.</p>
+        ${hiddenEntries.map((e, i) => `
+          <div class="contact" style="margin-top:8px">
+            ${avatar(e)}
+            <div class="grow"><b>${esc(e.name)}</b><div class="muted">${e.numbers.map(esc).join(' · ')}</div></div>
+            <button class="btn small" data-show="${i}">Mostrar</button>
+          </div>`).join('')}` : ''}`;
+
+    // Mensaje después de una orden a su móvil
+    const sent = (r, live, later) => toast(r.needsUpdate ? 'Se hará cuando su móvil tenga la versión nueva de Grandpa' : r.live ? live : later);
+
     box.onclick = async (ev) => {
+      const hide = ev.target.closest('[data-hide]');
+      if (hide) {
+        const e = shown[Number(hide.dataset.hide)];
+        change((d) => { d.hiddenContacts = [...new Set([...(d.hiddenContacts ?? []), ...e.numbers.map(phoneKey).filter(Boolean)])]; });
+        toast(`${e.name} oculto. Guarda los cambios para que deje de salirle.`);
+        renderBook(el, query);
+        return;
+      }
+      const show = ev.target.closest('[data-show]');
+      if (show) {
+        const keys = new Set(hiddenEntries[Number(show.dataset.show)].numbers.map(phoneKey));
+        change((d) => { d.hiddenContacts = (d.hiddenContacts ?? []).filter((k) => !keys.has(k)); });
+        renderBook(el, query);
+        return;
+      }
       const del = ev.target.closest('[data-delbook]');
       if (del) {
         // Borrar de la agenda de su móvil (no de los contactos del inicio)
         const e = shown[Number(del.dataset.delbook)];
-        if (!confirm(`¿Borrar a ${e.name} de la agenda de su móvil?\n\nTambién de su cuenta de Google, si la tiene sincronizada. No se puede deshacer.`)) return;
+        if (!confirm(`¿Borrar a ${e.name} de la agenda de su móvil?\n\nTambién de su cuenta de Google, si la tiene sincronizada. No se puede deshacer.\nSi es de la operadora y no se deja borrar, usa «Ocultar».`)) return;
         try {
           const r = await api('POST', `/api/seniors/${s.id}/phonebook/delete`, { key: e.key });
-          toast(r.live ? `${e.name} borrado de su agenda` : 'Se borrará de su agenda en cuanto su móvil se conecte');
+          sent(r, `${e.name} borrado de su agenda`, 'Se borrará de su agenda en cuanto su móvil se conecte');
           await reloadSenior();
           renderBook(el, query);
         } catch (err) { toast(err.message, true); }
@@ -594,6 +635,21 @@ function renderBook(el, query = '') {
       $('#ccancel').hidden = false;
       f.scrollIntoView({ behavior: 'smooth' });
       f.name.focus();
+    };
+    // Foto para un contacto de su agenda: se sube recortada y su móvil la guarda en el contacto
+    box.onchange = async (ev) => {
+      const input = ev.target.closest('[data-bookphoto]');
+      if (!input?.files?.[0]) return;
+      const e = shown[Number(input.dataset.bookphoto)];
+      try {
+        const fd = new FormData();
+        fd.append('photo', await resizeImage(input.files[0], 512), 'photo.jpg');
+        const { photo } = await api('POST', `/api/seniors/${s.id}/photo`, fd);
+        const r = await api('POST', `/api/seniors/${s.id}/phonebook/photo`, { key: e.key, photo });
+        sent(r, `Foto puesta a ${e.name} en su agenda`, 'Foto guardada: se le pondrá en cuanto su móvil se conecte');
+        await reloadSenior();
+        renderBook(el, query);
+      } catch (err) { toast(err.message, true); }
     };
   }
   box.innerHTML = `<h2>Su agenda</h2>${body}`;
@@ -916,7 +972,8 @@ function tabApps(el) {
         if (!confirm(`¿Desinstalar «${name}» de su móvil?\n\nAndroid no deja hacerlo sin preguntar: en su móvil saldrá «¿Quieres desinstalar esta aplicación?» y alguien tiene que tocar «Aceptar» (puedes llamarla y decírselo).`)) return;
         try {
           const r = await api('POST', `/api/seniors/${s.id}/uninstall`, { pkg: b.dataset.uninstall });
-          toast(r.live ? 'En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar»' : 'Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte');
+          toast(r.needsUpdate ? 'Le saldrá la pregunta cuando su móvil tenga la versión nueva de Grandpa'
+            : r.live ? 'En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar»' : 'Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte');
         } catch (err) { toast(err.message, true); }
         return;
       } else return;

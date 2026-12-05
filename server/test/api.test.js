@@ -371,6 +371,26 @@ test('aplicaciones: orden, carpetas y desinstalar', async () => {
   await new Promise((r) => setTimeout(r, 100));
   assert.deepEqual(messages[2], { type: 'uninstall', pkg: 'com.whatsapp' });
   ws.close();
+  await new Promise((r) => setTimeout(r, 100));
+
+  // Foto para un contacto de su agenda (no del inicio): la familia la ve y su móvil la recibe desde la 1.0.4
+  await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.3', contactsAllowed: true, phoneBook: [
+    { key: 'k2', name: 'Luis', numbers: ['633445566'], hasPhoto: true },
+  ] }, dev);
+  fs.writeFileSync(path.join(dataDir, 'uploads', `${id}-foto.jpg`), 'jpg');
+  fs.writeFileSync(path.join(dataDir, 'uploads', '999-ajena.jpg'), 'jpg');
+  const photo = `/uploads/${id}-foto.jpg`;
+  assert.equal((await call('POST', `/api/seniors/${id}/phonebook/photo`, { key: 'k2', photo: '/uploads/999-ajena.jpg' })).status, 400);
+  assert.equal((await call('POST', `/api/seniors/${id}/phonebook/photo`, { key: 'k2', photo: '../../etc/passwd' })).status, 400);
+  assert.equal((await call('POST', `/api/seniors/${id}/phonebook/photo`, { key: 'nadie', photo })).status, 404);
+  const photoReply = (await call('POST', `/api/seniors/${id}/phonebook/photo`, { key: 'k2', photo })).json;
+  assert.equal(photoReply.live, false);
+  assert.equal(photoReply.needsUpdate, true, 'su móvil tiene la 1.0.3: la hará al actualizarse');
+  assert.deepEqual((await call('GET', `/api/seniors/${id}`)).json.phoneBook,
+    [{ key: 'k2', name: 'Luis', numbers: ['633445566'], hasPhoto: true, photo }]);
+  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.3' }, dev)).json.commands, [], 'la 1.0.3 aún no sabe poner fotos');
+  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.4' }, dev)).json.commands,
+    [{ type: 'setContactPhoto', key: 'k2', photo }]);
 
   await app.close();
   fs.rmSync(dataDir, { recursive: true, force: true });

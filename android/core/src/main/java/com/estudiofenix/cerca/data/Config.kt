@@ -14,6 +14,9 @@ data class Config(
     // Orden de «Aplicaciones»: paquetes y carpetas ("folder:<id>"). Lo que no esté va al final, por nombre (AppLayout)
     val appOrder: List<String> = emptyList(),
     val appFolders: List<AppFolder> = emptyList(),
+    // Contactos de su agenda que no salen en «Contactos» (p. ej. los de la operadora, que a veces no se pueden
+    // borrar): sus números, como Phone.matchKey (los 9 últimos dígitos)
+    val hiddenContacts: List<String> = emptyList(),
     val ui: UiConfig = UiConfig(),
     val pinHash: String? = null,      // solo llega al móvil de la persona mayor
     val hasPin: Boolean = false,      // solo llega a la familia (en vez del hash); el servidor lo ignora al guardar
@@ -116,6 +119,8 @@ data class BookContact(
     val name: String,
     val numbers: List<String>,
     val key: String? = null, // LOOKUP_KEY de Android: para que la familia pueda borrarlo de su agenda
+    val hasPhoto: Boolean? = null, // ya tiene foto en su móvil (la foto en sí no se manda)
+    val photo: String? = null, // la foto que le ha puesto la familia (/uploads/…): la añade el servidor
 )
 
 @Serializable
@@ -167,7 +172,8 @@ data class WsMessage(
     val configVersion: Int? = null,
     val ringtone: String? = null,
     val pkg: String? = null, // uninstall
-    val key: String? = null, // deleteContact
+    val key: String? = null, // deleteContact, setContactPhoto
+    val photo: String? = null, // setContactPhoto: /uploads/… en el servidor
 )
 
 val json = Json {

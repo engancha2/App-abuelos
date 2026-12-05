@@ -5,11 +5,13 @@ import android.util.Log
 import com.estudiofenix.cerca.home.HomeActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Órdenes de la familia para este móvil: llegan por la conexión en vivo (CercaService) o en el latido (Sync).
  *  - "uninstall": desinstalar una app (Android pregunta y alguien acepta aquí: Uninstaller).
  *  - "deleteContact": borrar un contacto de la agenda (sin preguntar; la familia ya lo ha confirmado).
+ *  - "setContactPhoto": poner una foto a un contacto de la agenda (desde la 1.0.4).
  */
 object Commands {
     private const val TAG = "Commands"
@@ -20,6 +22,22 @@ object Commands {
         for (c in commands) {
             when (c.type) {
                 "uninstall" -> c.pkg?.let { Uninstaller.request(ctx, it, HomeActivity.visible) }
+                // Foto que la familia le pone a un contacto de su agenda: se descarga y se guarda en el contacto
+                "setContactPhoto" -> {
+                    val key = c.key
+                    val photo = c.photo
+                    if (key != null && photo != null) {
+                        val ok = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val tmp = File(ctx.cacheDir, "foto-contacto.jpg")
+                                Api.download(photo, tmp)
+                                PhoneBook.setPhoto(ctx, key, tmp.readBytes()).also { tmp.delete() }
+                            }.getOrDefault(false)
+                        }
+                        Log.i(TAG, if (ok) "Foto puesta en el contacto" else "No se ha podido poner la foto")
+                        bookChanged = true
+                    }
+                }
                 "deleteContact" -> c.key?.let { key ->
                     val ok = withContext(Dispatchers.IO) { PhoneBook.delete(ctx, key) }
                     Log.i(TAG, if (ok) "Contacto borrado de la agenda" else "No se ha podido borrar el contacto")

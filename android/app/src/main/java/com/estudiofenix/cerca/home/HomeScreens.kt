@@ -99,6 +99,7 @@ import com.estudiofenix.cerca.data.Apps
 import com.estudiofenix.cerca.data.Config
 import com.estudiofenix.cerca.data.Contact
 import com.estudiofenix.cerca.data.Favorites
+import com.estudiofenix.cerca.data.Phone
 import com.estudiofenix.cerca.data.PhoneBook
 import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.setup.DeviceChecks
@@ -457,8 +458,14 @@ fun ContactsScreen(cfg: Config, state: PhoneBookState, onEntry: (PhoneBook.Entry
             state.entries = withContext(Dispatchers.IO) { runCatching { PhoneBook.load(ctx) }.getOrDefault(emptyList()) }
         }
     }
-    // Los nombres se preparan una vez para buscar: filtrar a cada letra no cuesta nada
-    val searchable = remember(state.entries) { state.entries.orEmpty().map { it to plain(it.name) } }
+    // Los nombres se preparan una vez para buscar: filtrar a cada letra no cuesta nada.
+    // Los que la familia ha ocultado (los de la operadora, por ejemplo) no salen.
+    val hidden = remember(cfg.hiddenContacts) { cfg.hiddenContacts.toSet() }
+    val searchable = remember(state.entries, hidden) {
+        state.entries.orEmpty()
+            .filter { e -> hidden.isEmpty() || e.numbers.none { Phone.matchKey(it.number) in hidden } }
+            .map { it to plain(it.name) }
+    }
     val results = remember(searchable, state.query) {
         val words = plain(state.query).split(' ').filter { it.isNotBlank() }
         val digits = state.query.filter { it.isDigit() }

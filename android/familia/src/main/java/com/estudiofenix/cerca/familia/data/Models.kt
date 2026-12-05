@@ -141,7 +141,11 @@ data class Alert(
 data class PairCode(val code: String, val expires: Long)
 
 @Serializable
-data class LocateResponse(val live: Boolean = false, val pushed: Boolean = false)
+data class LocateResponse(
+    val live: Boolean = false,
+    val pushed: Boolean = false,
+    val needsUpdate: Boolean = false, // órdenes: su móvil tiene una versión vieja y la hará al actualizarse
+)
 
 @Serializable
 data class IdResponse(val id: Long)

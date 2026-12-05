@@ -169,6 +169,10 @@ object FamilyApi {
     suspend fun deleteBookContact(id: Long, key: String): LocateResponse =
         call("POST", "/api/seniors/$id/phonebook/delete", body { put("key", key) }, LocateResponse.serializer())!!
 
+    /** Foto para un contacto de su agenda (ya subida con [uploadPhoto]): su móvil la guarda en el contacto. */
+    suspend fun setBookPhoto(id: Long, key: String, photo: String): LocateResponse =
+        call("POST", "/api/seniors/$id/phonebook/photo", body { put("key", key); put("photo", photo) }, LocateResponse.serializer())!!
+
     // ---------------------------------------------------------------- Timbres
     private var ringtonesCache: List<Ringtone>? = null
 

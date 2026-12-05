@@ -79,7 +79,10 @@ export function sanitizePhoneBook(input) {
       .slice(0, 5);
     // key: la clave del contacto en Android (LOOKUP_KEY), para poder borrarlo de su agenda
     const key = typeof c?.key === 'string' ? c.key.trim().slice(0, 300) : '';
-    if (name && numbers.length) out.push(key ? { key, name, numbers } : { name, numbers });
+    if (!name || !numbers.length) continue;
+    const entry = key ? { key, name, numbers } : { name, numbers };
+    if (c?.hasPhoto === true) entry.hasPhoto = true; // ya tiene foto en su móvil
+    out.push(entry);
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 }
@@ -169,6 +172,9 @@ export function sanitizeConfig(input, defaults) {
     blockedApps: [...new Set((Array.isArray(c.blockedApps) ? c.blockedApps : []).filter((p) => PKG.test(p)))].slice(0, 300),
     appOrder,
     appFolders,
+    // Contactos de su agenda ocultos en su móvil (los de la operadora…): como phoneKey, sin repetir
+    hiddenContacts: [...new Set((Array.isArray(c.hiddenContacts) ? c.hiddenContacts : [])
+      .map((n) => phoneKey(n)).filter(Boolean))].slice(0, 500),
     ui: {
       fontScale: clamp(c.ui?.fontScale, 0.8, 1.6, 1.0),
       highContrast: Boolean(c.ui?.highContrast),

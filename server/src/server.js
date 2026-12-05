@@ -410,13 +410,17 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     if (!ctx) return;
     const { senior } = ctx;
     const cfg = cfgOf(senior);
+    const photos = bookPhotosOf(senior);
     return {
       ...seniorSummary(senior),
       config: { ...cfg, pinHash: undefined, hasPin: Boolean(cfg.pinHash) },
       configVersion: senior.config_version,
       apps: senior.apps_json ? JSON.parse(senior.apps_json) : [],
-      // La agenda de su móvil (null = aún no ha llegado) y cuándo llegó
-      phoneBook: senior.phonebook_json ? JSON.parse(senior.phonebook_json) : null,
+      // La agenda de su móvil (null = aún no ha llegado) y cuándo llegó, con la foto que le haya puesto
+      // la familia a cada contacto
+      phoneBook: senior.phonebook_json
+        ? JSON.parse(senior.phonebook_json).map((c) => (photos[c.key] ? { ...c, photo: photos[c.key] } : c))
+        : null,
       phoneBookAt: senior.phonebook_at ?? null,
       members: q.membersOf.all(senior.id),
       pairCode: senior.pair_expires > now() ? senior.pair_code : null,
@@ -509,7 +513,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     deviceSockets.get(ctx.senior.id)?.close();
     // La agenda y las apps eran de ese móvil: se borran (si se vuelve a emparejar, las manda otra vez)
     db.prepare(`UPDATE seniors SET device_token_hash = NULL, device_info = NULL, fcm_token = NULL,
-      apps_json = NULL, phonebook_json = NULL, phonebook_at = NULL, pending_commands = NULL WHERE id = ?`).run(ctx.senior.id);
+      apps_json = NULL, phonebook_json = NULL, phonebook_at = NULL, book_photos_json = NULL,
+      pending_commands = NULL WHERE id = ?`).run(ctx.senior.id);
     return { ok: true };
   });
 
@@ -537,31 +542,51 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   // Por la conexión en vivo si está conectado; si no, quedan en cola y se le dan en el siguiente latido
   // o al conectarse. Así no se pierden aunque tenga el móvil apagado.
 
-  /** Las órdenes las entiende Grandpa desde la 1.0.3: a las versiones viejas se les guardan hasta que se actualicen. */
-  const COMMANDS_SINCE = '1.0.3';
-  const understandsCommands = (appVersion) => versionAtLeast(appVersion, COMMANDS_SINCE);
+  /**
+   * Desde qué versión de Grandpa entiende su móvil cada orden. A las versiones viejas se les guardan hasta que
+   * se actualicen (si no, la recibirían, no harían nada y se perdería).
+   */
+  const COMMAND_SINCE = { uninstall: '1.0.3', deleteContact: '1.0.3', setContactPhoto: '1.0.4' };
+  const understands = (appVersion, command) => versionAtLeast(appVersion, COMMAND_SINCE[command.type] ?? '999');
   const deviceAppVersion = (seniorId) => {
     const row = db.prepare(`SELECT status_json FROM seniors WHERE id = ?`).get(seniorId);
     return row?.status_json ? JSON.parse(row.status_json).appVersion : null;
   };
 
   function sendCommand(seniorId, command) {
-    if (understandsCommands(deviceAppVersion(seniorId)) && sendToDevice(seniorId, command)) return true;
+    if (understands(deviceAppVersion(seniorId), command) && sendToDevice(seniorId, command)) return true;
     const row = db.prepare(`SELECT pending_commands FROM seniors WHERE id = ?`).get(seniorId);
-    const list = (row?.pending_commands ? JSON.parse(row.pending_commands) : [])
-      .filter((c) => JSON.stringify(c) !== JSON.stringify(command));
+    // La misma orden otra vez (o otra foto para el mismo contacto) sustituye a la anterior
+    const same = (c) => c.type === command.type && c.pkg === command.pkg && c.key === command.key;
+    const list = (row?.pending_commands ? JSON.parse(row.pending_commands) : []).filter((c) => !same(c));
     list.push(command);
     db.prepare(`UPDATE seniors SET pending_commands = ? WHERE id = ?`).run(JSON.stringify(list.slice(-30)), seniorId);
     return false;
   }
 
-  /** Las órdenes pendientes de su móvil, que se borran de la cola: ya se le entregan. */
-  function takeCommands(seniorId) {
+  /**
+   * Manda la orden y dice a la familia cómo ha ido: live = la tiene ya; needsUpdate = su móvil tiene una versión
+   * que no la entiende y la hará cuando se actualice; si no, la recibirá en cuanto se conecte.
+   */
+  function commandReply(seniorId, command) {
+    const needsUpdate = !understands(deviceAppVersion(seniorId), command);
+    return { ok: true, live: sendCommand(seniorId, command), needsUpdate };
+  }
+
+  /** Las órdenes pendientes que entiende su móvil ([appVersion]); salen de la cola: ya se le entregan. */
+  function takeCommands(seniorId, appVersion) {
     const row = db.prepare(`SELECT pending_commands FROM seniors WHERE id = ?`).get(seniorId);
     const list = row?.pending_commands ? JSON.parse(row.pending_commands) : [];
-    if (list.length) db.prepare(`UPDATE seniors SET pending_commands = NULL WHERE id = ?`).run(seniorId);
-    return list;
+    const now = list.filter((c) => understands(appVersion, c));
+    if (now.length) {
+      const later = list.filter((c) => !understands(appVersion, c));
+      db.prepare(`UPDATE seniors SET pending_commands = ? WHERE id = ?`).run(later.length ? JSON.stringify(later) : null, seniorId);
+    }
+    return now;
   }
+
+  /** Las fotos que la familia ha puesto a contactos de su agenda: { clave: '/uploads/…' }. */
+  const bookPhotosOf = (senior) => (senior.book_photos_json ? JSON.parse(senior.book_photos_json) : {});
 
   /**
    * Desinstalar una app de su móvil. Android no deja hacerlo sin confirmar: en su móvil sale la pregunta de
@@ -575,7 +600,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     const app = apps.find((a) => a.pkg === pkg);
     if (!app) return reply.code(404).send({ error: 'Esa aplicación ya no está en su móvil' });
     if (app.removable === false) return reply.code(400).send({ error: 'Es una aplicación de fábrica: no se puede desinstalar, solo bloquear' });
-    return { ok: true, live: sendCommand(ctx.senior.id, { type: 'uninstall', pkg }) };
+    return commandReply(ctx.senior.id, { type: 'uninstall', pkg });
   });
 
   /**
@@ -590,8 +615,34 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     const index = key ? book.findIndex((c) => c.key === key) : -1;
     if (index < 0) return reply.code(404).send({ error: 'Ese contacto ya no está en su agenda' });
     book.splice(index, 1);
-    db.prepare(`UPDATE seniors SET phonebook_json = ? WHERE id = ?`).run(JSON.stringify(book), ctx.senior.id);
-    return { ok: true, live: sendCommand(ctx.senior.id, { type: 'deleteContact', key }) };
+    const photos = bookPhotosOf(ctx.senior);
+    delete photos[key];
+    db.prepare(`UPDATE seniors SET phonebook_json = ?, book_photos_json = ? WHERE id = ?`)
+      .run(JSON.stringify(book), JSON.stringify(photos), ctx.senior.id);
+    return commandReply(ctx.senior.id, { type: 'deleteContact', key });
+  });
+
+  /**
+   * Poner foto a un contacto de su agenda (aunque no esté en el inicio). La foto se sube antes con
+   * /api/seniors/:id/photo; su móvil la descarga y la guarda en el contacto de Android: así sale en su
+   * agenda y cuando llama.
+   */
+  app.post('/api/seniors/:id/phonebook/photo', async (req, reply) => {
+    const ctx = requireSenior(req, reply);
+    if (!ctx) return;
+    const key = String(req.body?.key ?? '');
+    const photo = String(req.body?.photo ?? '');
+    const book = ctx.senior.phonebook_json ? JSON.parse(ctx.senior.phonebook_json) : [];
+    if (!key || !book.some((c) => c.key === key)) return reply.code(404).send({ error: 'Ese contacto ya no está en su agenda' });
+    // Solo fotos subidas para esta persona
+    const file = photo.match(/^\/uploads\/([\w.-]+)$/)?.[1];
+    if (!file || !file.startsWith(`${ctx.senior.id}-`) || !fs.existsSync(path.join(uploadsDir, file))) {
+      return reply.code(400).send({ error: 'Foto no válida' });
+    }
+    const photos = bookPhotosOf(ctx.senior);
+    photos[key] = photo;
+    db.prepare(`UPDATE seniors SET book_photos_json = ? WHERE id = ?`).run(JSON.stringify(photos), ctx.senior.id);
+    return commandReply(ctx.senior.id, { type: 'setContactPhoto', key, photo });
   });
 
   app.get('/api/seniors/:id/locations', async (req, reply) => {
@@ -725,7 +776,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     const { id: deviceId, ...device } = req.body?.device ?? {};
     // Puede ser otro móvil: su lista de apps y su agenda llegan con el primer latido
     db.prepare(`UPDATE seniors SET device_token_hash = ?, device_info = ?, fcm_token = NULL, pair_code = NULL, pair_expires = NULL,
-      last_seen = ?, apps_json = NULL, phonebook_json = NULL, phonebook_at = NULL, pending_commands = NULL WHERE id = ?`)
+      last_seen = ?, apps_json = NULL, phonebook_json = NULL, phonebook_at = NULL, book_photos_json = NULL,
+      pending_commands = NULL WHERE id = ?`)
       .run(sha256(token), JSON.stringify(device), now(), senior.id);
     startTrial(senior, deviceId);
     return { token, seniorId: senior.id, name: senior.name };
@@ -845,7 +897,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       needApps: !senior.apps_json && !Array.isArray(b.apps),
       needPhoneBook: !senior.phonebook_json && !book && status.contactsAllowed !== false,
       // Órdenes de la familia: desinstalar apps, borrar contactos
-      commands: understandsCommands(status.appVersion) ? takeCommands(senior.id) : [],
+      commands: takeCommands(senior.id, status.appVersion),
     };
   });
 
@@ -908,9 +960,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       db.prepare(`UPDATE seniors SET locate_requested = 0 WHERE id = ?`).run(senior.id);
       socket.send(JSON.stringify({ type: 'locate' }));
     }
-    if (understandsCommands(deviceAppVersion(senior.id))) {
-      for (const command of takeCommands(senior.id)) socket.send(JSON.stringify(command));
-    }
+    for (const command of takeCommands(senior.id, deviceAppVersion(senior.id))) socket.send(JSON.stringify(command));
 
     let alive = true;
     const ping = setInterval(() => {
