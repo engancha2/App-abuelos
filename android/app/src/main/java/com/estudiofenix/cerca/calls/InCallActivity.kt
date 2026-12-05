@@ -142,6 +142,18 @@ class InCallActivity : ComponentActivity() {
         if (!on && lock.isHeld) lock.release()
     }
 
+    // Con la pantalla de llamada a la vista, el aviso de llamada entrante no sale flotando por encima
+    // (tapaba la foto de quien llama): ver CercaInCallService.
+    override fun onStart() {
+        super.onStart()
+        CallManager.setCallScreenVisible(true)
+    }
+
+    override fun onStop() {
+        CallManager.setCallScreenVisible(false)
+        super.onStop()
+    }
+
     override fun onDestroy() {
         updateProximity(false)
         super.onDestroy()

@@ -22,6 +22,7 @@ server/    Backend Node (Fastify + SQLite) + panel web de la familia, listo para
 **Panel web de la familia**
 - Mapa con la última posición, recorrido y botón «¿Dónde está ahora?» (respuesta en segundos por WebSocket).
 - Contactos con foto (se recortan y reducen en el navegador), orden, WhatsApp y contacto de SOS.
+- «Su agenda»: los contactos guardados en su móvil (nombre y números), para pasarlos al inicio con un toque y ponerles foto.
 - Filtro de llamadas, modo de ubicación, zonas (tocando el mapa), apps visibles, tamaño de letra, alto contraste, PIN.
 - Varios familiares por persona, notificaciones push en el navegador (instalable como PWA).
 
@@ -142,4 +143,4 @@ Móvil (Cerca)                         Servidor (Dokploy)                 Famili
  └ SetupActivity (asistente)
 ```
 
-El móvil guarda la configuración en local y la refresca cuando el servidor le avisa por WebSocket o en cada latido (cada 10 min con el servicio activo, 15 min por WorkManager si la ubicación está desactivada).
+El móvil guarda la configuración en local y la refresca cuando el servidor le avisa por WebSocket o en cada latido (cada 10 min con el servicio activo, 15 min por WorkManager si falta el permiso de ubicación «Permitir siempre»). El servicio corre aunque la ubicación esté «Desactivada», para que la conexión en vivo siga abierta. La agenda y la lista de apps van en el latido solo cuando cambian, y el servidor las pide si no las tiene.

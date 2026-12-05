@@ -35,7 +35,19 @@ object Sync {
     suspend fun syncNow(ctx: Context, forceConfig: Boolean = false) = mutex.withLock {
         if (!Store.isPaired) return@withLock
         try {
-            val hb = Api.heartbeat(withContext(Dispatchers.Default) { buildHeartbeat(ctx) })
+            var out = withContext(Dispatchers.IO) { buildHeartbeat(ctx) }
+            var hb = Api.heartbeat(out.heartbeat)
+            out.markSent()
+            // El servidor no tiene la lista de apps o la agenda (recién emparejado…): se manda otra vez ya
+            if (hb.needApps || hb.needPhoneBook) {
+                if (hb.needApps) Store.lastAppsHash = 0
+                if (hb.needPhoneBook) Store.lastBookHash = 0
+                out = withContext(Dispatchers.IO) { buildHeartbeat(ctx) }
+                if (out.carriesLists) {
+                    hb = Api.heartbeat(out.heartbeat)
+                    out.markSent()
+                }
+            }
             if (forceConfig || hb.configVersion != Store.configVersion) pullConfig(ctx)
             if (hb.locate) Locator.locateAndSend(ctx, "request")
             flushLocations()
@@ -74,13 +86,27 @@ object Sync {
         Store.bump()
     }
 
-    private fun buildHeartbeat(ctx: Context): Heartbeat {
+    /**
+     * Un latido listo para mandar. La lista de apps y la agenda solo van cuando han cambiado; sus resúmenes se
+     * guardan después de que el servidor las haya recibido (antes se guardaban al prepararlo y, si el envío
+     * fallaba, la lista nueva no llegaba nunca).
+     */
+    private class Outgoing(val heartbeat: Heartbeat, private val appsHash: Int?, private val bookHash: Int?) {
+        val carriesLists get() = appsHash != null || bookHash != null
+        fun markSent() {
+            appsHash?.let { Store.lastAppsHash = it }
+            bookHash?.let { Store.lastBookHash = it }
+        }
+    }
+
+    private fun buildHeartbeat(ctx: Context): Outgoing {
         val (battery, charging) = DeviceChecks.battery(ctx)
         val apps = Apps.launchable(ctx)
-        val hash = apps.hashCode()
-        val sendApps = hash != Store.lastAppsHash
-        if (sendApps) Store.lastAppsHash = hash
-        return Heartbeat(
+        val appsHash = apps.hashCode().takeIf { it != Store.lastAppsHash }
+        val contactsAllowed = PhoneBook.allowed(ctx)
+        val book = if (contactsAllowed) runCatching { PhoneBook.forFamily(ctx) }.getOrNull() else null
+        val bookHash = book?.hashCode()?.takeIf { it != Store.lastBookHash }
+        val heartbeat = Heartbeat(
             battery = battery,
             charging = charging,
             isDefaultHome = DeviceChecks.isDefaultHome(ctx),
@@ -88,9 +114,12 @@ object Sync {
             locationPermission = DeviceChecks.locationPermission(ctx),
             locationEnabled = DeviceChecks.locationEnabled(ctx),
             appVersion = BuildConfig.VERSION_NAME,
-            apps = if (sendApps) apps else null,
+            apps = if (appsHash != null) apps else null,
             ringtoneAllowed = Ringer.allowed(ctx),
+            contactsAllowed = contactsAllowed,
+            phoneBook = if (bookHash != null) book else null,
         )
+        return Outgoing(heartbeat, appsHash, bookHash)
     }
 
     /** Guarda la posición en la cola y la intenta subir. Sin cobertura se queda en la cola. */

@@ -47,6 +47,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.estudiofenix.cerca.data.LocationConfig
+import com.estudiofenix.cerca.familia.data.DeviceStatus
 import com.estudiofenix.cerca.familia.data.FamilyApi
 import com.estudiofenix.cerca.familia.data.LocationPoint
 import com.estudiofenix.cerca.familia.data.friendlyError
@@ -78,6 +79,15 @@ private fun modeLabel(loc: LocationConfig): String = when (loc.mode) {
     "interval" -> "Cada ${loc.intervalMinutes} min"
     "zone" -> "Solo si sale de una zona"
     else -> "Desactivada"
+}
+
+/** Lo que impide que su móvil mande la ubicación, según su último latido; null si está bien (o aún no se sabe). */
+private fun locationProblem(status: DeviceStatus?): String? = when {
+    status == null -> null
+    !status.locationEnabled -> "La ubicación de su móvil está apagada: actívala en su móvil (deslizando desde arriba, «Ubicación»)."
+    status.locationPermission == "none" -> "Grandpa no tiene permiso de ubicación en su móvil. En su móvil: menú de la familia (la rueda ⚙) → «Asistente de configuración» → paso 5."
+    status.locationPermission == "foreground" -> "En su móvil, el permiso de ubicación de Grandpa está en «Solo mientras se usa»: tiene que ser «Permitir siempre» para que llegue con la pantalla apagada. Menú de la familia (la rueda ⚙) → «Asistente de configuración» → paso 5."
+    else -> null
 }
 
 /**
@@ -200,6 +210,10 @@ fun MapTab(vm: SeniorViewModel) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     Hint("Esperando su posición…")
                 }
+            }
+            // Por qué no llega su ubicación, si es por su móvil (lo dice en cada latido)
+            locationProblem(detail.status)?.let { problem ->
+                Text(problem, color = FamiliaColors.warning, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             }
             Button(onClick = locate, enabled = !locating, modifier = Modifier.fillMaxWidth()) {
                 if (locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

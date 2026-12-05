@@ -33,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.estudiofenix.cerca.data.BookContact
 import com.estudiofenix.cerca.data.Config
 import com.estudiofenix.cerca.data.Contact
 import com.estudiofenix.cerca.data.Phone
@@ -75,21 +77,37 @@ import com.estudiofenix.cerca.familia.ui.FamiliaColors
 import com.estudiofenix.cerca.familia.ui.Hint
 import com.estudiofenix.cerca.familia.ui.SectionCard
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
+import com.estudiofenix.cerca.familia.ui.ago
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.Normalizer
 
 // Los mismos límites que sanitizeConfig() en el servidor
 private const val MAX_CONTACTS = 12
 private const val MAX_NAME = 40
 
-/** Lo que se está escribiendo en el formulario. [id] null = contacto nuevo. */
-private data class ContactForm(val id: String? = null, val name: String = "", val phone: String = "", val whatsapp: Boolean = false)
+/** De su agenda se enseñan como mucho estos a la vez; el resto, buscando. */
+private const val BOOK_SHOWN = 40
+
+/**
+ * Lo que se está escribiendo en el formulario. [id] null = contacto nuevo.
+ * [options]: los números de ese contacto en su agenda, para elegir cuál se usa si tiene varios.
+ */
+private data class ContactForm(
+    val id: String? = null,
+    val name: String = "",
+    val phone: String = "",
+    val whatsapp: Boolean = false,
+    val options: List<String> = emptyList(),
+)
 
 // Para que el formulario a medias sobreviva a girar el móvil
 private val ContactFormSaver = Saver<ContactForm?, List<Any?>>(
-    save = { f -> f?.let { listOf(it.id, it.name, it.phone, it.whatsapp) } },
-    restore = { ContactForm(it[0] as String?, it[1] as String, it[2] as String, it[3] as Boolean) },
+    save = { f -> f?.let { listOf(it.id, it.name, it.phone, it.whatsapp, ArrayList(it.options)) } },
+    restore = {
+        ContactForm(it[0] as String?, it[1] as String, it[2] as String, it[3] as Boolean, (it[4] as List<*>).filterIsInstance<String>())
+    },
 )
 
 /**
@@ -163,6 +181,8 @@ fun ContactsTab(vm: SeniorViewModel) {
             cfg.copy(contacts = list, sosContactId = cfg.sosContactId ?: list.firstOrNull()?.id)
         }
         form = null
+        // Venía de su agenda: lo siguiente es la foto (y no olvidar guardar)
+        if (f.id == null && f.options.isNotEmpty()) vm.toast("$name ya está en la lista. Ponle una foto con «Foto» y pulsa «Guardar y enviar».")
     }
 
     Column(
@@ -205,6 +225,20 @@ fun ContactsTab(vm: SeniorViewModel) {
         }
         OutlinedButton(onClick = { openAgenda() }, enabled = !full, modifier = Modifier.fillMaxWidth()) {
             Text("Elegir de mi agenda")
+        }
+
+        // La agenda de SU móvil: para pasar al inicio (con foto) a quien ya tiene guardado
+        vm.detail?.takeIf { it.paired }?.let { detail ->
+            PhoneBookSection(
+                book = detail.phoneBook,
+                updatedAt = detail.phoneBookAt,
+                contactsAllowed = detail.status?.contactsAllowed,
+                favorites = contacts,
+                full = full,
+                onAdd = { entry ->
+                    form = ContactForm(name = entry.name.trim().take(MAX_NAME), phone = entry.numbers.first(), options = entry.numbers)
+                },
+            )
         }
     }
 
@@ -347,6 +381,87 @@ private fun ContactAction(text: String, onClick: () -> Unit, enabled: Boolean = 
     ) { Text(text) }
 }
 
+/**
+ * «Su agenda»: los contactos guardados en su móvil que aún no están en el inicio. Con «Al inicio» se abre el
+ * formulario ya relleno; después se le pone la foto como a cualquier otro.
+ */
+@Composable
+private fun PhoneBookSection(
+    book: List<BookContact>?,
+    updatedAt: Long?,
+    contactsAllowed: Boolean?,
+    favorites: List<Contact>,
+    full: Boolean,
+    onAdd: (BookContact) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    SectionCard {
+        Text("Su agenda", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        when {
+            book == null && contactsAllowed == false -> Hint(
+                "Su móvil no deja ver su agenda: falta el permiso de Contactos. En su móvil, toca «Contactos» en el " +
+                    "inicio y pulsa «Permitir».",
+            )
+            book == null -> Hint(
+                "Aún no ha llegado. Llega sola en cuanto su móvil se conecte (en unos minutos si está encendido y " +
+                    "con internet). Si tarda, en su móvil abre la pantalla de inicio.",
+            )
+            book.isEmpty() -> Hint("En su móvil no hay ningún contacto guardado.")
+            else -> {
+                val favoriteKeys = favorites.mapNotNull { Phone.matchKey(it.phone) }.toSet()
+                val pending = book.filter { e -> e.numbers.none { Phone.matchKey(it) in favoriteKeys } }
+                val needle = normalize(query)
+                val shown = if (needle.isEmpty()) pending else pending.filter { e ->
+                    normalize(e.name).contains(needle) || e.numbers.any { it.filter(Char::isDigit).contains(needle.filter(Char::isDigit).ifEmpty { "-" }) }
+                }
+                Hint(
+                    "Los ${book.size} contactos de su móvil (actualizada ${ago(updatedAt)}). Pasa al inicio a quien " +
+                        "más llama y ponle una foto: así lo reconoce enseguida.",
+                )
+                if (pending.size > 8) OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it.take(40) },
+                    label = { Text("Buscar en su agenda") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                when {
+                    pending.isEmpty() -> Hint("Todos sus contactos ya están en el inicio.")
+                    shown.isEmpty() -> Hint("No hay nadie así en su agenda.")
+                }
+                shown.take(BOOK_SHOWN).forEach { entry -> BookRow(entry, enabled = !full, onAdd = { onAdd(entry) }) }
+                if (shown.size > BOOK_SHOWN) Hint("Y ${shown.size - BOOK_SHOWN} más: búscalos por el nombre.")
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookRow(entry: BookContact, enabled: Boolean, onAdd: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) { Text(initial(entry.name), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(entry.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text(entry.numbers.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(onClick = onAdd, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+            Text("Al inicio")
+        }
+    }
+}
+
+/** Para buscar sin que importen mayúsculas ni tildes: «José» == «jose». */
+private fun normalize(s: String): String =
+    Normalizer.normalize(s.trim().lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+
+@OptIn(ExperimentalLayoutApi::class) // FlowRow de los números
 @Composable
 private fun ContactFormDialog(
     form: ContactForm,
@@ -375,6 +490,19 @@ private fun ContactFormDialog(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // De su agenda, con varios números: se elige cuál
+                if (form.options.size > 1) {
+                    Hint("Tiene ${form.options.size} números. ¿Cuál usa?")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        form.options.forEach { n ->
+                            FilterChip(
+                                selected = Phone.matchKey(n) == Phone.matchKey(form.phone),
+                                onClick = { onChange(form.copy(phone = n)) },
+                                label = { Text(n) },
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = form.phone,
                     onValueChange = { onChange(form.copy(phone = it)) },

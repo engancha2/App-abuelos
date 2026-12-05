@@ -55,6 +55,13 @@ object PhoneBook {
     }
 
     /**
+     * La agenda tal y como se le manda a la familia: nombre y números, sin fotos. Con un tope por si alguien
+     * tiene miles de contactos (el servidor acepta hasta 2000). Llamar fuera del hilo principal.
+     */
+    fun forFamily(ctx: Context): List<BookContact> =
+        load(ctx).take(2000).map { e -> BookContact(e.name.take(60), e.numbers.take(5).map { it.number.take(30) }) }
+
+    /**
      * Busca un número en la agenda igual que el teléfono de Android (con o sin prefijo, con espacios…).
      * Llamar fuera del hilo principal. Sin permiso de contactos, null.
      */

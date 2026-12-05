@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
+import java.util.Collections
+import java.util.WeakHashMap
 
 /**
  * "Contestar sola": si un favorito (la familia) llama varias veces seguidas y nadie contesta, la siguiente
@@ -43,21 +45,47 @@ object AutoAnswer {
 
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /** Llamadas entrantes que llegaron a cogerse (en su móvil o solas): esas no cuentan como perdidas. */
+    private val pickedUp: MutableSet<Call> = Collections.newSetFromMap(WeakHashMap())
+    private val pickUpWatcher = object : Call.Callback() {
+        override fun onStateChanged(call: Call, state: Int) {
+            if (state == Call.STATE_ACTIVE) pickedUp += call
+        }
+    }
+
     fun onCallAdded(ctx: Context, call: Call) {
         if (call.details.callDirection != Call.Details.DIRECTION_INCOMING) return
+        call.registerCallback(pickUpWatcher)
         val cfg = Store.config.value
         val times = cfg.calls.autoAnswerOnCall
-        if (times < 2) return
-        val contact = cfg.contactForNumber(call.number) ?: return
-        val key = Phone.matchKey(call.number) ?: return
+        if (times < 2) {
+            Log.i(TAG, "Desactivado en la configuración (autoAnswerOnCall=$times)")
+            return
+        }
+        val contact = cfg.contactForNumber(call.number)
+        val key = Phone.matchKey(call.number)
+        if (contact == null || key == null) {
+            Log.i(TAG, "No es de Contactos (los del inicio): suena normal")
+            return
+        }
         // Esta es la llamada número "times": antes tiene que haber times - 1 perdidas seguidas
-        if (Store.missedFavoriteCount(key, System.currentTimeMillis(), WINDOW_MS) < times - 1) return
+        val missed = Store.missedFavoriteCount(key, System.currentTimeMillis(), WINDOW_MS)
+        if (missed < times - 1) {
+            Log.i(TAG, "${contact.name}: llamada ${missed + 1} de $times seguidas; aún no se contesta sola")
+            return
+        }
 
         main.launch {
             delay(RING_FIRST_MS)
-            if (call.stateCompat != Call.STATE_RINGING) return@launch
+            if (call.stateCompat != Call.STATE_RINGING) {
+                Log.i(TAG, "${contact.name}: ya no está sonando (estado ${call.stateCompat}); no se contesta sola")
+                return@launch
+            }
             // Con otra llamada en curso no se corta nada: suena como siempre
-            if (CallManager.state.value.calls.any { it != call && it.stateCompat == Call.STATE_ACTIVE }) return@launch
+            if (CallManager.state.value.calls.any { it != call && it.stateCompat == Call.STATE_ACTIVE }) {
+                Log.i(TAG, "${contact.name}: hay otra llamada en curso; no se contesta sola")
+                return@launch
+            }
             Log.i(TAG, "Contestando sola la llamada de ${contact.name} ($times seguidas)")
             _current.value = Info(call, contact.name, times)
             call.registerCallback(object : Call.Callback() {
@@ -72,16 +100,26 @@ object AutoAnswer {
 
     fun onCallRemoved(call: Call) {
         if (_current.value?.call == call) _current.value = null
+        call.unregisterCallback(pickUpWatcher)
+        val answered = call in pickedUp || call.details.connectTimeMillis > 0
+        pickedUp -= call
         val key = Phone.matchKey(call.number) ?: return
         if (call.details.callDirection != Call.Details.DIRECTION_INCOMING) {
             Store.clearMissedFavorite(key) // si devuelve la llamada, es que está bien
             return
         }
         if (Store.config.value.contactForNumber(call.number) == null) return
-        if (call.details.disconnectCause?.code == DisconnectCause.MISSED) {
+        // Perdida = no se cogió y no la colgó él. No basta con DisconnectCause.MISSED: si la llamada se va al buzón
+        // de voz, algunas operadoras la cortan con otro motivo (p. ej. "contestada en otro sitio") y el contador
+        // volvía a cero, así que la llamada de "contestar sola" no llegaba nunca.
+        val cause = call.details.disconnectCause?.code
+        val dismissedHere = cause == DisconnectCause.REJECTED || cause == DisconnectCause.LOCAL
+        if (!answered && !dismissedHere) {
             Store.registerMissedFavorite(key, System.currentTimeMillis(), WINDOW_MS)
+            Log.i(TAG, "Perdida de un favorito (motivo $cause): ${Store.missedFavoriteCount(key, System.currentTimeMillis(), WINDOW_MS)} seguidas")
         } else {
             Store.clearMissedFavorite(key) // la ha cogido o la ha rechazado él
+            Log.i(TAG, "Favorito ${if (answered) "contestado" else "rechazado"} (motivo $cause): contador a cero")
         }
     }
 

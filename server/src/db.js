@@ -122,6 +122,9 @@ export function openDb(dataDir) {
   if (!seniorCols.includes('trial_reminded')) db.exec(`ALTER TABLE seniors ADD COLUMN trial_reminded INTEGER NOT NULL DEFAULT 0`);
   // Con qué plan se le mandó la configuración a su móvil ('premium' | 'free'): si cambia, hay que volver a mandársela
   if (!seniorCols.includes('plan_applied')) db.exec(`ALTER TABLE seniors ADD COLUMN plan_applied TEXT`);
+  // La agenda de su móvil (nombre y números) para que la familia vea a quién tiene y lo pase al inicio con foto
+  if (!seniorCols.includes('phonebook_json')) db.exec(`ALTER TABLE seniors ADD COLUMN phonebook_json TEXT`);
+  if (!seniorCols.includes('phonebook_at')) db.exec(`ALTER TABLE seniors ADD COLUMN phonebook_at INTEGER`);
   // Personas ya emparejadas antes de que existiera el mes gratis: empieza ahora
   db.prepare(`UPDATE seniors SET trial_started_at = ? WHERE trial_started_at IS NULL AND device_token_hash IS NOT NULL`).run(Date.now());
   return db;

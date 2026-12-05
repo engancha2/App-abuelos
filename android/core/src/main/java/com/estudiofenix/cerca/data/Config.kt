@@ -87,8 +87,24 @@ data class PairResponse(val token: String, val seniorId: Long, val name: String)
 @Serializable
 data class ConfigResponse(val version: Int, val seniorId: Long, val name: String, val config: Config)
 
+/**
+ * El servidor pide que se vuelva a mandar la lista de apps o la agenda cuando no la tiene
+ * (móvil recién emparejado, o se borró al desemparejar).
+ */
 @Serializable
-data class HeartbeatResponse(val configVersion: Int, val locate: Boolean = false)
+data class HeartbeatResponse(
+    val configVersion: Int,
+    val locate: Boolean = false,
+    val needApps: Boolean = false,
+    val needPhoneBook: Boolean = false,
+)
+
+/**
+ * Un contacto de la agenda de Android de su móvil. Se manda a la familia para que vea a quién tiene
+ * y pueda pasarlo al inicio, con foto. Solo nombre y números: ni fotos ni otros datos.
+ */
+@Serializable
+data class BookContact(val name: String, val numbers: List<String>)
 
 @Serializable
 data class LocationFix(
@@ -114,6 +130,8 @@ data class Heartbeat(
     val appVersion: String,
     val apps: List<AppEntry>? = null,
     val ringtoneAllowed: Boolean? = null, // false: la familia eligió timbre pero falta "Modificar ajustes del sistema"
+    val contactsAllowed: Boolean? = null, // false: falta el permiso de Contactos (la familia no puede ver su agenda)
+    val phoneBook: List<BookContact>? = null, // su agenda, solo cuando ha cambiado (o el servidor la pide)
 )
 
 @Serializable

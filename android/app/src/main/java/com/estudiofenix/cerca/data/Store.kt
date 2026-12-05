@@ -69,7 +69,7 @@ object Store {
 
     fun unpair() {
         prefs.edit().remove("token").remove("seniorId").remove("configVersion").remove("zoneState")
-            .remove("lastAppsHash").apply()
+            .remove("lastAppsHash").remove("lastBookHash").apply()
         saveConfig(Config())
     }
 
@@ -106,6 +106,11 @@ object Store {
     var lastAppsHash: Int
         get() = prefs.getInt("lastAppsHash", 0)
         set(v) = prefs.edit().putInt("lastAppsHash", v).apply()
+
+    // ---- Agenda enviada a la familia (igual: solo se manda cuando cambia) ----
+    var lastBookHash: Int
+        get() = prefs.getInt("lastBookHash", 0)
+        set(v) = prefs.edit().putInt("lastBookHash", v).apply()
 
     // ---- Timbre (calls/Ringer.kt) ----
     /** El timbre de Cerca puesto ahora como tono del móvil; null = el suyo de siempre. */

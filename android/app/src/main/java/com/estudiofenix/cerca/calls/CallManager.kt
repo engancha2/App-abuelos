@@ -80,6 +80,14 @@ object CallManager {
     private val _callers = MutableStateFlow<Map<String, PhoneBook.Caller>>(emptyMap())
     val callers: StateFlow<Map<String, PhoneBook.Caller>> = _callers.asStateFlow()
 
+    /** Si la pantalla de llamada (InCallActivity) está a la vista: entonces el aviso no sale flotando encima. */
+    private val _callScreenVisible = MutableStateFlow(false)
+    val callScreenVisible: StateFlow<Boolean> = _callScreenVisible.asStateFlow()
+
+    fun setCallScreenVisible(visible: Boolean) {
+        _callScreenVisible.value = visible
+    }
+
     private var service: WeakReference<InCallService>? = null
 
     private val callback = object : Call.Callback() {

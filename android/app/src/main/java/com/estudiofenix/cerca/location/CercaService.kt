@@ -21,6 +21,7 @@ import com.estudiofenix.cerca.data.LocationConfig
 import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.data.Sync
 import com.estudiofenix.cerca.data.WsMessage
+import com.estudiofenix.cerca.data.Zone
 import com.estudiofenix.cerca.calls.Ringer
 import com.estudiofenix.cerca.data.json
 import com.estudiofenix.cerca.home.HomeActivity
@@ -57,9 +58,14 @@ class CercaService : LifecycleService() {
         private const val NOTIFICATION_ID = 10
         private const val TAG = "CercaService"
 
+        /**
+         * Corre siempre que esté emparejado, también con la ubicación "Desactivada": así queda abierta la conexión
+         * en vivo y "¿Dónde está ahora?", los cambios de la familia y "Hacerlo sonar" llegan en segundos. Antes, con
+         * "Desactivada" solo había el latido de WorkManager (15 min, y en Xiaomi a veces horas) y la ubicación
+         * pedida no llegaba nunca a tiempo.
+         */
         private fun shouldRun(ctx: Context): Boolean =
             Store.isPaired &&
-                Store.config.value.location.mode != "off" &&
                 // Con solo "mientras se usa la app", Android 14+ no deja arrancarlo desde segundo plano
                 DeviceChecks.locationPermission(ctx) == "always"
 
@@ -186,6 +192,16 @@ class CercaService : LifecycleService() {
     @SuppressLint("MissingPermission")
     private fun applyMode() {
         val cfg = Store.config.value.location
+        if (cfg.mode == "off") {
+            // Solo la conexión en vivo: la posición se busca cuando la piden ("¿Dónde está?") o en un SOS
+            if (activeRequestKey != "off") {
+                fused.removeLocationUpdates(callback)
+                activeRequestKey = "off"
+                Log.i(TAG, "Modo de ubicación: off (solo conexión en vivo)")
+            }
+            registerGeofences(emptyList())
+            return
+        }
         val (key, request) = requestFor(cfg)
         if (key != activeRequestKey) {
             fused.removeLocationUpdates(callback)
@@ -193,12 +209,11 @@ class CercaService : LifecycleService() {
             activeRequestKey = key
             Log.i(TAG, "Modo de ubicación: $key")
         }
-        registerGeofences()
+        registerGeofences(cfg.zones)
     }
 
     @SuppressLint("MissingPermission")
-    private fun registerGeofences() {
-        val zones = Store.config.value.location.zones
+    private fun registerGeofences(zones: List<Zone>) {
         val key = zones.joinToString { "${it.id}:${it.lat}:${it.lng}:${it.radius}" }
         if (key == activeGeofencesKey) return
         val client = LocationServices.getGeofencingClient(this)

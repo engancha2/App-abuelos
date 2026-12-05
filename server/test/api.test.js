@@ -74,6 +74,36 @@ test('flujo completo familia ↔ dispositivo', async () => {
   await call('POST', '/api/device/heartbeat', { battery: 9, isDefaultHome: false, isDefaultDialer: true, locationPermission: 'always' }, dev);
   assert.equal((await call('GET', `/api/seniors/${id}/alerts`)).json.length, 2);
 
+  // Agenda de su móvil: el servidor la pide mientras no la tiene y la familia la ve limpia y ordenada
+  assert.equal((await call('GET', `/api/seniors/${id}`)).json.phoneBook, null, 'aún no ha llegado');
+  const noBook = (await call('POST', '/api/device/heartbeat', { battery: 9, locationPermission: 'always', contactsAllowed: true }, dev)).json;
+  assert.equal(noBook.needPhoneBook, true);
+  assert.equal(noBook.needApps, false, 'la lista de apps ya llegó');
+  assert.equal((await call('POST', '/api/device/heartbeat', { battery: 9, locationPermission: 'always', contactsAllowed: false }, dev)).json.needPhoneBook, false,
+    'sin permiso de Contactos no la pide');
+  const book = await call('POST', '/api/device/heartbeat', {
+    battery: 9,
+    locationPermission: 'always',
+    contactsAllowed: true,
+    phoneBook: [
+      { name: 'pepe del bar', numbers: ['600 99 88 77'] },
+      { name: 'Ana', numbers: ['+34 611 22 33 44', '611223344', 'x'] },
+      { name: '', numbers: ['600000000'] },
+      { name: 'Sin número', numbers: [] },
+    ],
+  }, dev);
+  assert.equal(book.json.needPhoneBook, false);
+  const withBook = (await call('GET', `/api/seniors/${id}`)).json;
+  assert.deepEqual(withBook.phoneBook, [
+    { name: 'Ana', numbers: ['+34611223344'] },
+    { name: 'pepe del bar', numbers: ['600998877'] },
+  ]);
+  assert.ok(withBook.phoneBookAt);
+  assert.equal(withBook.status.contactsAllowed, true);
+  // Un latido sin agenda (no ha cambiado) no la borra
+  assert.equal((await call('POST', '/api/device/heartbeat', { battery: 9, locationPermission: 'always', contactsAllowed: true }, dev)).json.needPhoneBook, false);
+  assert.equal((await call('GET', `/api/seniors/${id}`)).json.phoneBook.length, 2);
+
   // Ubicaciones
   const loc = await call('POST', '/api/device/locations', [{ lat: 41.12, lng: 1.245, accuracy: 12, ts: Date.now() }], dev);
   assert.equal(loc.json.stored, 1);
@@ -106,6 +136,25 @@ test('flujo completo familia ↔ dispositivo', async () => {
   await new Promise((r) => setTimeout(r, 100));
   assert.deepEqual(messages.slice(1).map((m) => m.type), ['locate', 'config']);
   ws.close();
+  await new Promise((r) => setTimeout(r, 100));
+
+  // Pedida estando desconectado: se le pide nada más conectarse (no hay que esperar al latido)
+  assert.equal((await call('POST', `/api/seniors/${id}/locate`)).json.live, false);
+  const ws2 = new WebSocket(`ws://127.0.0.1:${port}/api/device/ws`, { headers: dev });
+  const again = [];
+  await new Promise((resolve, reject) => {
+    ws2.on('message', (m) => { again.push(JSON.parse(m)); if (again.length === 2) resolve(); });
+    ws2.on('error', reject);
+  });
+  assert.deepEqual(again.map((m) => m.type), ['hello', 'locate']);
+  assert.equal((await call('POST', '/api/device/heartbeat', { battery: 50, isDefaultHome: true }, dev)).json.locate, false, 'ya se pidió');
+  ws2.close();
+
+  // Al desemparejar se borran su agenda y sus apps (eran de ese móvil)
+  assert.equal((await call('POST', `/api/seniors/${id}/unpair`)).status, 200);
+  const unpaired = (await call('GET', `/api/seniors/${id}`)).json;
+  assert.equal(unpaired.phoneBook, null);
+  assert.deepEqual(unpaired.apps, []);
 
   // Otro usuario no puede ver a la abuela
   cookie = '';

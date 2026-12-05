@@ -303,17 +303,31 @@ function drawZones(map, zones, opts = {}) {
 }
 
 // ---- Mapa
+// Lo que impide que su móvil mande la ubicación, según su último latido (igual que en la app de la familia)
+function locationProblem(st) {
+  if (!st) return null;
+  if (st.locationEnabled === false) return 'La ubicación de su móvil está apagada: actívala en su móvil (deslizando desde arriba, «Ubicación»).';
+  const fix = 'Menú de la familia (la rueda ⚙) → «Asistente de configuración» → paso 5.';
+  if (st.locationPermission === 'none') return `Grandpa no tiene permiso de ubicación en su móvil. En su móvil: ${fix}`;
+  if (st.locationPermission === 'foreground') {
+    return `En su móvil, el permiso de ubicación de Grandpa está en «Solo mientras se usa»: tiene que ser «Permitir siempre» para que llegue con la pantalla apagada. ${fix}`;
+  }
+  return null;
+}
+
 async function tabMap(el) {
   const s = state.senior;
   if (!s.paired) {
     el.innerHTML = `<div class="card empty">Primero empareja el móvil desde <a href="#/s/${s.id}/ajustes">Ajustes</a>.</div>`;
     return;
   }
+  const problem = locationProblem(s.status);
   el.innerHTML = `
     <div class="card row">
       <div class="grow" id="mapstatus"></div>
       <button class="btn primary" id="locate">¿Dónde está ahora?</button>
     </div>
+    ${problem ? `<div class="card"><b class="warn">${esc(problem)}</b></div>` : ''}
     <div id="map" class="map"></div>
     ${premium() ? `<div class="row">
       <label class="field grow" style="margin:0"><span>Recorrido</span>
@@ -432,7 +446,9 @@ function tabContacts(el) {
       <label class="field"><span>Teléfono</span><input name="phone" type="tel" required placeholder="+34 600 000 000"></label>
       <label class="check"><input type="checkbox" name="whatsapp"><span>Tiene WhatsApp<small>Muestra también un botón para abrir su chat.</small></span></label>
       <div class="row"><button class="btn primary">Guardar contacto</button><button type="button" class="btn ghost" id="ccancel" hidden>Cancelar</button></div>
-    </form>`;
+    </form>
+    ${state.senior.paired ? `<div class="card" id="book"></div>` : ''}`;
+  renderBook(el);
 
   el.querySelectorAll('[data-act]').forEach((b) => {
     const i = Number(b.dataset.i);
@@ -485,6 +501,69 @@ function tabContacts(el) {
     });
     tabContacts(el);
   };
+}
+
+// «Su agenda»: los contactos guardados en su móvil que aún no están en el inicio, para pasarlos con un clic
+const BOOK_SHOWN = 40;
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase().trim();
+const phoneKey = (n) => { const d = String(n ?? '').replace(/\D/g, ''); return d.length < 3 ? null : d.slice(-9); };
+
+function renderBook(el, query = '') {
+  const box = $('#book', el);
+  if (!box) return;
+  const s = state.senior;
+  const book = s.phoneBook;
+  let body;
+  if (!book && s.status?.contactsAllowed === false) {
+    body = '<p class="hint">Su móvil no deja ver su agenda: falta el permiso de Contactos. En su móvil, toca «Contactos» en el inicio y pulsa «Permitir».</p>';
+  } else if (!book) {
+    body = '<p class="hint">Aún no ha llegado. Llega sola en cuanto su móvil se conecte (en unos minutos si está encendido y con internet). Si tarda, en su móvil abre la pantalla de inicio.</p>';
+  } else if (!book.length) {
+    body = '<p class="hint">En su móvil no hay ningún contacto guardado.</p>';
+  } else {
+    const favs = new Set(state.draft.contacts.map((c) => phoneKey(c.phone)).filter(Boolean));
+    const pending = book.filter((e) => !e.numbers.some((n) => favs.has(phoneKey(n))));
+    const q = fold(query);
+    const qDigits = q.replace(/\D/g, '');
+    const shown = q ? pending.filter((e) => fold(e.name).includes(q) || (qDigits && e.numbers.some((n) => n.replace(/\D/g, '').includes(qDigits)))) : pending;
+    const full = state.draft.contacts.length >= 12;
+    body = `
+      <p class="hint">Los ${book.length} contactos de su móvil (actualizada ${esc(ago(s.phoneBookAt))}). Pasa al inicio a quien más llama y ponle una foto: así lo reconoce enseguida.</p>
+      ${pending.length > 8 ? `<label class="field"><span>Buscar en su agenda</span><input id="bookq" type="search" maxlength="40" value="${esc(query)}"></label>` : ''}
+      ${!pending.length ? '<p class="hint">Todos sus contactos ya están en el inicio.</p>' : !shown.length ? '<p class="hint">No hay nadie así en su agenda.</p>' : ''}
+      <div id="booklist">
+        ${shown.slice(0, BOOK_SHOWN).map((e, i) => `
+          <div class="contact" style="margin-top:10px">
+            <span class="avatar">${esc(e.name[0] ?? '?')}</span>
+            <div class="grow"><b>${esc(e.name)}</b><div class="muted">${e.numbers.map(esc).join(' · ')}</div></div>
+            ${e.numbers.map((n, j) => `<button class="btn small" data-book="${i}" data-num="${j}" ${full ? 'disabled' : ''}>${e.numbers.length > 1 ? `＋ ${esc(n)}` : 'Al inicio'}</button>`).join('')}
+          </div>`).join('')}
+      </div>
+      ${shown.length > BOOK_SHOWN ? `<p class="hint">Y ${shown.length - BOOK_SHOWN} más: búscalos por el nombre.</p>` : ''}`;
+    box.onclick = (ev) => {
+      const b = ev.target.closest('[data-book]');
+      if (!b) return;
+      const e = shown[Number(b.dataset.book)];
+      // Rellena el formulario de arriba: se revisa el nombre (corto) y se guarda; luego, la foto
+      const f = $('#cform');
+      f.index.value = -1; f.name.value = e.name.slice(0, 40); f.phone.value = e.numbers[Number(b.dataset.num)]; f.whatsapp.checked = false;
+      $('#cformtitle').textContent = `Añadir a ${e.name}`;
+      $('#ccancel').hidden = false;
+      f.scrollIntoView({ behavior: 'smooth' });
+      f.name.focus();
+    };
+  }
+  box.innerHTML = `<h2>Su agenda</h2>${body}`;
+  const input = $('#bookq', box);
+  if (input) {
+    input.oninput = () => {
+      const pos = input.selectionStart;
+      renderBook(el, input.value);
+      const again = $('#bookq', box);
+      again.focus();
+      again.setSelectionRange(pos, pos);
+    };
+  }
 }
 
 function resizeImage(file, size) {

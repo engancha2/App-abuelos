@@ -44,6 +44,30 @@ export function phoneKey(number) {
   return digits.length < 3 ? null : digits.slice(-9);
 }
 
+/**
+ * La agenda que manda su móvil: [{ name, numbers: [...] }]. Solo nombre y números (máx. 2000 contactos,
+ * 5 números cada uno), sin repetidos, ordenada por nombre. null si no es una lista.
+ */
+export function sanitizePhoneBook(input) {
+  if (!Array.isArray(input)) return null;
+  const out = [];
+  for (const c of input.slice(0, 2000)) {
+    const name = String(c?.name ?? '').trim().slice(0, 60);
+    const seen = new Set();
+    const numbers = (Array.isArray(c?.numbers) ? c.numbers : [])
+      .map((n) => String(n ?? '').replace(/[^\d+*#]/g, '').slice(0, 30))
+      .filter((n) => {
+        const key = phoneKey(n);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 5);
+    if (name && numbers.length) out.push({ name, numbers });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+}
+
 const clamp = (n, min, max, fallback) => {
   const v = Number(n);
   return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;

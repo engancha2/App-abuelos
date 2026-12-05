@@ -1,6 +1,7 @@
 package com.estudiofenix.cerca.familia.data
 
 import com.estudiofenix.cerca.data.AppEntry
+import com.estudiofenix.cerca.data.BookContact
 import com.estudiofenix.cerca.data.Config
 import kotlinx.serialization.Serializable
 
@@ -26,6 +27,7 @@ data class DeviceStatus(
     val locationEnabled: Boolean = true,
     val appVersion: String = "",
     val ringtoneAllowed: Boolean? = null,     // false: falta "Modificar ajustes del sistema" para poner el timbre
+    val contactsAllowed: Boolean? = null,     // false: falta el permiso de Contactos (no llega su agenda)
     val ts: Long? = null,
 )
 
@@ -108,6 +110,8 @@ data class SeniorDetail(
     val config: Config = Config(),
     val configVersion: Int = 1,
     val apps: List<AppEntry> = emptyList(),   // las apps instaladas en su móvil
+    val phoneBook: List<BookContact>? = null, // la agenda de su móvil; null = aún no ha llegado
+    val phoneBookAt: Long? = null,
     val members: List<Member> = emptyList(),
     val pairCode: String? = null,
     val pairExpires: Long? = null,

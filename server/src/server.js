@@ -17,6 +17,7 @@ import { RINGTONES, ringtoneWav } from './ringtones.js';
 import { createPages, pageVars, missingVars } from './pages.js';
 import {
   now, sha256, randomToken, hashPassword, verifyPassword, parseCookies, haversineMeters, sanitizeConfig, phoneKey,
+  sanitizePhoneBook,
 } from './util.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -405,6 +406,9 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       config: { ...cfg, pinHash: undefined, hasPin: Boolean(cfg.pinHash) },
       configVersion: senior.config_version,
       apps: senior.apps_json ? JSON.parse(senior.apps_json) : [],
+      // La agenda de su móvil (null = aún no ha llegado) y cuándo llegó
+      phoneBook: senior.phonebook_json ? JSON.parse(senior.phonebook_json) : null,
+      phoneBookAt: senior.phonebook_at ?? null,
       members: q.membersOf.all(senior.id),
       pairCode: senior.pair_expires > now() ? senior.pair_code : null,
       pairExpires: senior.pair_expires > now() ? senior.pair_expires : null,
@@ -494,7 +498,9 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     const ctx = requireSenior(req, reply);
     if (!ctx) return;
     deviceSockets.get(ctx.senior.id)?.close();
-    db.prepare(`UPDATE seniors SET device_token_hash = NULL, device_info = NULL, fcm_token = NULL WHERE id = ?`).run(ctx.senior.id);
+    // La agenda y las apps eran de ese móvil: se borran (si se vuelve a emparejar, las manda otra vez)
+    db.prepare(`UPDATE seniors SET device_token_hash = NULL, device_info = NULL, fcm_token = NULL,
+      apps_json = NULL, phonebook_json = NULL, phonebook_at = NULL WHERE id = ?`).run(ctx.senior.id);
     return { ok: true };
   });
 
@@ -647,7 +653,9 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     const token = randomToken();
     deviceSockets.get(senior.id)?.close(); // si había otro móvil emparejado, se desconecta
     const { id: deviceId, ...device } = req.body?.device ?? {};
-    db.prepare(`UPDATE seniors SET device_token_hash = ?, device_info = ?, fcm_token = NULL, pair_code = NULL, pair_expires = NULL, last_seen = ? WHERE id = ?`)
+    // Puede ser otro móvil: su lista de apps y su agenda llegan con el primer latido
+    db.prepare(`UPDATE seniors SET device_token_hash = ?, device_info = ?, fcm_token = NULL, pair_code = NULL, pair_expires = NULL,
+      last_seen = ?, apps_json = NULL, phonebook_json = NULL, phonebook_at = NULL WHERE id = ?`)
       .run(sha256(token), JSON.stringify(device), now(), senior.id);
     startTrial(senior, deviceId);
     return { token, seniorId: senior.id, name: senior.name };
@@ -723,6 +731,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       appVersion: String(b.appVersion ?? ''),
       // false = la familia ha elegido timbre pero falta el permiso de "Modificar ajustes del sistema"
       ringtoneAllowed: typeof b.ringtoneAllowed === 'boolean' ? b.ringtoneAllowed : null,
+      // false = falta el permiso de Contactos: la familia no puede ver su agenda
+      contactsAllowed: typeof b.contactsAllowed === 'boolean' ? b.contactsAllowed : null,
       ts: now(),
     };
     db.prepare(`UPDATE seniors SET status_json = ? WHERE id = ?`).run(JSON.stringify(status), senior.id);
@@ -730,6 +740,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       const apps = b.apps.slice(0, 300).map((a) => ({ pkg: String(a.pkg).slice(0, 150), label: String(a.label).slice(0, 60) }));
       db.prepare(`UPDATE seniors SET apps_json = ? WHERE id = ?`).run(JSON.stringify(apps), senior.id);
     }
+    const book = sanitizePhoneBook(b.phoneBook);
+    if (book) db.prepare(`UPDATE seniors SET phonebook_json = ?, phonebook_at = ? WHERE id = ?`).run(JSON.stringify(book), now(), senior.id);
 
     // Avisos de configuración rota (solo cuando cambia de bien a mal, para no spamear)
     const cfg = deviceConfigOf(senior); // la que de verdad tiene su móvil
@@ -749,7 +761,13 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
 
     const locate = senior.locate_requested === 1;
     if (locate) db.prepare(`UPDATE seniors SET locate_requested = 0 WHERE id = ?`).run(senior.id);
-    return { configVersion: senior.config_version, locate };
+    return {
+      configVersion: senior.config_version,
+      locate,
+      // Si no las tiene (recién emparejado o desemparejado antes), que su móvil las mande otra vez ya
+      needApps: !senior.apps_json && !Array.isArray(b.apps),
+      needPhoneBook: !senior.phonebook_json && !book && status.contactsAllowed !== false,
+    };
   });
 
   app.post('/api/device/locations', async (req, reply) => {
@@ -806,6 +824,11 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     deviceSockets.set(senior.id, socket);
     q.touch.run(now(), senior.id);
     socket.send(JSON.stringify({ type: 'hello', configVersion: senior.config_version }));
+    // "¿Dónde está?" pedido mientras estaba desconectado: se le pide ya, sin esperar al siguiente latido
+    if (senior.locate_requested === 1) {
+      db.prepare(`UPDATE seniors SET locate_requested = 0 WHERE id = ?`).run(senior.id);
+      socket.send(JSON.stringify({ type: 'locate' }));
+    }
 
     let alive = true;
     const ping = setInterval(() => {

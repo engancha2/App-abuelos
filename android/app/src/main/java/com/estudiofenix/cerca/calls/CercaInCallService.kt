@@ -19,6 +19,7 @@ import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.R
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -33,6 +34,8 @@ class CercaInCallService : InCallService() {
 
     companion object {
         private const val NOTIF_ID = 20
+        /** Lo que se espera a que aparezca la pantalla de llamada antes de sacar el aviso a pantalla completa. */
+        private const val SCREEN_GRACE_MS = 800L
         const val ACTION_ANSWER = "com.estudiofenix.cerca.ANSWER"
         const val ACTION_HANGUP = "com.estudiofenix.cerca.HANGUP"
     }
@@ -42,11 +45,24 @@ class CercaInCallService : InCallService() {
     override fun onCreate() {
         super.onCreate()
         CallManager.attach(this)
-        // La notificación sigue al estado de la llamada principal (y al nombre de la agenda, cuando llega)
+        // La notificación sigue al estado de la llamada principal (al nombre de la agenda, cuando llega, y a si
+        // la pantalla de llamada está a la vista)
         scope.launch {
-            combine(CallManager.state, CallManager.callers) { snapshot, _ -> snapshot }.collectLatest { snapshot ->
+            combine(CallManager.state, CallManager.callers, CallManager.callScreenVisible) { snapshot, _, visible ->
+                snapshot to visible
+            }.collectLatest { (snapshot, visible) ->
                 val call = snapshot.primary
-                if (call == null) cancelNotification() else showNotification(call)
+                when {
+                    call == null -> cancelNotification()
+                    // Sonando y sin la pantalla de llamada delante: el aviso a pantalla completa la abre (móvil
+                    // bloqueado) o sale flotando para poder contestar. Antes se espera un momento: la pantalla de
+                    // llamada se acaba de abrir y, si aparece, no hace falta (el aviso flotante tapaba la foto).
+                    call.stateCompat == Call.STATE_RINGING && !visible -> {
+                        delay(SCREEN_GRACE_MS)
+                        showNotification(call, prominent = true)
+                    }
+                    else -> showNotification(call, prominent = false)
+                }
             }
         }
     }
@@ -113,11 +129,21 @@ class CercaInCallService : InCallService() {
     }
 
     // ---------------------------------------------------------------- Notificación de llamada
-    private fun showNotification(call: Call) {
+    /** Si el último aviso publicado era el flotante (canal de llamadas entrantes). */
+    private var prominentShown = false
+
+    /**
+     * [prominent]: aviso de llamada entrante a pantalla completa / flotante. Si no, va por el canal de llamada en
+     * curso, que no sale flotando: es lo que se usa mientras la pantalla de llamada está a la vista.
+     */
+    private fun showNotification(call: Call, prominent: Boolean) {
         val who = CallManager.who(Store.config.value, call.number)
         val name = who.name
         val person = Person.Builder().setName(name).setImportant(who.favorite).build()
-        val ringing = call.stateCompat == Call.STATE_RINGING
+        val ringing = call.stateCompat == Call.STATE_RINGING && prominent
+        // Si estaba flotando, se quita: cambiarlo de canal no siempre lo esconde (en Xiaomi, por ejemplo)
+        if (prominentShown && !ringing) cancelNotification()
+        prominentShown = ringing
 
         val fullScreen = PendingIntent.getActivity(
             this, 0, InCallActivity.intent(this), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -153,8 +179,12 @@ class CercaInCallService : InCallService() {
             builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(person, hangUp, answer))
                 .setFullScreenIntent(fullScreen, true)
         } else {
-            builder.addAction(0, "Colgar", hangUp).setUsesChronometer(true)
-                .setWhen(call.details.connectTimeMillis.takeIf { it > 0 } ?: System.currentTimeMillis())
+            builder.addAction(0, "Colgar", hangUp)
+            // El contador de tiempo, solo con la llamada ya en curso (sonando con la pantalla delante, no)
+            if (call.stateCompat != Call.STATE_RINGING) {
+                builder.setUsesChronometer(true)
+                    .setWhen(call.details.connectTimeMillis.takeIf { it > 0 } ?: System.currentTimeMillis())
+            }
         }
 
         val notification: Notification = builder.build()
@@ -167,6 +197,7 @@ class CercaInCallService : InCallService() {
     )
 
     private fun cancelNotification() {
+        prominentShown = false
         getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
     }
 }

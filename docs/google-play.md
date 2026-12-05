@@ -182,7 +182,7 @@ Respuestas comunes a las dos apps:
 |---|---|---|---|
 | Ubicación aproximada y precisa | Sí | Funciones de la app | Opcional (la familia elige el modo; puede estar desactivada) |
 | Información personal → Nombre | Sí | Funciones de la app | Obligatorio |
-| Contactos | Sí (solo los favoritos) | Funciones de la app | Opcional |
+| Contactos | Sí (nombre y números de su agenda, para que la familia elija los favoritos) | Funciones de la app | Opcional (sin el permiso de Contactos no se envía) |
 | Fotos | Sí (fotos de los contactos que sube la familia) | Funciones de la app | Opcional |
 | Actividad en apps → Otras apps instaladas | Sí | Funciones de la app | Obligatorio |
 | ID del dispositivo u otros identificadores | Sí (ANDROID_ID resumido) | Prevención de fraudes (un mes gratis por móvil) | Obligatorio |
