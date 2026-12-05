@@ -217,6 +217,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   app.get('/privacidad', html('privacidad'));
   app.get('/borrar-cuenta', html('borrar-cuenta'));
   app.get('/panel', async (req, reply) => reply.sendFile('panel.html'));
+  // Provisional, mientras las apps no están en Google Play
+  app.get('/descargas', async (req, reply) => reply.sendFile('descargas.html'));
 
   // ======================================================================
   // AUTH FAMILIA
