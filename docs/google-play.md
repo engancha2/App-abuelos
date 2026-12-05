@@ -148,12 +148,12 @@ Mientras las apps estén solo en español, añade al final de las dos descripcio
 
 | Campo | Valor |
 |---|---|
-| Sitio web | `https://cerca.estudiofenixsoftware.com/` |
-| Política de privacidad | `https://cerca.estudiofenixsoftware.com/privacidad` |
-| Borrar la cuenta (app de la familia) | `https://cerca.estudiofenixsoftware.com/borrar-cuenta` |
+| Sitio web | `https://findmygrandpa.com/` |
+| Política de privacidad | `https://findmygrandpa.com/privacidad` |
+| Borrar la cuenta (app de la familia) | `https://findmygrandpa.com/borrar-cuenta` |
 | Email de contacto | `info@estudiofenixsoftware.com` (el mismo que `LEGAL_EMAIL`) |
 
-Dominio provisional: al pasar a un dominio propio, cambia estas URL en Play Console (política de privacidad, borrar cuenta, sitio web), `PUBLIC_URL` en Dokploy y `cerca.serverUrl`, y vuelve a generar los `.aab`.
+Desde la versión 1.0.2 las apps hablan con `findmygrandpa.com` (`cerca.serverUrl`). `dondeestamiabuelo.com` enseña la misma web y el mismo panel (para visitantes en castellano). El dominio provisional `cerca.estudiofenixsoftware.com` tiene que seguir en Dokploy mientras quede algún móvil con la 1.0.0 o la 1.0.1. **En Play Console** hay que cambiar a estas URL la política de privacidad, la de borrar la cuenta y el sitio web (estaban con el provisional), y subir los `.aab` nuevos.
 
 ## Estado en Play Console (5 dic 2026)
 
@@ -173,7 +173,7 @@ Falta:
 
 Respuestas comunes a las dos apps:
 - ¿Se cifran en tránsito? **Sí** (HTTPS).
-- ¿Pueden pedir que se borren? **Sí** → `https://cerca.estudiofenixsoftware.com/borrar-cuenta`.
+- ¿Pueden pedir que se borren? **Sí** → `https://findmygrandpa.com/borrar-cuenta`.
 - ¿Se comparten con terceros? **No**: los ve la familia que la persona mayor tiene en la app, que es la función que el usuario espera. Los proveedores (servidor, Google Firebase) actúan por encargo, y eso no cuenta como «compartir».
 
 **Grandpa (móvil del mayor)** — datos recogidos:
