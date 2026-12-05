@@ -69,7 +69,7 @@ object Store {
 
     fun unpair() {
         prefs.edit().remove("token").remove("seniorId").remove("configVersion").remove("zoneState")
-            .remove("lastAppsHash").remove("lastBookHash").apply()
+            .remove("lastAppsHash").remove("lastBookHash").remove("pendingUninstall").apply()
         saveConfig(Config())
     }
 
@@ -106,6 +106,27 @@ object Store {
     var lastAppsHash: Int
         get() = prefs.getInt("lastAppsHash", 0)
         set(v) = prefs.edit().putInt("lastAppsHash", v).apply()
+
+    /** Ya se ha pedido el permiso de modificar contactos (HomeActivity): no se vuelve a pedir. */
+    var askedWriteContacts: Boolean
+        get() = prefs.getBoolean("askedWriteContacts", false)
+        set(v) = prefs.edit().putBoolean("askedWriteContacts", v).apply()
+
+    // ---- Apps que la familia quiere desinstalar y aún no se han preguntado (Uninstaller) ----
+    @Synchronized
+    fun pendingUninstall(): List<String> =
+        prefs.getString("pendingUninstall", null).orEmpty().split(',').filter { it.isNotBlank() }
+
+    @Synchronized
+    fun addPendingUninstall(pkg: String) {
+        val list = (pendingUninstall() - pkg + pkg).takeLast(20)
+        prefs.edit().putString("pendingUninstall", list.joinToString(",")).apply()
+    }
+
+    @Synchronized
+    fun removePendingUninstall(pkg: String) {
+        prefs.edit().putString("pendingUninstall", (pendingUninstall() - pkg).joinToString(",")).apply()
+    }
 
     // ---- Agenda enviada a la familia (igual: solo se manda cuando cambia) ----
     var lastBookHash: Int

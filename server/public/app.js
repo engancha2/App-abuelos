@@ -537,10 +537,24 @@ function renderBook(el, query = '') {
             <span class="avatar">${esc(e.name[0] ?? '?')}</span>
             <div class="grow"><b>${esc(e.name)}</b><div class="muted">${e.numbers.map(esc).join(' · ')}</div></div>
             ${e.numbers.map((n, j) => `<button class="btn small" data-book="${i}" data-num="${j}" ${full ? 'disabled' : ''}>${e.numbers.length > 1 ? `＋ ${esc(n)}` : 'Al inicio'}</button>`).join('')}
+            ${e.key && s.status?.contactsWritable !== false ? `<button class="btn small danger" data-delbook="${i}">Borrar</button>` : ''}
           </div>`).join('')}
       </div>
       ${shown.length > BOOK_SHOWN ? `<p class="hint">Y ${shown.length - BOOK_SHOWN} más: búscalos por el nombre.</p>` : ''}`;
-    box.onclick = (ev) => {
+    box.onclick = async (ev) => {
+      const del = ev.target.closest('[data-delbook]');
+      if (del) {
+        // Borrar de la agenda de su móvil (no de los contactos del inicio)
+        const e = shown[Number(del.dataset.delbook)];
+        if (!confirm(`¿Borrar a ${e.name} de la agenda de su móvil?\n\nTambién de su cuenta de Google, si la tiene sincronizada. No se puede deshacer.`)) return;
+        try {
+          const r = await api('POST', `/api/seniors/${s.id}/phonebook/delete`, { key: e.key });
+          toast(r.live ? `${e.name} borrado de su agenda` : 'Se borrará de su agenda en cuanto su móvil se conecte');
+          await reloadSenior();
+          renderBook(el, query);
+        } catch (err) { toast(err.message, true); }
+        return;
+      }
       const b = ev.target.closest('[data-book]');
       if (!b) return;
       const e = shown[Number(b.dataset.book)];
@@ -719,34 +733,177 @@ function tabLocation(el) {
   renderZones();
 }
 
-// ---- Apps
+// ---- Apps: qué se ve en «Aplicaciones», en qué orden y en qué carpetas (igual que AppLayout.kt en Android)
+const FOLDER = 'folder:';
+
+/**
+ * Cómo salen las apps en su móvil: primero en el orden de la familia (appOrder: paquetes y "folder:<id>"),
+ * después las carpetas que falten y las apps nuevas, por nombre. Cada app en una sola carpeta (la primera).
+ * [keepEmpty]: la familia ve también las carpetas vacías (en su móvil no salen).
+ */
+function appLayout(cfg, visible, keepEmpty = false) {
+  const shown = new Set(visible);
+  const seen = new Set();
+  const folders = (cfg.appFolders ?? []).filter((f) => !seen.has(f.id) && seen.add(f.id));
+  const folderOf = new Map();
+  for (const f of folders) for (const p of f.apps ?? []) if (shown.has(p) && !folderOf.has(p)) folderOf.set(p, f.id);
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const slotOf = (f) => ({ key: FOLDER + f.id, folder: f, apps: [...new Set((f.apps ?? []).filter((p) => folderOf.get(p) === f.id))] });
+  const out = [];
+  const used = new Set();
+  const add = (slot) => { if (!used.has(slot.key)) { used.add(slot.key); out.push(slot); } };
+  for (const k of cfg.appOrder ?? []) {
+    if (k.startsWith(FOLDER)) { const f = byId.get(k.slice(FOLDER.length)); if (f) add(slotOf(f)); }
+    else if (shown.has(k) && !folderOf.has(k)) add({ key: k, pkg: k });
+  }
+  for (const f of folders) add(slotOf(f));
+  for (const p of visible) if (!folderOf.has(p)) add({ key: p, pkg: p });
+  return keepEmpty ? out : out.filter((s) => !s.folder || s.apps.length);
+}
+
 function tabApps(el) {
-  const apps = state.senior.apps;
+  const s = state.senior;
+  const apps = s.apps;
+  const byPkg = new Map(apps.map((a) => [a.pkg, a]));
+  const label = (p) => byPkg.get(p)?.label ?? p;
   const blocked = new Set(state.draft.blockedApps ?? []);
+  const visible = apps.map((a) => a.pkg).filter((p) => !blocked.has(p));
+  const slots = appLayout(state.draft, visible, true);
+  const folders = slots.filter((x) => x.folder);
+  const hidden = apps.filter((a) => blocked.has(a.pkg));
+
+  // Todos los cambios parten de lo que se ve ahora y guardan el orden completo: así las apps nuevas van al final
+  const now = () => appLayout(state.draft, visible, true);
+  const swap = (list, i, j) => { if (i < 0 || j < 0 || j >= list.length) return false; [list[i], list[j]] = [list[j], list[i]]; return true; };
+  const ensure = (d) => { d.appFolders ??= []; d.appOrder ??= []; };
+  const moveSlot = (key, delta) => {
+    const order = now().map((x) => x.key);
+    const i = order.indexOf(key);
+    if (swap(order, i, i + delta)) change((d) => { ensure(d); d.appOrder = order; });
+  };
+  const moveInFolder = (id, pkg, delta) => {
+    const shown = [...(now().find((x) => x.folder?.id === id)?.apps ?? [])];
+    const i = shown.indexOf(pkg);
+    if (!swap(shown, i, i + delta)) return;
+    change((d) => { ensure(d); const f = d.appFolders.find((x) => x.id === id); f.apps = [...shown, ...f.apps.filter((p) => !shown.includes(p))]; });
+  };
+  // Mete la app al final de la carpeta [id], o la saca de la suya (id vacío): queda justo detrás de la carpeta
+  const putInFolder = (pkg, id) => {
+    const layout = now();
+    const current = layout.find((x) => x.folder && x.apps.includes(pkg));
+    const order = layout.map((x) => x.key).filter((k) => k !== pkg);
+    if (!id) order.splice(current ? order.indexOf(current.key) + 1 : order.length, 0, pkg);
+    change((d) => {
+      ensure(d);
+      d.appFolders = d.appFolders.map((f) => ({ ...f, apps: f.apps.filter((p) => p !== pkg) }));
+      if (id) d.appFolders.find((f) => f.id === id)?.apps.push(pkg);
+      d.appOrder = order;
+    });
+  };
+  const addFolder = (thenPut) => {
+    const name = prompt('Nombre de la carpeta («Juegos», «Fotos», «Bancos»…)')?.trim().slice(0, 30);
+    if (!name) return null;
+    const id = uid();
+    const order = [...now().map((x) => x.key), FOLDER + id];
+    change((d) => { ensure(d); d.appFolders.push({ id, name, apps: [] }); d.appOrder = order; });
+    if (thenPut) putInFolder(thenPut, id);
+    else toast('Carpeta creada: mete aplicaciones con «Carpeta…» y guarda los cambios');
+    return id;
+  };
+
+  const appRow = (pkg, i, count, folderId = null) => {
+    const a = byPkg.get(pkg);
+    const ctrl = folderId ? `data-fid="${esc(folderId)}"` : '';
+    return `
+      <div class="approw${folderId ? ' infolder' : ''}">
+        <span class="grow">${esc(label(pkg))}</span>
+        <button class="btn small" data-up="${esc(pkg)}" ${ctrl} ${i === 0 ? 'disabled' : ''} title="Subir">↑</button>
+        <button class="btn small" data-down="${esc(pkg)}" ${ctrl} ${i === count - 1 ? 'disabled' : ''} title="Bajar">↓</button>
+        <select data-move="${esc(pkg)}" title="Carpeta">
+          <option value="" ${folderId ? '' : 'selected'}>${folderId ? 'Sacar de la carpeta' : 'Carpeta…'}</option>
+          ${folders.map((f) => `<option value="${esc(f.folder.id)}" ${f.folder.id === folderId ? 'selected' : ''}>📁 ${esc(f.folder.name)}</option>`).join('')}
+          <option value="__new">＋ Carpeta nueva…</option>
+        </select>
+        <button class="btn small" data-block="${esc(pkg)}">Bloquear</button>
+        ${a?.removable === true ? `<button class="btn small danger" data-uninstall="${esc(pkg)}">Desinstalar</button>` : ''}
+      </div>`;
+  };
+
   el.innerHTML = `
-    <p class="hint">Por defecto se ven todas en “Aplicaciones”. Desmarca las que quieras bloquear: desaparecen de su móvil. Las que instale más adelante aparecerán solas.</p>
+    <p class="hint">Así salen en «Aplicaciones» de su móvil, en este orden. Muévelas con ↑ ↓, agrúpalas en carpetas y bloquea las que no use. Las que instale más adelante saldrán al final.</p>
     ${apps.length ? `
     <div class="row" style="margin-bottom:12px">
-      <button class="btn small" id="appsall">Mostrar todas</button>
-      <button class="btn small" id="appsnone">Bloquear todas</button>
-      <span class="muted grow" style="text-align:right">${apps.length - apps.filter((a) => blocked.has(a.pkg)).length} de ${apps.length} visibles</span>
-    </div>` : '<div class="card empty">El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.</div>'}
+      <button class="btn small" id="appsall" ${blocked.size ? '' : 'disabled'}>Mostrar todas</button>
+      <button class="btn small" id="newfolder">＋ Carpeta</button>
+      <span class="muted grow" style="text-align:right">${visible.length} de ${apps.length} visibles${folders.length ? ` · ${folders.length} carpetas` : ''}</span>
+    </div>
+    <div class="card" id="applist">
+      ${slots.length ? '' : '<p class="hint">Todas están bloqueadas: en su móvil, «Aplicaciones» sale vacía.</p>'}
+      ${slots.map((x, i) => x.pkg ? appRow(x.pkg, i, slots.length) : `
+        <div class="approw folder">
+          <b class="grow">📁 ${esc(x.folder.name)} <small class="muted">${x.apps.length ? `${x.apps.length} apps` : 'vacía: en su móvil no sale'}</small></b>
+          <button class="btn small" data-up="${esc(x.key)}" ${i === 0 ? 'disabled' : ''} title="Subir">↑</button>
+          <button class="btn small" data-down="${esc(x.key)}" ${i === slots.length - 1 ? 'disabled' : ''} title="Bajar">↓</button>
+          <button class="btn small" data-rename="${esc(x.folder.id)}">Nombre</button>
+          <button class="btn small danger" data-delfolder="${esc(x.folder.id)}">Borrar carpeta</button>
+        </div>
+        ${x.apps.map((p, j) => appRow(p, j, x.apps.length, x.folder.id)).join('')}`).join('')}
+    </div>
+    ${hidden.length ? `
     <div class="card">
-      ${apps.map((a) => `
-        <label class="check"><input type="checkbox" value="${esc(a.pkg)}" ${blocked.has(a.pkg) ? '' : 'checked'}>
-          <span>${esc(a.label)}${blocked.has(a.pkg) ? ' <span class="pill bad">Bloqueada</span>' : ''}<small>${esc(a.pkg)}</small></span></label>`).join('')}
-    </div>`;
-  el.querySelectorAll('input[type=checkbox]').forEach((cb) => (cb.onchange = () => {
-    change((d) => {
-      d.blockedApps = (d.blockedApps ?? []).filter((p) => p !== cb.value);
-      if (!cb.checked) d.blockedApps.push(cb.value);
-    });
+      <h2>Bloqueadas (${hidden.length})</h2>
+      <p class="hint">No salen en su móvil. Márcalas para que vuelvan a salir.</p>
+      ${hidden.map((a) => `
+        <label class="check"><input type="checkbox" data-show="${esc(a.pkg)}">
+          <span>${esc(a.label)}<small>${esc(a.pkg)}</small></span></label>`).join('')}
+    </div>` : ''}` : '<div class="card empty">El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.</div>'}`;
+
+  const list = $('#applist', el);
+  if (list) {
+    list.onclick = async (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      const fid = b.dataset.fid;
+      if (b.dataset.up) fid ? moveInFolder(fid, b.dataset.up, -1) : moveSlot(b.dataset.up, -1);
+      else if (b.dataset.down) fid ? moveInFolder(fid, b.dataset.down, +1) : moveSlot(b.dataset.down, +1);
+      else if (b.dataset.block) change((d) => { d.blockedApps = [...new Set([...(d.blockedApps ?? []), b.dataset.block])]; });
+      else if (b.dataset.rename) {
+        const f = state.draft.appFolders.find((x) => x.id === b.dataset.rename);
+        const name = prompt('Nombre de la carpeta', f.name)?.trim().slice(0, 30);
+        if (!name) return;
+        change(() => { f.name = name; });
+      } else if (b.dataset.delfolder) {
+        const f = slots.find((x) => x.folder?.id === b.dataset.delfolder);
+        if (!confirm(`¿Borrar la carpeta «${f.folder.name}»? Las aplicaciones de dentro no se borran: vuelven a la lista.`)) return;
+        const order = now().flatMap((x) => (x.folder?.id === f.folder.id ? x.apps : [x.key]));
+        change((d) => { d.appFolders = d.appFolders.filter((x) => x.id !== f.folder.id); d.appOrder = order; });
+      } else if (b.dataset.uninstall) {
+        const name = label(b.dataset.uninstall);
+        if (!confirm(`¿Desinstalar «${name}» de su móvil?\n\nAndroid no deja hacerlo sin preguntar: en su móvil saldrá «¿Quieres desinstalar esta aplicación?» y alguien tiene que tocar «Aceptar» (puedes llamarla y decírselo).`)) return;
+        try {
+          const r = await api('POST', `/api/seniors/${s.id}/uninstall`, { pkg: b.dataset.uninstall });
+          toast(r.live ? 'En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar»' : 'Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte');
+        } catch (err) { toast(err.message, true); }
+        return;
+      } else return;
+      tabApps(el);
+    };
+    list.onchange = (ev) => {
+      const sel = ev.target.closest('select[data-move]');
+      if (!sel) return;
+      if (sel.value === '__new') addFolder(sel.dataset.move);
+      else putInFolder(sel.dataset.move, sel.value);
+      tabApps(el);
+    };
+  }
+  el.querySelectorAll('[data-show]').forEach((cb) => (cb.onchange = () => {
+    change((d) => { d.blockedApps = (d.blockedApps ?? []).filter((p) => p !== cb.dataset.show); });
     tabApps(el);
   }));
-  const all = $('#appsall');
+  const all = $('#appsall', el);
   if (all) all.onclick = () => { change((d) => (d.blockedApps = [])); tabApps(el); };
-  const none = $('#appsnone');
-  if (none) none.onclick = () => { change((d) => (d.blockedApps = apps.map((a) => a.pkg))); tabApps(el); };
+  const nf = $('#newfolder', el);
+  if (nf) nf.onclick = () => { if (addFolder()) tabApps(el); };
 }
 
 // ---- Ajustes

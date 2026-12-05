@@ -98,6 +98,7 @@ private fun SetupScreen(onDone: () -> Unit) {
     val phonePerms = remember(revision) {
         DeviceChecks.callPermissions(ctx) &&
             DeviceChecks.granted(ctx, Manifest.permission.READ_CONTACTS) &&
+            DeviceChecks.granted(ctx, Manifest.permission.WRITE_CONTACTS) &&
             (Build.VERSION.SDK_INT < 33 || DeviceChecks.granted(ctx, Manifest.permission.POST_NOTIFICATIONS))
     }
     val dialer = remember(revision) { DeviceChecks.isDefaultDialer(ctx) }
@@ -135,8 +136,9 @@ private fun SetupScreen(onDone: () -> Unit) {
 
         item {
             Step("2. Permisos de teléfono y avisos", phonePerms,
-                "Para poder llamar, ver la agenda y enseñar las llamadas entrantes.", settings = appSettings) {
-                val list = mutableListOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CONTACTS)
+                "Para poder llamar, ver la agenda (y que la familia pueda borrar contactos) y enseñar las llamadas entrantes.", settings = appSettings) {
+                val list = mutableListOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE,
+                    Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
                 if (Build.VERSION.SDK_INT >= 33) list += Manifest.permission.POST_NOTIFICATIONS
                 permissions.launch(list.toTypedArray())
             }

@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- La familia puede borrar contactos de su agenda desde su app o el panel -->
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <!-- La familia puede pedir desinstalar una app: Android pregunta en este móvil y alguien acepta -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />

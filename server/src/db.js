@@ -125,6 +125,8 @@ export function openDb(dataDir) {
   // La agenda de su móvil (nombre y números) para que la familia vea a quién tiene y lo pase al inicio con foto
   if (!seniorCols.includes('phonebook_json')) db.exec(`ALTER TABLE seniors ADD COLUMN phonebook_json TEXT`);
   if (!seniorCols.includes('phonebook_at')) db.exec(`ALTER TABLE seniors ADD COLUMN phonebook_at INTEGER`);
+  // Órdenes de la familia que su móvil aún no ha recibido (JSON: [{ type: 'uninstall', pkg } | { type: 'deleteContact', key }])
+  if (!seniorCols.includes('pending_commands')) db.exec(`ALTER TABLE seniors ADD COLUMN pending_commands TEXT`);
   // Personas ya emparejadas antes de que existiera el mes gratis: empieza ahora
   db.prepare(`UPDATE seniors SET trial_started_at = ? WHERE trial_started_at IS NULL AND device_token_hash IS NOT NULL`).run(Date.now());
   return db;
@@ -149,6 +151,8 @@ export const DEFAULT_CONFIG = Object.freeze({
     retentionDays: 7,
   },
   blockedApps: [],              // paquetes ocultos en "Aplicaciones" (por defecto se ven todas)
+  appOrder: [],                 // orden de "Aplicaciones": paquetes y "folder:<id>"; lo demás, al final por nombre
+  appFolders: [],               // [{ id, name, apps: [paquete] }]
   ui: {
     fontScale: 1.0,
     highContrast: false,

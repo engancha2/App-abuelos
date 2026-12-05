@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.estudiofenix.cerca.CercaApp
 import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.data.Api
+import com.estudiofenix.cerca.data.Commands
 import com.estudiofenix.cerca.data.LocationConfig
 import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.data.Sync
@@ -276,6 +277,10 @@ class CercaService : LifecycleService() {
                     // "Hacerlo sonar en su móvil" desde la app de la familia o el panel
                     "ring" -> lifecycleScope.launch {
                         Ringer.preview(applicationContext, msg.ringtone ?: Store.config.value.calls.ringtone)
+                    }
+                    // Órdenes de la familia: desinstalar una app, borrar un contacto de la agenda
+                    "uninstall", "deleteContact" -> lifecycleScope.launch {
+                        if (Commands.run(applicationContext, listOf(msg))) Sync.syncNow(applicationContext)
                     }
                     "config", "hello" -> {
                         val version = msg.version ?: msg.configVersion

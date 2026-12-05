@@ -28,6 +28,7 @@ data class DeviceStatus(
     val appVersion: String = "",
     val ringtoneAllowed: Boolean? = null,     // false: falta "Modificar ajustes del sistema" para poner el timbre
     val contactsAllowed: Boolean? = null,     // false: falta el permiso de Contactos (no llega su agenda)
+    val contactsWritable: Boolean? = null,    // false: no se pueden borrar contactos de su agenda
     val ts: Long? = null,
 )
 

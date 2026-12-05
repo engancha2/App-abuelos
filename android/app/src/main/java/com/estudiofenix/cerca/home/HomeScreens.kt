@@ -1,6 +1,7 @@
 package com.estudiofenix.cerca.home
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
@@ -58,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -91,6 +93,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.estudiofenix.cerca.calls.CallManager
 import com.estudiofenix.cerca.calls.WhatsApp
 import com.estudiofenix.cerca.CercaApp
+import com.estudiofenix.cerca.data.AppLayout
+import com.estudiofenix.cerca.data.AppSlot
 import com.estudiofenix.cerca.data.Apps
 import com.estudiofenix.cerca.data.Config
 import com.estudiofenix.cerca.data.Contact
@@ -674,42 +678,65 @@ fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit
 }
 
 // ====================================================================== APLICACIONES
+/** Lo que enseña «Aplicaciones»: las casillas (apps y carpetas) en orden y el nombre de cada app. */
+private class AppsLoaded(val slots: List<AppSlot>, val labels: Map<String, String>)
+
 /**
- * Por defecto se ven todas las apps del móvil menos las que la familia bloquea desde el panel.
+ * Por defecto se ven todas las apps del móvil menos las que la familia bloquea desde el panel, en el orden y
+ * con las carpetas que ponga la familia (AppLayout). [layout] null = «Todas las aplicaciones» del menú de la
+ * familia: todas, por nombre y sin carpetas.
  * [onMenu] (si no es null) añade la rueda ⚙ del "Menú de la familia", que la familia puede quitar desde el panel.
  */
 @Composable
 fun AppsScreen(
-    blocked: List<String>,
-    showAll: Boolean,
+    layout: Config?,
     onBack: () -> Unit,
     onMenu: (() -> Unit)? = null,
     menuNeedsPin: Boolean = false,
 ) {
     val ctx = LocalContext.current
+    val showAll = layout == null
     var showPin by remember { mutableStateOf(false) }
+    // Carpeta abierta (su id); null = la lista principal
+    var openFolder by rememberSaveable { mutableStateOf<String?>(null) }
     // Leer las apps y sus nombres tarda: fuera del hilo principal, para que la pantalla se abra al momento
-    val apps by produceState<List<Pair<String, String>>?>(null, blocked, showAll) {
+    val loaded by produceState<AppsLoaded?>(null, layout?.blockedApps, layout?.appOrder, layout?.appFolders) {
         value = withContext(Dispatchers.IO) {
-            runCatching { Apps.launchable(ctx).filter { showAll || it.pkg !in blocked }.map { it.pkg to it.label } }
-                .getOrDefault(emptyList())
+            runCatching {
+                val all = Apps.launchable(ctx)
+                val labels = all.associate { it.pkg to it.label }
+                val slots = if (layout == null) all.map { AppSlot.App(it.pkg) }
+                else AppLayout.build(layout, all.map { it.pkg }.filter { it !in layout.blockedApps })
+                AppsLoaded(slots, labels)
+            }.getOrDefault(AppsLoaded(emptyList(), emptyMap()))
         }
     }
+    val folder = loaded?.slots?.firstNotNullOfOrNull { s -> (s as? AppSlot.Folder)?.takeIf { it.folder.id == openFolder } }
+    // La familia ha quitado o vaciado la carpeta abierta: se vuelve a la lista
+    LaunchedEffect(loaded, openFolder) { if (openFolder != null && loaded != null && folder == null) openFolder = null }
+    // Atrás, dentro de una carpeta, vuelve a la lista (no al inicio)
+    BackHandler(enabled = openFolder != null) { openFolder = null }
+
+    val slots: List<AppSlot>? = if (folder != null) folder.apps.map { AppSlot.App(it) } else loaded?.slots
     val icons = remember { mutableMapOf<String, ImageBitmap>() }
-    val count = apps?.size ?: 0
+    val count = slots?.size ?: 0
     // Pocas apps: iconos grandes de dos en dos; muchas: de tres en tres para no tener que bajar tanto.
     // Con letra grande, de dos en dos aunque sean muchas: en tres columnas los nombres no caben
     val big = !showAll && count <= 12
     val twoColumns = big || (!showAll && LocalDensity.current.fontScale >= 1.3f)
     val iconSize = when { big -> 88.dp; showAll -> 56.dp; else -> 64.dp }
     val labelSize = when { big -> 22.sp; showAll -> 14.sp; twoColumns -> 18.sp; else -> 16.sp }
+    val title = when {
+        showAll -> "Todas las aplicaciones"
+        folder != null -> folder.folder.name
+        else -> "Aplicaciones"
+    }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FitText(if (showAll) "Todas las aplicaciones" else "Aplicaciones", 32.sp, Modifier.weight(1f),
-                fontWeight = FontWeight.Bold, maxLines = 2, color = MaterialTheme.colorScheme.onBackground)
+            FitText(title, 32.sp, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 2, color = MaterialTheme.colorScheme.onBackground)
             // Menú de la familia: una rueda discreta junto al título (antes, un botón grande abajo).
             // Icono de verdad, no un emoji: el emoji cambia de dibujo según el móvil y quedaba mal
-            if (onMenu != null) {
+            if (onMenu != null && folder == null) {
                 val tap = rememberTap()
                 FilledTonalIconButton(
                     onClick = { tap(); if (menuNeedsPin) showPin = true else onMenu() },
@@ -724,7 +751,8 @@ fun AppsScreen(
             }
         }
         Box(Modifier.weight(1f)) {
-            val list = apps
+            val list = slots
+            val labels = loaded?.labels.orEmpty()
             when {
                 list == null -> CenteredMessage("Cargando…")
                 list.isEmpty() -> CenteredMessage(
@@ -736,27 +764,40 @@ fun AppsScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(list, key = { it.first }) { (pkg, label) -> AppTile(pkg, label, iconSize, labelSize, icons) }
+                    items(list, key = { it.key }) { slot ->
+                        when (slot) {
+                            is AppSlot.App -> AppTile(slot.pkg, labels[slot.pkg] ?: slot.pkg, iconSize, labelSize, icons)
+                            is AppSlot.Folder -> FolderTile(slot, iconSize, labelSize, icons) { openFolder = slot.folder.id }
+                        }
+                    }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        BackButton(onBack)
+        // Dentro de una carpeta, "Volver" vuelve a la lista de aplicaciones
+        BackButton(if (folder != null) ({ openFolder = null }) else onBack)
     }
 
     if (showPin && onMenu != null) PinDialog(onDismiss = { showPin = false }, onOk = { showPin = false; onMenu() })
 }
 
+/** El icono de una app, dibujado fuera del hilo principal (al bajar por la lista iba a saltos) y guardado. */
 @Composable
-private fun AppTile(pkg: String, label: String, iconSize: Dp, labelSize: TextUnit, cache: MutableMap<String, ImageBitmap>) {
+private fun appIcon(pkg: String, cache: MutableMap<String, ImageBitmap>): ImageBitmap? {
     val ctx = LocalContext.current
-    // El icono también se dibuja fuera del hilo principal (antes, al bajar por la lista, iba a saltos)
     val icon by produceState(cache[pkg], pkg) {
         if (value != null) return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching { Apps.icon(ctx, pkg)?.toBitmap(192, 192)?.asImageBitmap() }.getOrNull()
         }?.also { cache[pkg] = it }
     }
+    return icon
+}
+
+@Composable
+private fun AppTile(pkg: String, label: String, iconSize: Dp, labelSize: TextUnit, cache: MutableMap<String, ImageBitmap>) {
+    val ctx = LocalContext.current
+    val icon = appIcon(pkg, cache)
     val shape = RoundedCornerShape(20.dp)
     val border = cardBorder()
     Column(
@@ -765,10 +806,41 @@ private fun AppTile(pkg: String, label: String, iconSize: Dp, labelSize: TextUni
             .background(MaterialTheme.colorScheme.surface).padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val bitmap = icon
-        if (bitmap != null) Image(bitmap, label, Modifier.size(iconSize)) else Spacer(Modifier.size(iconSize))
+        if (icon != null) Image(icon, label, Modifier.size(iconSize)) else Spacer(Modifier.size(iconSize))
         // Sin partir palabras («AliExpre / ss»): si el nombre no cabe, la letra se encoge lo justo
         FitText(label, labelSize, textAlign = TextAlign.Center, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** Una carpeta: hasta cuatro iconos pequeños de sus apps dentro de un cuadrado, y su nombre debajo. */
+@Composable
+private fun FolderTile(slot: AppSlot.Folder, iconSize: Dp, labelSize: TextUnit, cache: MutableMap<String, ImageBitmap>, onOpen: () -> Unit) {
+    val ctx = LocalContext.current
+    val shape = RoundedCornerShape(20.dp)
+    val border = cardBorder()
+    Column(
+        Modifier.clip(shape).then(if (border != null) Modifier.border(border, shape) else Modifier)
+            .clickable { Tap.feedback(ctx); onOpen() }
+            .background(MaterialTheme.colorScheme.surface).padding(12.dp)
+            .semantics { contentDescription = "Carpeta ${slot.folder.name}, ${slot.apps.size} aplicaciones" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val mini = (iconSize - 12.dp) / 2
+        Box(
+            Modifier.size(iconSize).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                slot.apps.take(4).chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        row.forEach { pkg ->
+                            val icon = appIcon(pkg, cache)
+                            if (icon != null) Image(icon, null, Modifier.size(mini)) else Spacer(Modifier.size(mini))
+                        }
+                    }
+                }
+            }
+        }
+        FitText(slot.folder.name, labelSize, textAlign = TextAlign.Center, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

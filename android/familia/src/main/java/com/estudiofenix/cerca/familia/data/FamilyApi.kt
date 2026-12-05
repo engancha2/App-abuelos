@@ -158,6 +158,17 @@ object FamilyApi {
     /** "¿Dónde está ahora?": live = conectado ahora; pushed = despertado por Firebase. */
     suspend fun locate(id: Long): LocateResponse = call("POST", "/api/seniors/$id/locate", out = LocateResponse.serializer())!!
 
+    /**
+     * Desinstalar una app de su móvil: allí sale la pregunta de Android y alguien tiene que aceptar.
+     * live = conectado ahora; si no, le llega en cuanto se conecte.
+     */
+    suspend fun uninstall(id: Long, pkg: String): LocateResponse =
+        call("POST", "/api/seniors/$id/uninstall", body { put("pkg", pkg) }, LocateResponse.serializer())!!
+
+    /** Borrar un contacto de la agenda de su móvil (con la clave que manda su móvil). */
+    suspend fun deleteBookContact(id: Long, key: String): LocateResponse =
+        call("POST", "/api/seniors/$id/phonebook/delete", body { put("key", key) }, LocateResponse.serializer())!!
+
     // ---------------------------------------------------------------- Timbres
     private var ringtonesCache: List<Ringtone>? = null
 

@@ -11,6 +11,9 @@ data class Config(
     val calls: CallsConfig = CallsConfig(),
     val location: LocationConfig = LocationConfig(),
     val blockedApps: List<String> = emptyList(),   // por defecto se ven todas; la familia oculta las que quiera
+    // Orden de «Aplicaciones»: paquetes y carpetas ("folder:<id>"). Lo que no esté va al final, por nombre (AppLayout)
+    val appOrder: List<String> = emptyList(),
+    val appFolders: List<AppFolder> = emptyList(),
     val ui: UiConfig = UiConfig(),
     val pinHash: String? = null,      // solo llega al móvil de la persona mayor
     val hasPin: Boolean = false,      // solo llega a la familia (en vez del hash); el servidor lo ignora al guardar
@@ -32,6 +35,10 @@ data class Contact(
     val photo: String? = null,
     val whatsapp: Boolean = false,
 )
+
+/** Una carpeta de «Aplicaciones», con sus apps (paquetes) en el orden en que salen dentro. */
+@Serializable
+data class AppFolder(val id: String, val name: String, val apps: List<String> = emptyList())
 
 @Serializable
 data class CallsConfig(
@@ -97,6 +104,7 @@ data class HeartbeatResponse(
     val locate: Boolean = false,
     val needApps: Boolean = false,
     val needPhoneBook: Boolean = false,
+    val commands: List<WsMessage> = emptyList(), // órdenes de la familia: desinstalar una app, borrar un contacto
 )
 
 /**
@@ -104,7 +112,11 @@ data class HeartbeatResponse(
  * y pueda pasarlo al inicio, con foto. Solo nombre y números: ni fotos ni otros datos.
  */
 @Serializable
-data class BookContact(val name: String, val numbers: List<String>)
+data class BookContact(
+    val name: String,
+    val numbers: List<String>,
+    val key: String? = null, // LOOKUP_KEY de Android: para que la familia pueda borrarlo de su agenda
+)
 
 @Serializable
 data class LocationFix(
@@ -117,7 +129,11 @@ data class LocationFix(
 )
 
 @Serializable
-data class AppEntry(val pkg: String, val label: String)
+data class AppEntry(
+    val pkg: String,
+    val label: String,
+    val removable: Boolean? = null, // false = de fábrica (no se puede desinstalar); null = no se sabe (versiones viejas)
+)
 
 @Serializable
 data class Heartbeat(
@@ -131,6 +147,7 @@ data class Heartbeat(
     val apps: List<AppEntry>? = null,
     val ringtoneAllowed: Boolean? = null, // false: la familia eligió timbre pero falta "Modificar ajustes del sistema"
     val contactsAllowed: Boolean? = null, // false: falta el permiso de Contactos (la familia no puede ver su agenda)
+    val contactsWritable: Boolean? = null, // false: no se pueden borrar contactos de su agenda (falta el permiso)
     val phoneBook: List<BookContact>? = null, // su agenda, solo cuando ha cambiado (o el servidor la pide)
 )
 
@@ -144,7 +161,14 @@ data class AlertRequest(
 )
 
 @Serializable
-data class WsMessage(val type: String, val version: Int? = null, val configVersion: Int? = null, val ringtone: String? = null)
+data class WsMessage(
+    val type: String,
+    val version: Int? = null,
+    val configVersion: Int? = null,
+    val ringtone: String? = null,
+    val pkg: String? = null, // uninstall
+    val key: String? = null, // deleteContact
+)
 
 val json = Json {
     ignoreUnknownKeys = true

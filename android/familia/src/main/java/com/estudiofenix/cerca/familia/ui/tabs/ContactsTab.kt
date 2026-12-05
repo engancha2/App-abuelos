@@ -125,6 +125,7 @@ fun ContactsTab(vm: SeniorViewModel) {
 
     var form by rememberSaveable(stateSaver = ContactFormSaver) { mutableStateOf<ContactForm?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingBook by remember { mutableStateOf<BookContact?>(null) }   // de su agenda, para borrarlo
     var photoFor by rememberSaveable { mutableStateOf<String?>(null) }
     var uploading by remember { mutableStateOf(emptySet<String>()) }
 
@@ -238,8 +239,38 @@ fun ContactsTab(vm: SeniorViewModel) {
                 onAdd = { entry ->
                     form = ContactForm(name = entry.name.trim().take(MAX_NAME), phone = entry.numbers.first(), options = entry.numbers)
                 },
+                // Sin el permiso de modificar contactos en su móvil no se puede (versiones viejas: no se sabe, se deja)
+                onDelete = if (detail.status?.contactsWritable == false) null else ({ deletingBook = it }),
             )
         }
+    }
+
+    deletingBook?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { deletingBook = null },
+            title = { Text("¿Borrar a ${entry.name} de su agenda?") },
+            text = {
+                Text(
+                    "Se borra de la agenda de su móvil (y de su cuenta de Google, si la tiene sincronizada). " +
+                        "No se puede deshacer. Si su móvil no está conectado, se borrará en cuanto se conecte.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val key = entry.key
+                        deletingBook = null
+                        if (key != null) vm.launch {
+                            val r = FamilyApi.deleteBookContact(vm.seniorId, key)
+                            vm.reload()
+                            vm.toast(if (r.live) "${entry.name} borrado de su agenda" else "Se borrará de su agenda en cuanto su móvil se conecte")
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Borrar") }
+            },
+            dismissButton = { TextButton(onClick = { deletingBook = null }) { Text("Cancelar") } },
+        )
     }
 
     form?.let { f ->
@@ -393,6 +424,7 @@ private fun PhoneBookSection(
     favorites: List<Contact>,
     full: Boolean,
     onAdd: (BookContact) -> Unit,
+    onDelete: ((BookContact) -> Unit)?,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     SectionCard {
@@ -429,7 +461,13 @@ private fun PhoneBookSection(
                     pending.isEmpty() -> Hint("Todos sus contactos ya están en el inicio.")
                     shown.isEmpty() -> Hint("No hay nadie así en su agenda.")
                 }
-                shown.take(BOOK_SHOWN).forEach { entry -> BookRow(entry, enabled = !full, onAdd = { onAdd(entry) }) }
+                shown.take(BOOK_SHOWN).forEach { entry ->
+                    BookRow(
+                        entry, enabled = !full, onAdd = { onAdd(entry) },
+                        // Sin clave (su móvil tiene una versión vieja) no se puede borrar
+                        onDelete = if (onDelete != null && entry.key != null) ({ onDelete(entry) }) else null,
+                    )
+                }
                 if (shown.size > BOOK_SHOWN) Hint("Y ${shown.size - BOOK_SHOWN} más: búscalos por el nombre.")
             }
         }
@@ -437,7 +475,7 @@ private fun PhoneBookSection(
 }
 
 @Composable
-private fun BookRow(entry: BookContact, enabled: Boolean, onAdd: () -> Unit) {
+private fun BookRow(entry: BookContact, enabled: Boolean, onAdd: () -> Unit, onDelete: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
@@ -454,6 +492,11 @@ private fun BookRow(entry: BookContact, enabled: Boolean, onAdd: () -> Unit) {
         OutlinedButton(onClick = onAdd, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
             Text("Al inicio")
         }
+        if (onDelete != null) TextButton(
+            onClick = onDelete,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) { Text("Borrar") }
     }
 }
 

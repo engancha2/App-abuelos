@@ -1,5 +1,6 @@
 package com.estudiofenix.cerca.home
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -19,6 +20,7 @@ import com.estudiofenix.cerca.calls.InCallActivity
 import com.estudiofenix.cerca.data.PhoneBook
 import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.data.Sync
+import com.estudiofenix.cerca.data.Uninstaller
 import com.estudiofenix.cerca.location.CercaService
 import com.estudiofenix.cerca.setup.DeviceChecks
 import com.estudiofenix.cerca.setup.SetupActivity
@@ -32,6 +34,11 @@ class HomeActivity : ComponentActivity() {
     companion object {
         private var setupAutoOpened = false
         private var lastSyncAt = 0L
+        private const val ASK_WRITE_CONTACTS = 7
+
+        /** Si la pantalla de inicio está delante: solo entonces se abre la pregunta de desinstalar. */
+        @Volatile var visible = false
+            private set
     }
 
     private sealed interface Screen {
@@ -88,11 +95,11 @@ class HomeActivity : ComponentActivity() {
                         onBack = { screen.value = Screen.Contacts },
                     )
                     Screen.Apps -> AppsScreen(
-                        cfg.blockedApps, showAll = false, onBack = { screen.value = Screen.Home },
+                        cfg, onBack = { screen.value = Screen.Home },
                         onMenu = if (cfg.ui.showMenuButton) ({ screen.value = Screen.Admin }) else null,
                         menuNeedsPin = cfg.pinHash != null,
                     )
-                    Screen.AllApps -> AppsScreen(emptyList(), showAll = true, onBack = { screen.value = Screen.Admin })
+                    Screen.AllApps -> AppsScreen(null, onBack = { screen.value = Screen.Admin })
                     Screen.Admin -> AdminScreen(
                         revision = revision,
                         onBack = { screen.value = Screen.Home },
@@ -140,6 +147,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        visible = true
         Store.bump()
         CercaService.ensure(applicationContext)
         if (!Store.isPaired && !setupAutoOpened) {
@@ -147,10 +155,32 @@ class HomeActivity : ComponentActivity() {
             startActivity(Intent(this, SetupActivity::class.java))
             return
         }
+        // Vuelve de la pregunta de desinstalar: que la familia vea ya la lista de apps nueva
+        val justAsked = Uninstaller.consumeAsked()
         val now = System.currentTimeMillis()
-        if (Store.isPaired && now - lastSyncAt > 2 * 60_000) {
+        if (Store.isPaired && (justAsked || now - lastSyncAt > 2 * 60_000)) {
             lastSyncAt = now
             lifecycleScope.launch { Sync.syncNow(applicationContext) }
         }
+        askWriteContactsOnce()
+        // La familia ha pedido desinstalar alguna app mientras no estaba el inicio delante
+        if (Store.isPaired) Uninstaller.showNext(this)
+    }
+
+    override fun onPause() {
+        visible = false
+        super.onPause()
+    }
+
+    /**
+     * Para que la familia pueda borrar contactos de su agenda hace falta "modificar contactos". Va en el mismo
+     * grupo que "leer contactos": si ya se dio ese, Android lo concede sin preguntar. Se pide una sola vez
+     * (el asistente también lo pide, en el paso de permisos).
+     */
+    private fun askWriteContactsOnce() {
+        if (!Store.isPaired || Store.askedWriteContacts) return
+        if (!PhoneBook.allowed(this) || PhoneBook.writable(this)) return
+        Store.askedWriteContacts = true
+        requestPermissions(arrayOf(Manifest.permission.WRITE_CONTACTS), ASK_WRITE_CONTACTS)
     }
 }

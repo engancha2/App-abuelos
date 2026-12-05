@@ -63,7 +63,9 @@ export function sanitizePhoneBook(input) {
         return true;
       })
       .slice(0, 5);
-    if (name && numbers.length) out.push({ name, numbers });
+    // key: la clave del contacto en Android (LOOKUP_KEY), para poder borrarlo de su agenda
+    const key = typeof c?.key === 'string' ? c.key.trim().slice(0, 300) : '';
+    if (name && numbers.length) out.push(key ? { key, name, numbers } : { name, numbers });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 }
@@ -75,6 +77,8 @@ const clamp = (n, min, max, fallback) => {
 // Enteros: la app Android los deserializa como Int
 const clampInt = (n, min, max, fallback) => Math.round(clamp(n, min, max, fallback));
 const str = (s, max = 200) => String(s ?? '').trim().slice(0, max);
+/** Nombre de paquete de Android (com.whatsapp). */
+const PKG = /^[\w.]{3,150}$/;
 
 /** Normaliza y valida la configuración que llega del panel. Lanza Error con mensaje legible. */
 export function sanitizeConfig(input, defaults) {
@@ -112,6 +116,24 @@ export function sanitizeConfig(input, defaults) {
   const autoAnswerOnCall = clampInt(c.calls?.autoAnswerOnCall, 0, 10, defaults.calls.autoAnswerOnCall);
   const sosContactId = contacts.some((x) => x.id === c.sosContactId) ? c.sosContactId : (contacts[0]?.id ?? null);
 
+  // Carpetas de "Aplicaciones": cada app en una sola carpeta (la primera)
+  const inFolder = new Set();
+  const folderIds = new Set();
+  const appFolders = [];
+  for (const f of (Array.isArray(c.appFolders) ? c.appFolders : []).slice(0, 30)) {
+    const id = str(f?.id, 16).replace(/[^\w-]/g, '');
+    if (!id || folderIds.has(id)) continue;
+    folderIds.add(id);
+    const apps = [];
+    for (const p of (Array.isArray(f?.apps) ? f.apps : []).slice(0, 150)) {
+      if (typeof p === 'string' && PKG.test(p) && !inFolder.has(p)) { inFolder.add(p); apps.push(p); }
+    }
+    appFolders.push({ id, name: str(f?.name, 30) || 'Carpeta', apps });
+  }
+  const appOrder = [...new Set((Array.isArray(c.appOrder) ? c.appOrder : [])
+    .filter((k) => typeof k === 'string' && (PKG.test(k) || (k.startsWith('folder:') && folderIds.has(k.slice(7))))))]
+    .slice(0, 400);
+
   return {
     contacts,
     sosContactId,
@@ -130,7 +152,9 @@ export function sanitizeConfig(input, defaults) {
       zones,
       retentionDays: clampInt(c.location?.retentionDays, 1, 90, defaults.location.retentionDays),
     },
-    blockedApps: [...new Set((Array.isArray(c.blockedApps) ? c.blockedApps : []).filter((p) => /^[\w.]{3,150}$/.test(p)))].slice(0, 300),
+    blockedApps: [...new Set((Array.isArray(c.blockedApps) ? c.blockedApps : []).filter((p) => PKG.test(p)))].slice(0, 300),
+    appOrder,
+    appFolders,
     ui: {
       fontScale: clamp(c.ui?.fontScale, 0.8, 1.6, 1.0),
       highContrast: Boolean(c.ui?.highContrast),

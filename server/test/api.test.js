@@ -291,3 +291,84 @@ test('apps: sesión por token, avisos y despertar por FCM, favoritos desde el m�
   await tick();
   assert.equal(to(FAMILIA).length, beforeLogout);
 });
+
+test('aplicaciones: orden, carpetas y desinstalar', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cerca-'));
+  const app = await buildServer({ dataDir, logger: false });
+  let cookie = '';
+  const call = async (method, url, body, headers = {}) => {
+    const res = await app.inject({ method, url, payload: body, headers: { cookie, ...headers } });
+    const setCookie = res.headers['set-cookie'];
+    if (setCookie) cookie = String(setCookie).split(';')[0];
+    return { status: res.statusCode, json: res.body ? JSON.parse(res.body) : null };
+  };
+  await call('POST', '/api/auth/register', { email: 'apps@test.com', name: 'Xavi', password: 'contraseña-larga' });
+  const { id } = (await call('POST', '/api/seniors', { name: 'Abuela' })).json;
+  const { code } = (await call('POST', `/api/seniors/${id}/pair-code`)).json;
+  const dev = { authorization: `Bearer ${(await call('POST', '/api/device/pair', { code })).json.token}` };
+  await call('POST', '/api/device/heartbeat', {
+    battery: 80,
+    apps: [
+      { pkg: 'com.whatsapp', label: 'WhatsApp', removable: true },
+      { pkg: 'com.android.camera', label: 'Cámara', removable: false },
+      { pkg: 'com.viejo', label: 'Versión vieja' },
+    ],
+  }, dev);
+  const apps = (await call('GET', `/api/seniors/${id}`)).json.apps;
+  assert.deepEqual(apps.map((a) => a.removable), [true, false, null]);
+
+  // Carpetas: cada app en una sola, ids limpios, orden solo con lo que existe
+  await call('PUT', `/api/seniors/${id}/config`, {
+    appFolders: [
+      { id: 'f1', name: 'Fotos', apps: ['com.android.camera', 'mal paquete!'] },
+      { id: 'f1', name: 'Repetida', apps: [] },
+      { id: 'f2', name: '', apps: ['com.android.camera', 'com.whatsapp'] },
+      { id: '', name: 'Sin id', apps: [] },
+    ],
+    appOrder: ['folder:f2', 'com.whatsapp', 'folder:nada', 'com.whatsapp', 'folder:f1', 'x y'],
+  });
+  const cfg = (await call('GET', '/api/device/config', null, dev)).json.config;
+  assert.deepEqual(cfg.appFolders, [
+    { id: 'f1', name: 'Fotos', apps: ['com.android.camera'] },
+    { id: 'f2', name: 'Carpeta', apps: ['com.whatsapp'] },
+  ]);
+  assert.deepEqual(cfg.appOrder, ['folder:f2', 'com.whatsapp', 'folder:f1']);
+
+  // Desinstalar: las de fábrica no; sin conexión queda pendiente y se entrega una vez
+  assert.equal((await call('POST', `/api/seniors/${id}/uninstall`, { pkg: 'com.android.camera' })).status, 400);
+  assert.equal((await call('POST', `/api/seniors/${id}/uninstall`, { pkg: 'com.nada' })).status, 404);
+  assert.equal((await call('POST', `/api/seniors/${id}/uninstall`, { pkg: 'com.whatsapp' })).json.live, false);
+  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80 }, dev)).json.commands, [{ type: 'uninstall', pkg: 'com.whatsapp' }]);
+  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80 }, dev)).json.commands, []);
+
+  // Borrar un contacto de su agenda: se quita ya de lo que ve la familia y la orden queda en cola
+  await call('POST', '/api/device/heartbeat', { battery: 80, contactsAllowed: true, contactsWritable: true, phoneBook: [
+    { key: '0r1-ABC', name: 'Ana', numbers: ['611223344'] },
+    { name: 'Sin clave', numbers: ['622334455'] },
+  ] }, dev);
+  const bookNow = (await call('GET', `/api/seniors/${id}`)).json;
+  assert.deepEqual(bookNow.phoneBook.map((c) => c.key ?? null), ['0r1-ABC', null]);
+  assert.equal(bookNow.status.contactsWritable, true);
+  assert.equal((await call('POST', `/api/seniors/${id}/phonebook/delete`, { key: 'no-existe' })).status, 404);
+  assert.equal((await call('POST', `/api/seniors/${id}/phonebook/delete`, { key: '0r1-ABC' })).json.live, false);
+  assert.deepEqual((await call('GET', `/api/seniors/${id}`)).json.phoneBook.map((c) => c.name), ['Sin clave']);
+  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80 }, dev)).json.commands, [{ type: 'deleteContact', key: '0r1-ABC' }]);
+
+  // Con conexión en vivo, llega al momento; y si estaba pendiente, al conectarse
+  await call('POST', `/api/seniors/${id}/uninstall`, { pkg: 'com.viejo' });
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const ws = new WebSocket(`ws://127.0.0.1:${app.server.address().port}/api/device/ws`, { headers: dev });
+  const messages = [];
+  await new Promise((resolve, reject) => {
+    ws.on('message', (m) => { messages.push(JSON.parse(m)); if (messages.length === 2) resolve(); });
+    ws.on('error', reject);
+  });
+  assert.deepEqual(messages[1], { type: 'uninstall', pkg: 'com.viejo' });
+  assert.equal((await call('POST', `/api/seniors/${id}/uninstall`, { pkg: 'com.whatsapp' })).json.live, true);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(messages[2], { type: 'uninstall', pkg: 'com.whatsapp' });
+  ws.close();
+
+  await app.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});

@@ -210,6 +210,12 @@ Vídeo (YouTube, oculto, menos de 30 s): asistente → paso 5 → aviso «Grandp
 **Notificaciones a pantalla completa** (`USE_FULL_SCREEN_INTENT`):
 > Grandpa es la app de teléfono predeterminada (rol de marcador): enseña la pantalla de llamada entrante a pantalla completa con la pantalla bloqueada.
 
+**Contactos** (`WRITE_CONTACTS`, desde la 1.0.3):
+> La familia ve la agenda del móvil del mayor para pasar contactos a la pantalla de inicio y puede borrar de ella los que sobran (por ejemplo, números que ya no usa o que le confunden). Solo se borra cuando la familia lo pide desde su app o el panel.
+
+**Desinstalar apps** (`REQUEST_DELETE_PACKAGES`, desde la 1.0.3):
+> La familia puede pedir que se desinstale una app que la persona mayor no usa. Android enseña su pregunta de siempre en el móvil del mayor y alguien tiene que aceptar: la app nunca desinstala nada por su cuenta.
+
 **Rol de teléfono** (`CALL_PHONE`, `READ_PHONE_STATE`, `READ_CONTACTS`):
 > Grandpa se convierte en la app de teléfono predeterminada para enseñar las llamadas con botones grandes y filtrar las de números desconocidos.
 

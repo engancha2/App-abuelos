@@ -38,8 +38,11 @@ object Sync {
             var out = withContext(Dispatchers.IO) { buildHeartbeat(ctx) }
             var hb = Api.heartbeat(out.heartbeat)
             out.markSent()
-            // El servidor no tiene la lista de apps o la agenda (recién emparejado…): se manda otra vez ya
-            if (hb.needApps || hb.needPhoneBook) {
+            // Órdenes de la familia que han esperado a este latido (desinstalar, borrar un contacto)
+            val bookTouched = Commands.run(ctx, hb.commands)
+            // El servidor no tiene la lista de apps o la agenda (recién emparejado…), o se ha borrado un contacto:
+            // se manda otra vez ya
+            if (hb.needApps || hb.needPhoneBook || bookTouched) {
                 if (hb.needApps) Store.lastAppsHash = 0
                 if (hb.needPhoneBook) Store.lastBookHash = 0
                 out = withContext(Dispatchers.IO) { buildHeartbeat(ctx) }
@@ -104,6 +107,7 @@ object Sync {
         val apps = Apps.launchable(ctx)
         val appsHash = apps.hashCode().takeIf { it != Store.lastAppsHash }
         val contactsAllowed = PhoneBook.allowed(ctx)
+        val contactsWritable = PhoneBook.writable(ctx)
         val book = if (contactsAllowed) runCatching { PhoneBook.forFamily(ctx) }.getOrNull() else null
         val bookHash = book?.hashCode()?.takeIf { it != Store.lastBookHash }
         val heartbeat = Heartbeat(
@@ -117,6 +121,7 @@ object Sync {
             apps = if (appsHash != null) apps else null,
             ringtoneAllowed = Ringer.allowed(ctx),
             contactsAllowed = contactsAllowed,
+            contactsWritable = contactsWritable,
             phoneBook = if (bookHash != null) book else null,
         )
         return Outgoing(heartbeat, appsHash, bookHash)

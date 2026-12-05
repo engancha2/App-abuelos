@@ -136,3 +136,11 @@ a.btn { display: inline-block; text-decoration: none; }
 
 /* Aviso en texto (p. ej. por qué no llega la ubicación) */
 .warn { color: var(--warn); }
+
+/* Pestaña Apps: filas con orden, carpetas y acciones */
+.approw { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.approw:first-child { border-top: none; }
+.approw > .grow { flex: 1; min-width: 140px; }
+.approw.folder { background: var(--brand-soft); margin: 0 -12px; padding: 8px 12px; border-radius: 10px; }
+.approw.infolder { padding-left: 28px; }
+.approw select { padding: 5px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: .9rem; }
