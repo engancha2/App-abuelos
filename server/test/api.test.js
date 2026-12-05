@@ -395,3 +395,32 @@ test('aplicaciones: orden, carpetas y desinstalar', async () => {
   await app.close();
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
+
+test('al actualizarse su móvil, vuelve a pedir la configuración entera', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cerca-'));
+  const app = await buildServer({ dataDir, logger: false });
+  let cookie = '';
+  const call = async (method, url, body, headers = {}) => {
+    const res = await app.inject({ method, url, payload: body, headers: { cookie, ...headers } });
+    const setCookie = res.headers['set-cookie'];
+    if (setCookie) cookie = String(setCookie).split(';')[0];
+    return { status: res.statusCode, json: res.body ? JSON.parse(res.body) : null };
+  };
+  await call('POST', '/api/auth/register', { email: 'version@test.com', name: 'Xavi', password: 'contraseña-larga' });
+  const { id } = (await call('POST', '/api/seniors', { name: 'Abuela' })).json;
+  const { code } = (await call('POST', `/api/seniors/${id}/pair-code`)).json;
+  const dev = { authorization: `Bearer ${(await call('POST', '/api/device/pair', { code })).json.token}` };
+  // La familia oculta contactos cuando su móvil aún tiene una versión que no los conoce
+  await call('PUT', `/api/seniors/${id}/config`, { hiddenContacts: ['22123'] });
+  const v1 = (await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.3' }, dev)).json.configVersion;
+  assert.equal((await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.3' }, dev)).json.configVersion, v1,
+    'misma versión: no la vuelve a pedir');
+  // Se actualiza: la versión de la configuración sube y su móvil la pide entera (con los ocultos)
+  const v2 = (await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.4' }, dev)).json.configVersion;
+  assert.ok(v2 > v1);
+  const cfg = (await call('GET', '/api/device/config', null, dev)).json;
+  assert.equal(cfg.version, v2);
+  assert.deepEqual(cfg.config.hiddenContacts, ['22123']);
+  await app.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});

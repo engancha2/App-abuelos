@@ -888,10 +888,19 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       createAlert(senior, 'low_battery', `Le queda un ${status.battery}% de batería.`);
     }
 
+    // Su móvil ha cambiado de versión (se ha actualizado): que pida otra vez la configuración entera. Cada
+    // versión guarda solo lo que conoce y, sin esto, lo nuevo (contactos ocultos, carpetas…) que la familia
+    // guardó antes de actualizar no le llegaba hasta el siguiente cambio.
+    let configVersion = senior.config_version;
+    if (status.appVersion && senior.config_app_version !== status.appVersion) {
+      configVersion += 1;
+      db.prepare(`UPDATE seniors SET config_version = ?, config_app_version = ? WHERE id = ?`)
+        .run(configVersion, status.appVersion, senior.id);
+    }
     const locate = senior.locate_requested === 1;
     if (locate) db.prepare(`UPDATE seniors SET locate_requested = 0 WHERE id = ?`).run(senior.id);
     return {
-      configVersion: senior.config_version,
+      configVersion,
       locate,
       // Si no las tiene (recién emparejado o desemparejado antes), que su móvil las mande otra vez ya
       needApps: !senior.apps_json && !Array.isArray(b.apps),
