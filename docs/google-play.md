@@ -81,16 +81,32 @@ Todo lo que Play Console pide para publicar las dos apps, ya redactado. Revisa l
 
 | Campo | Valor |
 |---|---|
-| Sitio web | `https://⚠️TU-DOMINIO/` |
-| Política de privacidad | `https://⚠️TU-DOMINIO/privacidad` |
-| Borrar la cuenta (app de la familia) | `https://⚠️TU-DOMINIO/borrar-cuenta` |
-| Email de contacto | ⚠️ el mismo que `LEGAL_EMAIL` |
+| Sitio web | `https://cerca.estudiofenixsoftware.com/` |
+| Política de privacidad | `https://cerca.estudiofenixsoftware.com/privacidad` |
+| Borrar la cuenta (app de la familia) | `https://cerca.estudiofenixsoftware.com/borrar-cuenta` |
+| Email de contacto | `info@estudiofenixsoftware.com` (el mismo que `LEGAL_EMAIL`) |
+
+Dominio provisional: al pasar a un dominio propio, cambia estas URL en Play Console (política de privacidad, borrar cuenta, sitio web), `PUBLIC_URL` en Dokploy y `cerca.serverUrl`, y vuelve a generar los `.aab`.
+
+## Estado en Play Console (5 dic 2026)
+
+Cuenta de organización «Estudio Fenix Software». Hecho:
+- Las dos apps creadas, con su AAB 1.0.0 en borrador de **prueba interna** (sin publicar).
+- Fichas completas en es-ES: textos, icono, gráfico de funciones y capturas (`docs/play-store/`).
+- Categoría (Grandpa: Comunicación · Find My Grandpa: Estilo de vida) y contacto.
+- Privacidad, anuncios, ID de publicidad, apps gubernamentales, funciones financieras, salud, comerciante y clasificación de contenido.
+- Seguridad de los datos rellenada y guardada como borrador en las dos.
+
+Falta:
+- **Datos de inicio de sesión** (las dos): Google no crea cuentas. Crea una cuenta de prueba en el panel con una persona ya emparejada y pon su email y contraseña, con estas instrucciones: «Entra en Find My Grandpa con esta cuenta. Para probar Grandpa: en la persona → Ajustes → Generar código, e introdúcelo en Grandpa».
+- Después: **Contenido y audiencia objetivo** (18 años o más) y enviar la **Seguridad de los datos** (ya está rellenada).
+- Al enviar a revisión: declaraciones de permisos (sección 5) y el vídeo de ubicación en segundo plano.
 
 ## 4. Seguridad de los datos
 
 Respuestas comunes a las dos apps:
 - ¿Se cifran en tránsito? **Sí** (HTTPS).
-- ¿Pueden pedir que se borren? **Sí** → `https://⚠️TU-DOMINIO/borrar-cuenta`.
+- ¿Pueden pedir que se borren? **Sí** → `https://cerca.estudiofenixsoftware.com/borrar-cuenta`.
 - ¿Se comparten con terceros? **No**: los ve la familia que la persona mayor tiene en la app, que es la función que el usuario espera. Los proveedores (servidor, Google Firebase) actúan por encargo, y eso no cuenta como «compartir».
 
 **Grandpa (móvil del mayor)** — datos recogidos:
