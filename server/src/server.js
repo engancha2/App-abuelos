@@ -17,7 +17,7 @@ import { RINGTONES, ringtoneWav } from './ringtones.js';
 import { createPages, pageVars, missingVars } from './pages.js';
 import {
   now, sha256, randomToken, hashPassword, verifyPassword, parseCookies, haversineMeters, sanitizeConfig, phoneKey,
-  sanitizePhoneBook,
+  sanitizePhoneBook, versionAtLeast,
 } from './util.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -217,7 +217,15 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   app.get('/', html('index'));
   app.get('/privacidad', html('privacidad'));
   app.get('/borrar-cuenta', html('borrar-cuenta'));
-  app.get('/panel', async (req, reply) => reply.sendFile('panel.html'));
+  // El panel pide sus archivos con la versión en la dirección (/app.js?v=…): tras cada despliegue, el
+  // navegador no puede quedarse con los viejos. El panel abierto la compara (/api/meta) y se recarga solo.
+  const publicDir = path.join(__dirname, '..', 'public');
+  const panelVersion = sha256(['app.js', 'styles.css']
+    .map((f) => fs.readFileSync(path.join(publicDir, f), 'utf8')).join('\n')).slice(0, 12);
+  const panelHtml = fs.readFileSync(path.join(publicDir, 'panel.html'), 'utf8')
+    .replace('href="/styles.css"', `href="/styles.css?v=${panelVersion}"`)
+    .replace('src="/app.js"', `src="/app.js?v=${panelVersion}"`);
+  app.get('/panel', async (req, reply) => reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(panelHtml));
   // Provisional, mientras las apps no están en Google Play
   app.get('/descargas', async (req, reply) => reply.sendFile('descargas.html'));
 
@@ -226,6 +234,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   // ======================================================================
   app.get('/api/meta', async () => ({
     allowRegistration: env.allowRegistration,
+    panelVersion,
     vapidPublicKey: vapidKeys.publicKey,
     // Para enseñar el mes gratis y lo que es de pago (en el panel no se compra: se compra en la app Android)
     billing: { enabled: billing, trialDays: TRIAL_DAYS, features: PREMIUM_FEATURES, productIds: env.playProducts, packageName: env.playPackage },
@@ -528,8 +537,16 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   // Por la conexión en vivo si está conectado; si no, quedan en cola y se le dan en el siguiente latido
   // o al conectarse. Así no se pierden aunque tenga el móvil apagado.
 
+  /** Las órdenes las entiende Grandpa desde la 1.0.3: a las versiones viejas se les guardan hasta que se actualicen. */
+  const COMMANDS_SINCE = '1.0.3';
+  const understandsCommands = (appVersion) => versionAtLeast(appVersion, COMMANDS_SINCE);
+  const deviceAppVersion = (seniorId) => {
+    const row = db.prepare(`SELECT status_json FROM seniors WHERE id = ?`).get(seniorId);
+    return row?.status_json ? JSON.parse(row.status_json).appVersion : null;
+  };
+
   function sendCommand(seniorId, command) {
-    if (sendToDevice(seniorId, command)) return true;
+    if (understandsCommands(deviceAppVersion(seniorId)) && sendToDevice(seniorId, command)) return true;
     const row = db.prepare(`SELECT pending_commands FROM seniors WHERE id = ?`).get(seniorId);
     const list = (row?.pending_commands ? JSON.parse(row.pending_commands) : [])
       .filter((c) => JSON.stringify(c) !== JSON.stringify(command));
@@ -828,7 +845,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       needApps: !senior.apps_json && !Array.isArray(b.apps),
       needPhoneBook: !senior.phonebook_json && !book && status.contactsAllowed !== false,
       // Órdenes de la familia: desinstalar apps, borrar contactos
-      commands: takeCommands(senior.id),
+      commands: understandsCommands(status.appVersion) ? takeCommands(senior.id) : [],
     };
   });
 
@@ -891,7 +908,9 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       db.prepare(`UPDATE seniors SET locate_requested = 0 WHERE id = ?`).run(senior.id);
       socket.send(JSON.stringify({ type: 'locate' }));
     }
-    for (const command of takeCommands(senior.id)) socket.send(JSON.stringify(command));
+    if (understandsCommands(deviceAppVersion(senior.id))) {
+      for (const command of takeCommands(senior.id)) socket.send(JSON.stringify(command));
+    }
 
     let alive = true;
     const ping = setInterval(() => {

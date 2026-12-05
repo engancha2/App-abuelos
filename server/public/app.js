@@ -43,6 +43,33 @@ const ago = (ts) => {
   if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
   return new Date(ts).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
 };
+// ---- Panel nuevo publicado: si este se quedó abierto (o instalado como app), se recarga solo al volver a él
+async function checkPanelVersion() {
+  try {
+    const meta = await api('GET', '/api/meta');
+    if (!state.meta?.panelVersion || !meta.panelVersion || meta.panelVersion === state.meta.panelVersion) return;
+    if (!state.dirty) location.reload();
+    else toast('Hay una versión nueva del panel: guarda los cambios y recarga la página', true);
+  } catch { /* sin conexión: ya se mirará la próxima vez */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkPanelVersion(); });
+setInterval(checkPanelVersion, 10 * 60_000);
+
+// ---- Qué versión de Grandpa tiene su móvil: lo nuevo no le llega hasta que se la actualicen
+function versionAtLeast(version, min) {
+  const a = String(version ?? '').split('.').map((n) => parseInt(n, 10));
+  const b = min.split('.').map(Number);
+  if (a.some(Number.isNaN)) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+}
+/** La versión de su móvil si es más vieja que [min] (para avisar); null si está al día o aún no se sabe. */
+const outdatedPhone = (min) => {
+  const v = state.senior?.status?.appVersion;
+  return v && !versionAtLeast(v, min) ? v : null;
+};
+const updatePhoneHint = (v) => `Su móvil tiene Grandpa ${esc(v)}. Instálale la versión nueva: en su móvil, abre <b>${esc(location.host)}/descargas</b> y descarga «Grandpa» (se instala encima, sin perder nada).`;
+
 const timeFmt = (ts) => new Date(ts).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -516,6 +543,8 @@ function renderBook(el, query = '') {
   let body;
   if (!book && s.status?.contactsAllowed === false) {
     body = '<p class="hint">Su móvil no deja ver su agenda: falta el permiso de Contactos. En su móvil, toca «Contactos» en el inicio y pulsa «Permitir».</p>';
+  } else if (!book && outdatedPhone('1.0.2')) {
+    body = `<p class="hint warn">Su agenda aún no puede llegar: las versiones anteriores a la 1.0.2 no la envían. ${updatePhoneHint(outdatedPhone('1.0.2'))}</p>`;
   } else if (!book) {
     body = '<p class="hint">Aún no ha llegado. Llega sola en cuanto su móvil se conecte (en unos minutos si está encendido y con internet). Si tarda, en su móvil abre la pantalla de inicio.</p>';
   } else if (!book.length) {
@@ -829,8 +858,13 @@ function tabApps(el) {
       </div>`;
   };
 
+  // Hasta la 1.0.3 su móvil no conoce el orden ni las carpetas (ni desinstalar), y la 1.0.1 a veces no mandaba la lista
+  const old = outdatedPhone('1.0.3');
   el.innerHTML = `
     <p class="hint">Así salen en «Aplicaciones» de su móvil, en este orden. Muévelas con ↑ ↓, agrúpalas en carpetas y bloquea las que no use. Las que instale más adelante saldrán al final.</p>
+    ${old ? `<div class="card"><p class="warn" style="margin:0">${apps.length
+      ? 'Lo que ordenes y las carpetas se guardan, pero su móvil no los enseñará (ni podrá desinstalar) hasta que tenga la versión 1.0.3.'
+      : 'Su móvil aún no ha mandado su lista de aplicaciones: la versión que tiene a veces no la manda.'} ${updatePhoneHint(old)}</p></div>` : ''}
     ${apps.length ? `
     <div class="row" style="margin-bottom:12px">
       <button class="btn small" id="appsall" ${blocked.size ? '' : 'disabled'}>Mostrar todas</button>
@@ -856,7 +890,7 @@ function tabApps(el) {
       ${hidden.map((a) => `
         <label class="check"><input type="checkbox" data-show="${esc(a.pkg)}">
           <span>${esc(a.label)}<small>${esc(a.pkg)}</small></span></label>`).join('')}
-    </div>` : ''}` : '<div class="card empty">El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.</div>'}`;
+    </div>` : ''}` : old ? '' : '<div class="card empty">El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.</div>'}`;
 
   const list = $('#applist', el);
   if (list) {

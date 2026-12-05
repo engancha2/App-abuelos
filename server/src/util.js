@@ -44,6 +44,20 @@ export function phoneKey(number) {
   return digits.length < 3 ? null : digits.slice(-9);
 }
 
+/** Si la versión de la app ("1.0.3") es esa o más nueva. Sin versión (o rara), false. */
+export function versionAtLeast(version, min) {
+  const parse = (v) => String(v ?? '').split('.').map((n) => parseInt(n, 10));
+  const a = parse(version);
+  const b = parse(min);
+  if (a.some(Number.isNaN)) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return x > y;
+  }
+  return true;
+}
+
 /**
  * La agenda que manda su móvil: [{ name, numbers: [...] }]. Solo nombre y números (máx. 2000 contactos,
  * 5 números cada uno), sin repetidos, ordenada por nombre. null si no es una lista.

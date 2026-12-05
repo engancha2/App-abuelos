@@ -35,7 +35,13 @@ test('páginas públicas: presentación en /, panel en /panel, privacidad y borr
   assert.match(home.body, /\[falta LEGAL_NAME\]/, 'sin configurar, se ve lo que falta');
   const panel = await inject('GET', '/panel');
   assert.equal(panel.status, 200);
-  assert.match(panel.body, /<script type="module" src="\/app.js">/);
+  // Con la versión en la dirección: tras un despliegue el navegador no puede quedarse con el panel viejo
+  const { panelVersion } = (await inject('GET', '/api/meta')).json;
+  assert.match(panelVersion, /^[a-f0-9]{12}$/);
+  assert.ok(panel.body.includes(`<script type="module" src="/app.js?v=${panelVersion}">`));
+  assert.ok(panel.body.includes(`href="/styles.css?v=${panelVersion}"`));
+  assert.equal(panel.headers['cache-control'], 'no-cache');
+  assert.equal((await inject('GET', `/app.js?v=${panelVersion}`)).status, 200);
   assert.equal((await inject('GET', '/privacidad')).status, 200);
   assert.equal((await inject('GET', '/borrar-cuenta')).status, 200);
   assert.equal((await inject('GET', '/site.css')).status, 200);

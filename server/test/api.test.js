@@ -308,6 +308,7 @@ test('aplicaciones: orden, carpetas y desinstalar', async () => {
   const dev = { authorization: `Bearer ${(await call('POST', '/api/device/pair', { code })).json.token}` };
   await call('POST', '/api/device/heartbeat', {
     battery: 80,
+    appVersion: '1.0.3',
     apps: [
       { pkg: 'com.whatsapp', label: 'WhatsApp', removable: true },
       { pkg: 'com.android.camera', label: 'Cámara', removable: false },
@@ -338,11 +339,13 @@ test('aplicaciones: orden, carpetas y desinstalar', async () => {
   assert.equal((await call('POST', `/api/seniors/${id}/uninstall`, { pkg: 'com.android.camera' })).status, 400);
   assert.equal((await call('POST', `/api/seniors/${id}/uninstall`, { pkg: 'com.nada' })).status, 404);
   assert.equal((await call('POST', `/api/seniors/${id}/uninstall`, { pkg: 'com.whatsapp' })).json.live, false);
-  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80 }, dev)).json.commands, [{ type: 'uninstall', pkg: 'com.whatsapp' }]);
-  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80 }, dev)).json.commands, []);
+  // Una versión vieja no entiende las órdenes: se le guardan hasta que se actualice
+  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.1' }, dev)).json.commands, []);
+  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.3' }, dev)).json.commands, [{ type: 'uninstall', pkg: 'com.whatsapp' }]);
+  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.3' }, dev)).json.commands, []);
 
   // Borrar un contacto de su agenda: se quita ya de lo que ve la familia y la orden queda en cola
-  await call('POST', '/api/device/heartbeat', { battery: 80, contactsAllowed: true, contactsWritable: true, phoneBook: [
+  await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.3', contactsAllowed: true, contactsWritable: true, phoneBook: [
     { key: '0r1-ABC', name: 'Ana', numbers: ['611223344'] },
     { name: 'Sin clave', numbers: ['622334455'] },
   ] }, dev);
@@ -352,7 +355,7 @@ test('aplicaciones: orden, carpetas y desinstalar', async () => {
   assert.equal((await call('POST', `/api/seniors/${id}/phonebook/delete`, { key: 'no-existe' })).status, 404);
   assert.equal((await call('POST', `/api/seniors/${id}/phonebook/delete`, { key: '0r1-ABC' })).json.live, false);
   assert.deepEqual((await call('GET', `/api/seniors/${id}`)).json.phoneBook.map((c) => c.name), ['Sin clave']);
-  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80 }, dev)).json.commands, [{ type: 'deleteContact', key: '0r1-ABC' }]);
+  assert.deepEqual((await call('POST', '/api/device/heartbeat', { battery: 80, appVersion: '1.0.3' }, dev)).json.commands, [{ type: 'deleteContact', key: '0r1-ABC' }]);
 
   // Con conexión en vivo, llega al momento; y si estaba pendiente, al conectarse
   await call('POST', `/api/seniors/${id}/uninstall`, { pkg: 'com.viejo' });
