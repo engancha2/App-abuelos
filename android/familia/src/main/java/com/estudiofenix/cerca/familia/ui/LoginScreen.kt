@@ -47,12 +47,10 @@ fun LoginScreen() {
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    var server by rememberSaveable { mutableStateOf(Session.serverUrl) }
-    var showServer by rememberSaveable { mutableStateOf(false) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val valid = email.contains('@') && password.length >= (if (register) 8 else 1) && server.startsWith("http")
+    val valid = email.contains('@') && password.length >= (if (register) 8 else 1)
 
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -79,12 +77,6 @@ fun LoginScreen() {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             supportingText = { if (register) Text("Mínimo 8 caracteres") },
         )
-        if (showServer) {
-            OutlinedTextField(
-                server, { server = it.trim() }, label = { Text("Servidor") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            )
-        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
 
         Button(
@@ -92,7 +84,6 @@ fun LoginScreen() {
             modifier = Modifier.fillMaxWidth().height(52.dp),
             onClick = {
                 busy = true; error = null
-                Session.serverUrl = server
                 scope.launch {
                     try {
                         if (register) FamilyApi.register(email, name.ifBlank { email.substringBefore('@') }, password)
@@ -115,11 +106,8 @@ fun LoginScreen() {
             Text("Al crear la cuenta aceptas la política de privacidad.", style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = { openUrl(context, server.trimEnd('/') + "/privacidad") }) {
+        TextButton(onClick = { openUrl(context, Session.serverUrl + "/privacidad") }) {
             Text("Política de privacidad", style = MaterialTheme.typography.bodySmall)
-        }
-        TextButton(onClick = { showServer = !showServer }) {
-            Text(if (showServer) "Ocultar servidor" else "Cambiar servidor", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

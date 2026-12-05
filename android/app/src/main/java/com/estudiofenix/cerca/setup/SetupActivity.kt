@@ -258,7 +258,6 @@ private fun SetupScreen(onDone: () -> Unit) {
 private fun PairStep(paired: Boolean) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var server by remember { mutableStateOf(Store.serverUrl) }
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -270,20 +269,18 @@ private fun PairStep(paired: Boolean) {
             // Se confirma: un toque sin querer borraría los contactos y ajustes de la familia
             OutlinedButton(onClick = { confirmUnpair = true }) { Text("Desconectar este móvil") }
         } else {
-            Text("En el panel web, abre a tu familiar → Ajustes → «Generar código».", fontSize = 16.sp)
-            OutlinedTextField(server, { server = it.trim() }, label = { Text("Servidor") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+            Text("En la app Find My Grandpa o en el panel web, abre a tu familiar → Ajustes → «Generar código».", fontSize = 16.sp)
             OutlinedTextField(code, { v -> code = v.filter { it.isDigit() }.take(6) }, label = { Text("Código de 6 números") },
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 modifier = Modifier.fillMaxWidth())
             error?.let { Text(it, color = Palette.red, fontSize = 15.sp) }
             Button(
-                enabled = !busy && code.length == 6 && server.startsWith("http"),
+                enabled = !busy && code.length == 6,
                 onClick = {
                     busy = true; error = null
                     scope.launch {
                         try {
-                            val res = Api.pair(server, code)
+                            val res = Api.pair(code)
                             Store.token = res.token
                             Store.seniorId = res.seniorId
                             Store.seniorName = res.name

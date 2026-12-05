@@ -52,8 +52,7 @@ object Api {
         }
     }
 
-    suspend fun pair(serverUrl: String, code: String): PairResponse {
-        Store.serverUrl = serverUrl
+    suspend fun pair(code: String): PairResponse {
         val body = buildJsonObject {
             put("code", code)
             put("device", buildJsonObject {

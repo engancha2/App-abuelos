@@ -77,6 +77,73 @@ Todo lo que Play Console pide para publicar las dos apps, ya redactado. Revisa l
 > PRIMER MES GRATIS, SIN TARJETA
 > Después, suscripción mensual o anual para toda la familia. Sin suscripción, su móvil sigue funcionando: llamadas, contactos, SOS y «¿dónde está ahora?».
 
+## 2b. Fichas en inglés (en-US)
+
+Mientras las apps estén solo en español, añade al final de las dos descripciones: «The app is currently available in Spanish.»
+
+**Grandpa — Title:**
+> Grandpa – Easy Senior Phone
+
+**Short description:**
+> Easy phone for seniors: big buttons, simple calls, SOS and family peace of mind.
+
+**Full description:**
+> Grandpa turns any Android phone into an easy phone for seniors. And with the Find My Grandpa app, their family sets everything up from their own phone and knows they are fine.
+>
+> AN EASY HOME SCREEN
+> • Big time and date.
+> • Their contacts with photos on huge buttons: one tap to call.
+> • Phone, Contacts and Messages always at hand.
+> • Large text and high contrast for low vision.
+>
+> SIMPLE CALLS
+> • Big buttons to answer and hang up, no swiping.
+> • One-tap speakerphone and a keypad for phone menus.
+> • Call filter: unknown callers silenced or blocked. Goodbye to scam calls.
+> • "Let it through if they keep calling", in case it's the doctor or an emergency.
+> • Loud ringtones that are easy to hear.
+>
+> SAFETY
+> • SOS button: alerts the family with their location.
+> • Safe zones: the family gets an alert if they leave home or the neighbourhood.
+> • Auto-answer: if a relative keeps calling and they can't reach the phone, the call is answered on speaker.
+> • Low battery and phone-off alerts.
+>
+> SET UP REMOTELY
+> The family changes contacts, photos, visible apps, ringtone and settings from the Find My Grandpa app or the web panel, without touching their phone.
+>
+> FIRST MONTH FREE, NO CARD
+> The essentials (easy home screen, calls, SOS and "Where are they now?") are always free. Safe zones, history, auto-answer and loud ringtones are part of the subscription, taken out in the family app.
+>
+> Requirements: Android 10 or later with Google Play. Install it with the consent of the senior or their legal representative.
+
+**Find My Grandpa — Title:**
+> Find My Grandpa – Family
+
+**Short description:**
+> Look after your elderly relative's phone: location, SOS alerts and remote setup.
+
+**Full description:**
+> Find My Grandpa is the family app for Grandpa, the easy phone for seniors. Install Grandpa on their phone, link it with a 6-digit code and look after it from yours.
+>
+> KNOW THEY ARE FINE
+> • Map with their location and a "Where are they now?" button.
+> • Safe zones: instant alert if they leave home, the neighbourhood or the day centre.
+> • Route history.
+> • SOS, low battery and phone-off alerts.
+>
+> EVERYTHING REMOTELY
+> • Their contacts with photos, in the order you choose.
+> • Scam call filter and auto-answer if they can't reach the phone.
+> • Loud ringtones and a "make it ring" test.
+> • Which apps they see, text size, high contrast and PIN.
+>
+> FOR THE WHOLE FAMILY
+> Siblings and grandchildren with their own accounts. And from a computer or iPhone, in the web panel.
+>
+> FIRST MONTH FREE, NO CARD
+> Then a monthly or yearly subscription for the whole family. Without a subscription their phone keeps working: calls, contacts, SOS and "Where are they now?".
+
 ## 3. URLs
 
 | Campo | Valor |

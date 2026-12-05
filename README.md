@@ -70,7 +70,7 @@ Las claves VAPID de push se generan solas en el primer arranque y se guardan en 
 ## 2. App Android
 
 1. Abre `android/` en Android Studio (una versión reciente: el proyecto usa AGP 8.13 y Android 16, API 36).
-2. En `android/gradle.properties` pon tu servidor: `cerca.serverUrl=https://cerca.tudominio.com` (también se puede cambiar en el asistente).
+2. En `android/gradle.properties` pon tu servidor: `cerca.serverUrl=https://cerca.tudominio.com`. Las apps se conectan siempre a ese servidor: no se puede cambiar desde el móvil.
 3. Compila e instala en el Redmi.
 4. Se abre el asistente. En el panel web: añade a la persona → Ajustes → «Generar código», e introdúcelo en el móvil. Después completa el resto de pasos hasta que estén todos en ✅.
 

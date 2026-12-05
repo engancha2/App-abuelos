@@ -19,9 +19,8 @@ object Session {
         _loggedIn.value = token != null
     }
 
-    var serverUrl: String
-        get() = prefs.getString("serverUrl", null) ?: BuildConfig.SERVER_URL
-        set(v) = prefs.edit().putString("serverUrl", v.trim().trimEnd('/')).apply()
+    /** Siempre el servidor con el que se compiló la app (cerca.serverUrl): no se puede cambiar desde el móvil. */
+    val serverUrl: String get() = BuildConfig.SERVER_URL.trimEnd('/')
 
     val token: String? get() = prefs.getString("token", null)
     val name: String? get() = prefs.getString("name", null)
