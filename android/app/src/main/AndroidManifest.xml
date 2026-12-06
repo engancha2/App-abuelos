@@ -50,6 +50,12 @@
         </intent>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <!-- Videollamadas y chats con otras apps (calls/Messengers.kt) -->
+        <package android:name="com.google.android.apps.tachyon" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.messenger.web" />
+        <package android:name="org.thoughtcrime.securesms" />
+        <package android:name="com.viber.voip" />
     </queries>
 
     <application

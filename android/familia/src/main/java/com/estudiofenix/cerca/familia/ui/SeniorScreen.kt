@@ -60,6 +60,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.estudiofenix.cerca.familia.data.SeniorDetail
 import com.estudiofenix.cerca.familia.ui.tabs.AlertsTab
 import com.estudiofenix.cerca.familia.ui.tabs.AppsTab
+import com.estudiofenix.cerca.familia.ui.tabs.ButtonsPage
 import com.estudiofenix.cerca.familia.ui.tabs.CallLogPage
 import com.estudiofenix.cerca.familia.ui.tabs.CallsTab
 import com.estudiofenix.cerca.familia.ui.tabs.ContactsTab
@@ -161,6 +162,7 @@ fun SeniorScreen(seniorId: Long, tab: String, onTab: (String) -> Unit, onBack: (
                         "ajustes/llamadas" -> CallsTab(vm)
                         "ajustes/silencio" -> QuietPage(vm)
                         "ajustes/ubicacion" -> LocationTab(vm)
+                        "ajustes/botones" -> ButtonsPage(vm)
                         else ->
                             if (page != null && route.startsWith("ajustes/")) SettingsPage(vm, route.removePrefix("ajustes/"), onDeleted = onBack)
                             else MapTab(vm) { onTab("ajustes/emparejar") }

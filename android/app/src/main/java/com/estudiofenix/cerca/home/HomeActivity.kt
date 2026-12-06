@@ -87,7 +87,7 @@ class HomeActivity : ComponentActivity() {
                     is Screen.Contact -> {
                         val contact = cfg.contacts.firstOrNull { it.id == s.id }
                         LaunchedEffect(contact) { if (contact == null) screen.value = Screen.Home }
-                        if (contact != null) ContactScreen(contact, showSms = cfg.ui.showSms, onBack = { screen.value = Screen.Home })
+                        if (contact != null) ContactScreen(contact, cfg.ui, onBack = { screen.value = Screen.Home })
                     }
                     Screen.Contacts -> ContactsScreen(
                         cfg = cfg,

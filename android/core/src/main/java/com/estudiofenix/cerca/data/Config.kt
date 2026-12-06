@@ -142,10 +142,38 @@ data class UiConfig(
     val fontScale: Float = 1f,
     val highContrast: Boolean = false,
     val showDate: Boolean = true,
-    val showContacts: Boolean = true,     // botón "Contactos" (agenda del móvil) en el inicio
+    val showContacts: Boolean = true,     // botón "Contactos" (agenda del móvil) en el inicio (antes de los botones)
     val showMenuButton: Boolean = true,   // rueda ⚙ del "Menú de la familia" junto al título de "Aplicaciones"
-    val showSms: Boolean = false,         // botón "Mensajes" (SMS) en el inicio y "Mensaje" en cada contacto
-)
+    val showSms: Boolean = false,         // botón "Mensajes" (SMS) en el inicio y "Mensaje" en cada contacto (ídem)
+    // Botones del inicio, en orden: phone | contacts | apps | sms | app:<paquete>. null = sin elegir (los de siempre)
+    val homeButtons: List<String>? = null,
+    // Botones dentro de un contacto: call | video | chat | sms | back. null = sin elegir
+    val contactButtons: List<String>? = null,
+    val videoApp: String = "whatsapp",    // whatsapp | meet | telegram | signal | viber | app:<paquete>
+    val chatApp: String = "whatsapp",     // whatsapp | telegram | signal | viber
+) {
+    /** Los del inicio; sin elegir, los de siempre según «Contactos» y «Mensajes» (igual que sanitizeUi del servidor). */
+    val home: List<String>
+        get() = homeButtons ?: buildList {
+            if (showSms) add("sms")
+            add("apps")
+            if (showContacts) add("contacts")
+            add("phone")
+        }
+
+    /** Los de dentro de un contacto, en su orden de siempre. */
+    val contact: List<String>
+        get() = contactButtons?.let { list -> CONTACT_BUTTONS.filter { it in list } }
+            ?: buildList { add("call"); add("video"); add("chat"); if (showSms) add("sms"); add("back") }
+
+    companion object {
+        val HOME_BUTTONS = listOf("phone", "contacts", "apps", "sms")
+        const val MAX_HOME_BUTTONS = 6
+        val CONTACT_BUTTONS = listOf("call", "video", "chat", "sms", "back")
+        val VIDEO_APPS = listOf("whatsapp", "meet", "telegram", "signal", "viber")
+        val CHAT_APPS = listOf("whatsapp", "telegram", "signal", "viber")
+    }
+}
 
 @Serializable
 data class AlertsConfig(

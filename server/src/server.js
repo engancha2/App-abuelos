@@ -479,7 +479,15 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     if (!ctx) return;
     let cfg;
     try {
-      cfg = sanitizeConfig(req.body, DEFAULT_CONFIG);
+      // Las apps de la familia de antes de los botones no los mandan: se quedan los que ya estaban elegidos
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const stored = JSON.parse(ctx.senior.config_json ?? '{}').ui ?? {};
+      if (body.ui && typeof body.ui === 'object') {
+        for (const k of ['homeButtons', 'contactButtons', 'videoApp', 'chatApp']) {
+          if (body.ui[k] === undefined && stored[k] !== undefined) body.ui[k] = stored[k];
+        }
+      }
+      cfg = sanitizeConfig(body, DEFAULT_CONFIG);
     } catch (err) {
       return reply.code(400).send({ error: err.message });
     }

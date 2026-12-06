@@ -346,16 +346,7 @@ private fun ScreenSection(vm: SeniorViewModel, ui: UiConfig) {
         SwitchRow("Mostrar la fecha completa bajo la hora", null, ui.showDate) { v ->
             vm.edit { it.copy(ui = it.ui.copy(showDate = v)) }
         }
-        SwitchRow(
-            "Botón «Contactos» en el inicio",
-            "Abre la agenda completa del móvil. Los de «Contactos» salen siempre en grande en el inicio.",
-            ui.showContacts,
-        ) { v -> vm.edit { it.copy(ui = it.ui.copy(showContacts = v)) } }
-        SwitchRow(
-            "Botón «Mensajes» (SMS)",
-            "Añade «Mensajes» en el inicio y «Mensaje» en cada contacto. Usa la app de SMS de su móvil.",
-            ui.showSms,
-        ) { v -> vm.edit { it.copy(ui = it.ui.copy(showSms = v)) } }
+        // Los botones «Contactos» y «Mensajes» del inicio están ahora en Ajustes → «Botones» (ButtonsPage.kt)
         SwitchRow(
             "Rueda ⚙ del «Menú de la familia» en Aplicaciones",
             "Quítala cuando ya esté todo configurado. El menú se sigue abriendo manteniendo pulsada la hora 3 segundos (con el PIN, si lo hay).",

@@ -53,7 +53,7 @@ import com.estudiofenix.cerca.familia.ui.timeFmt
 import java.util.Calendar
 
 /** Si Grandpa en su móvil es más vieja que [min] ("1.0.5"): lo nuevo no le llega hasta que se la actualicen. */
-private fun outdated(vm: SeniorViewModel, min: String): String? {
+internal fun outdated(vm: SeniorViewModel, min: String): String? {
     val v = vm.detail?.status?.appVersion?.takeIf { it.isNotBlank() } ?: return null
     val a = v.split('.').map { it.toIntOrNull() ?: return v }
     val b = min.split('.').map { it.toInt() }

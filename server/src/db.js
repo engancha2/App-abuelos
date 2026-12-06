@@ -207,9 +207,14 @@ export const DEFAULT_CONFIG = Object.freeze({
     fontScale: 1.0,
     highContrast: false,
     showDate: true,
-    showContacts: true,         // botón "Contactos" (agenda del móvil) en el inicio
+    showContacts: true,         // botón "Contactos" (agenda del móvil) en el inicio (versiones de antes de los botones)
     showMenuButton: true,       // rueda ⚙ del "Menú de la familia" junto al título de "Aplicaciones"
-    showSms: false,             // botón "Mensajes" (SMS) en el inicio y "Mensaje" en cada contacto
+    showSms: false,             // botón "Mensajes" (SMS) en el inicio y "Mensaje" en cada contacto (ídem)
+    // homeButtons y contactButtons no tienen valor por defecto: sin elegir, salen de showContacts y showSms
+    // (sanitizeUi en util.js, y lo mismo en su móvil). homeButtons: phone | contacts | apps | sms | app:<paquete>;
+    // contactButtons: call | video | chat | sms | back
+    videoApp: 'whatsapp',       // whatsapp | meet | telegram | signal | viber | app:<paquete>
+    chatApp: 'whatsapp',        // whatsapp | telegram | signal | viber
   },
   pinHash: null,                // sha256(`cerca:${seniorId}:${pin}`)
   alerts: {

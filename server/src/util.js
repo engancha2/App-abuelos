@@ -132,6 +132,44 @@ export function quietActive(quiet, date = new Date(), nowMs = date.getTime()) {
   return false;
 }
 
+// ---- Botones de su móvil
+/** Los fijos del inicio (además, cualquier app suya como "app:<paquete>"), en el orden en que salen. */
+export const HOME_BUTTONS = ['phone', 'contacts', 'apps', 'sms'];
+export const MAX_HOME_BUTTONS = 6;
+/** Los de dentro de un contacto, siempre en este orden. */
+export const CONTACT_BUTTONS = ['call', 'video', 'chat', 'sms', 'back'];
+/** Con qué se hacen las videollamadas (o con otra app suya, "app:<paquete>") y los chats. */
+export const VIDEO_APPS = ['whatsapp', 'meet', 'telegram', 'signal', 'viber'];
+export const CHAT_APPS = ['whatsapp', 'telegram', 'signal', 'viber'];
+const appRef = (v) => typeof v === 'string' && v.startsWith('app:') && PKG.test(v.slice(4));
+
+/**
+ * Los botones del inicio y de los contactos. Sin elegir (configuraciones de antes), los de siempre según los
+ * interruptores viejos «Contactos» y «Mensajes», que se siguen rellenando para las versiones de su app sin botones.
+ */
+export function sanitizeUi(ui) {
+  const u = ui ?? {};
+  const homeButtons = Array.isArray(u.homeButtons)
+    ? [...new Set(u.homeButtons.filter((b) => HOME_BUTTONS.includes(b) || appRef(b)))].slice(0, MAX_HOME_BUTTONS)
+    : [...(u.showSms === true ? ['sms'] : []), 'apps', ...(u.showContacts !== false ? ['contacts'] : []), 'phone'];
+  const contactButtons = Array.isArray(u.contactButtons)
+    ? CONTACT_BUTTONS.filter((b) => u.contactButtons.includes(b))
+    : ['call', 'video', 'chat', ...(u.showSms === true ? ['sms'] : []), 'back'];
+  return {
+    fontScale: clamp(u.fontScale, 0.8, 1.6, 1.0),
+    highContrast: Boolean(u.highContrast),
+    showDate: u.showDate !== false,
+    showMenuButton: u.showMenuButton !== false,
+    homeButtons,
+    contactButtons,
+    videoApp: VIDEO_APPS.includes(u.videoApp) || appRef(u.videoApp) ? u.videoApp : 'whatsapp',
+    chatApp: CHAT_APPS.includes(u.chatApp) ? u.chatApp : 'whatsapp',
+    // Para las versiones de su app de antes de los botones (1.0.5 y anteriores)
+    showContacts: homeButtons.includes('contacts'),
+    showSms: homeButtons.includes('sms'),
+  };
+}
+
 /** Normaliza y valida la configuración que llega del panel. Lanza Error con mensaje legible. */
 export function sanitizeConfig(input, defaults) {
   const c = input ?? {};
@@ -241,14 +279,7 @@ export function sanitizeConfig(input, defaults) {
     // Contactos de su agenda ocultos en su móvil (los de la operadora…): como phoneKey, sin repetir
     hiddenContacts: [...new Set((Array.isArray(c.hiddenContacts) ? c.hiddenContacts : [])
       .map((n) => phoneKey(n)).filter(Boolean))].slice(0, 500),
-    ui: {
-      fontScale: clamp(c.ui?.fontScale, 0.8, 1.6, 1.0),
-      highContrast: Boolean(c.ui?.highContrast),
-      showDate: c.ui?.showDate !== false,
-      showContacts: c.ui?.showContacts !== false,
-      showMenuButton: c.ui?.showMenuButton !== false,
-      showSms: c.ui?.showSms === true, // desactivado salvo que la familia lo active
-    },
+    ui: sanitizeUi(c.ui),
     pinHash: typeof c.pinHash === 'string' && /^[a-f0-9]{64}$/.test(c.pinHash) ? c.pinHash : null,
     alerts: {
       lowBatteryPercent: clampInt(c.alerts?.lowBatteryPercent, 5, 50, defaults.alerts.lowBatteryPercent),

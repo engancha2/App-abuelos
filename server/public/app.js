@@ -1156,6 +1156,107 @@ function tabApps(el) {
 }
 
 // ---- Ajustes
+// ---- Botones de su móvil: los del inicio (cuáles y en qué orden, también cualquier app suya) y los de dentro de un
+// contacto, con qué app se hacen las videollamadas y los chats. Como ButtonsPage.kt de la app de la familia.
+const HOME_FIXED = {
+  phone: ['Teléfono', 'El teclado para marcar un número'],
+  contacts: ['Contactos', 'La agenda completa de su móvil'],
+  apps: ['Aplicaciones', 'Todas sus aplicaciones (las que no hayáis ocultado)'],
+  sms: ['Mensajes', 'Los SMS, con la app de mensajes de su móvil'],
+};
+const MAX_HOME_BUTTONS = 6;
+const MESSENGER_NAMES = { whatsapp: 'WhatsApp', meet: 'Google Meet (la de Android)', telegram: 'Telegram', signal: 'Signal', viber: 'Viber' };
+const MESSENGER_PACKAGES = {
+  whatsapp: ['com.whatsapp', 'com.whatsapp.w4b'], meet: ['com.google.android.apps.tachyon'],
+  telegram: ['org.telegram.messenger', 'org.telegram.messenger.web'], signal: ['org.thoughtcrime.securesms'], viber: ['com.viber.voip'],
+};
+const VIDEO_APPS = ['whatsapp', 'meet', 'telegram', 'signal', 'viber'];
+const CHAT_APPS = ['whatsapp', 'telegram', 'signal', 'viber'];
+const CONTACT_BUTTONS = [
+  ['call', 'Llamar', 'El botón grande y verde.'],
+  ['video', 'Videollamada', null],
+  ['chat', 'Chat', null],
+  ['sms', 'SMS', 'Con la app de mensajes de su móvil.'],
+  ['back', 'Volver', 'Sin él, para salir tiene que usar el botón o el gesto de «atrás» de su móvil.'],
+];
+// Sin elegir (configuraciones de antes): los de siempre, según «Contactos» y «Mensajes» (igual que sanitizeUi del servidor)
+const homeButtonsOf = (ui) => ui.homeButtons ?? [...(ui.showSms ? ['sms'] : []), 'apps', ...(ui.showContacts !== false ? ['contacts'] : []), 'phone'];
+const contactButtonsOf = (ui) => CONTACT_BUTTONS.map(([k]) => k)
+  .filter((k) => (ui.contactButtons ?? ['call', 'video', 'chat', ...(ui.showSms ? ['sms'] : []), 'back']).includes(k));
+
+function renderButtons() {
+  const box = $('#btns');
+  if (!box) return;
+  const ui = state.draft.ui;
+  const apps = state.senior.apps ?? [];
+  const byPkg = Object.fromEntries(apps.map((a) => [a.pkg, a]));
+  const label = (k) => HOME_FIXED[k]?.[0] ?? byPkg[k.slice(4)]?.label ?? k.slice(4);
+  const appName = (k) => MESSENGER_NAMES[k] ?? label(k);
+  const home = homeButtonsOf(ui);
+  const contact = contactButtonsOf(ui);
+  const missing = (k) => apps.length && !(MESSENGER_PACKAGES[k] ?? [k.slice(4)]).some((p) => byPkg[p]);
+  const old = outdatedPhone('1.0.6');
+  // Así se ven en su móvil: de dos en dos y, si son impares, el que sobra solo arriba
+  const rows = home.length % 2 ? [home.slice(0, 1), ...chunk(home.slice(1), 2)] : chunk(home, 2);
+  const sortedApps = [...apps].sort((a, b) => a.label.localeCompare(b.label, 'es'));
+  const appOptions = (taken) => sortedApps.filter((a) => !taken.includes(`app:${a.pkg}`))
+    .map((a) => `<option value="app:${esc(a.pkg)}">${esc(a.label)}</option>`).join('');
+  const messengerSelect = (id, options, value, other) => `<select id="${id}">
+      ${options.map((k) => `<option value="${k}" ${value === k ? 'selected' : ''}>${esc(MESSENGER_NAMES[k])}</option>`).join('')}
+      ${other && apps.length ? `<optgroup label="Otra app de su móvil">${sortedApps.map((a) => `<option value="app:${esc(a.pkg)}" ${value === `app:${a.pkg}` ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</optgroup>` : ''}
+      ${other && value.startsWith('app:') && !byPkg[value.slice(4)] ? `<option value="${esc(value)}" selected>${esc(value.slice(4))}</option>` : ''}
+    </select>`;
+  box.innerHTML = `
+    ${old ? `<p class="hint warn">Estos botones le llegan desde la versión 1.0.6. ${updatePhoneHint(old)} Hasta entonces, «Mensajes» y «Contactos» sí le cambian.</p>` : ''}
+    <b>Pantalla de inicio</b>
+    ${home.length ? `<div class="btnpreview">${rows.map((r) => `<div>${r.map((k) => `<span>${esc(label(k))}</span>`).join('')}</div>`).join('')}</div>`
+      : '<p class="hint">Ningún botón: solo sus contactos y el SOS.</p>'}
+    ${home.map((k, i) => `<div class="row" style="justify-content:space-between;gap:8px;margin:6px 0">
+        <span><b>${esc(label(k))}</b> <small class="muted">${k.startsWith('app:') && missing(k) ? 'Ya no está en su móvil: no sale' : esc(HOME_FIXED[k]?.[1] ?? 'Abre la app')}</small></span>
+        <span class="row" style="gap:4px">
+          <button type="button" class="btn small" data-move="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="Subir">↑</button>
+          <button type="button" class="btn small" data-move="${i}" data-d="1" ${i === home.length - 1 ? 'disabled' : ''} title="Bajar">↓</button>
+          <button type="button" class="btn small danger" data-del="${i}" title="Quitar">✕</button>
+        </span></div>`).join('')}
+    ${home.length < MAX_HOME_BUTTONS ? `<select id="addbtn" style="margin-top:6px">
+        <option value="">＋ Añadir un botón…</option>
+        ${Object.keys(HOME_FIXED).filter((k) => !home.includes(k)).map((k) => `<option value="${k}">${HOME_FIXED[k][0]}</option>`).join('')}
+        ${apps.length ? `<optgroup label="Una app de su móvil">${appOptions(home)}</optgroup>` : ''}
+      </select>` : `<p class="hint">Como mucho ${MAX_HOME_BUTTONS} botones, para que quepan grandes.</p>`}
+    ${home.includes('apps') ? '' : '<p class="hint">Sin «Aplicaciones» no podrá abrir sus apps desde el inicio (salvo las que pongas como botón). El menú de la familia sigue: mantener pulsada la hora.</p>'}
+
+    <b style="display:block;margin-top:16px">Dentro de un contacto</b>
+    <p class="hint" style="margin:4px 0">Lo que sale al tocar a alguien del inicio o de su agenda.</p>
+    ${CONTACT_BUTTONS.map(([k, name, hint]) => `<label class="check"><input type="checkbox" data-cb="${k}" ${contact.includes(k) ? 'checked' : ''}><span>${name}<small>${
+      k === 'video' ? `Con ${esc(appName(ui.videoApp ?? 'whatsapp'))}.` : k === 'chat' ? `Abre su chat de ${esc(appName(ui.chatApp ?? 'whatsapp'))} para escribirle.` : hint}</small></span></label>`).join('')}
+    ${contact.includes('video') ? `<label class="field"><span>App para las videollamadas</span>${messengerSelect('videoapp', VIDEO_APPS, ui.videoApp ?? 'whatsapp', true)}</label>
+      ${missing(ui.videoApp ?? 'whatsapp') ? '<p class="hint warn">No está instalada en su móvil: hasta que la instales, este botón no sale.</p>' : ''}` : ''}
+    ${contact.includes('chat') ? `<label class="field"><span>App para los chats</span>${messengerSelect('chatapp', CHAT_APPS, ui.chatApp ?? 'whatsapp', false)}</label>
+      ${missing(ui.chatApp ?? 'whatsapp') ? '<p class="hint warn">No está instalada en su móvil: hasta que la instales, este botón no sale.</p>' : ''}` : ''}
+    <p class="hint">Con WhatsApp, los botones solo salen en quien lo tenga (lo dice su agenda o lo marcas en Contactos). Para que la videollamada empiece directamente, la persona tiene que estar guardada en la agenda de su móvil; si no, se abre su chat y se pulsa la cámara.</p>`;
+
+  const setHome = (list) => { change((x) => (x.ui.homeButtons = list)); renderButtons(); };
+  box.querySelectorAll('[data-move]').forEach((b) => (b.onclick = () => {
+    const i = Number(b.dataset.move), j = i + Number(b.dataset.d), list = [...home];
+    [list[i], list[j]] = [list[j], list[i]];
+    setHome(list);
+  }));
+  box.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => setHome(home.filter((_, i) => i !== Number(b.dataset.del)))));
+  const add = $('#addbtn');
+  if (add) add.onchange = () => { if (add.value) setHome([...home, add.value]); };
+  box.querySelectorAll('[data-cb]').forEach((c) => (c.onchange = () => {
+    const k = c.dataset.cb;
+    change((x) => (x.ui.contactButtons = c.checked ? [...contact, k] : contact.filter((v) => v !== k)));
+    renderButtons();
+  }));
+  const video = $('#videoapp');
+  if (video) video.onchange = () => { change((x) => (x.ui.videoApp = video.value)); renderButtons(); };
+  const chat = $('#chatapp');
+  if (chat) chat.onchange = () => { change((x) => (x.ui.chatApp = chat.value)); renderButtons(); };
+}
+
+const chunk = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+
 function tabSettings(el) {
   const s = state.senior;
   const d = state.draft;
@@ -1188,10 +1289,12 @@ function tabSettings(el) {
         <input type="range" id="fs" min="0.8" max="1.6" step="0.1" value="${d.ui.fontScale}" style="width:100%"></label>
       <label class="check"><input type="checkbox" id="hc" ${d.ui.highContrast ? 'checked' : ''}><span>Alto contraste<small>Fondo negro y letras blancas, para quien ve poco.</small></span></label>
       <label class="check"><input type="checkbox" id="sd" ${d.ui.showDate ? 'checked' : ''}><span>Mostrar la fecha completa bajo la hora</span></label>
-      <label class="check"><input type="checkbox" id="sc" ${d.ui.showContacts !== false ? 'checked' : ''}><span>Botón «Contactos» en el inicio<small>Abre la agenda completa del móvil. Los de la pestaña Contactos salen siempre en grande en el inicio.</small></span></label>
       <label class="check"><input type="checkbox" id="sm" ${d.ui.showMenuButton !== false ? 'checked' : ''}><span>Rueda ⚙ del «Menú de la familia» en Aplicaciones<small>Quítala cuando ya esté todo configurado. El menú se sigue abriendo manteniendo pulsada la hora 3 segundos (con el PIN, si lo hay).</small></span></label>
-      <label class="check"><input type="checkbox" id="ss" ${d.ui.showSms ? 'checked' : ''}><span>Botón «Mensajes» (SMS)<small>Añade «Mensajes» en el inicio y «Mensaje» en cada contacto. Usa la app de SMS de su móvil.</small></span></label>
     </div>
+
+    <h2>Botones</h2>
+    <p class="hint">Los de abajo del inicio, de dos en dos y en este orden (abajo del todo, donde mejor llega el dedo, lo que más usa), y los de dentro de un contacto.</p>
+    <div class="card" id="btns"></div>
 
     <h2>Su móvil</h2>
     <p class="hint">Lo que Grandpa mantiene bien en su móvil. Android no deja que ninguna app encienda el Wi-Fi, los datos o el NFC: si los apaga, le sale en el inicio un aviso grande con un botón para volver a encenderlos.</p>
@@ -1261,9 +1364,8 @@ function tabSettings(el) {
   $('#fs').oninput = (e) => { $('#fsv').textContent = `${Math.round(e.target.value * 100)}%`; change((x) => (x.ui.fontScale = Number(e.target.value))); };
   $('#hc').onchange = (e) => change((x) => (x.ui.highContrast = e.target.checked));
   $('#sd').onchange = (e) => change((x) => (x.ui.showDate = e.target.checked));
-  $('#sc').onchange = (e) => change((x) => (x.ui.showContacts = e.target.checked));
   $('#sm').onchange = (e) => change((x) => (x.ui.showMenuButton = e.target.checked));
-  $('#ss').onchange = (e) => change((x) => (x.ui.showSms = e.target.checked));
+  renderButtons();
   $('#dloc').onchange = (e) => change((x) => (x.device.keepLocationOn = e.target.checked));
   $('#dnet').onchange = (e) => change((x) => (x.device.warnNoInternet = e.target.checked));
   $('#dnfc').onchange = (e) => change((x) => (x.device.warnNfc = e.target.checked));

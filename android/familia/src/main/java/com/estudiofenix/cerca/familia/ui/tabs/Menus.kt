@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PhonelinkSetup
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Button
@@ -88,6 +89,7 @@ fun pageTitle(route: String, detail: SeniorDetail?): String? = when (route) {
     "ajustes/silencio" -> "No molestar"
     "ajustes/ubicacion" -> "Ubicación y zonas"
     "ajustes/pantalla" -> "Pantalla"
+    "ajustes/botones" -> BUTTONS_TITLE
     "ajustes/conexiones" -> CONNECTIONS_TITLE
     "ajustes/avisos" -> "Avisos"
     "ajustes/pin" -> "PIN de ajustes"
@@ -221,6 +223,8 @@ fun SettingsMenu(vm: SeniorViewModel, open: (String) -> Unit) {
             ) { open("ajustes/ubicacion") }
             MenuDivider()
             MenuRow(Icons.Outlined.TextFields, "Pantalla", screenLine(draft.ui)) { open("ajustes/pantalla") }
+            MenuDivider()
+            MenuRow(Icons.Outlined.TouchApp, BUTTONS_TITLE, buttonsLine(draft.ui, detail.apps)) { open("ajustes/botones") }
             MenuDivider()
             MenuRow(Icons.Outlined.Tune, CONNECTIONS_TITLE, deviceLine(draft.device)) { open("ajustes/conexiones") }
         }

@@ -49,6 +49,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -91,7 +93,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.estudiofenix.cerca.calls.CallManager
-import com.estudiofenix.cerca.calls.WhatsApp
+import com.estudiofenix.cerca.calls.Messengers
+import com.estudiofenix.cerca.data.UiConfig
 import com.estudiofenix.cerca.CercaApp
 import com.estudiofenix.cerca.data.AppLayout
 import com.estudiofenix.cerca.data.AppSlot
@@ -295,28 +298,38 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        // ---- Botones fijos, de dos en dos ----
-        // Abajo del todo, donde mejor llega el dedo, lo que más se usa: Contactos y Teléfono.
-        // Encima, Aplicaciones (y Mensajes, si la familia lo activa)
-        val upper = buildList<Pair<String, () -> Unit>> {
-            if (cfg.ui.showSms) add("Mensajes" to onMessages)
-            add("Aplicaciones" to onApps)
+        // ---- Botones fijos, de dos en dos, los que elija la familia y en su orden ----
+        // Por defecto: Mensajes (si lo activan) y Aplicaciones arriba; abajo del todo, donde mejor llega el dedo,
+        // lo que más se usa: Contactos y Teléfono. También puede ser cualquier app suya (WhatsApp, Telegram…).
+        val buttons = cfg.ui.home.mapNotNull { key ->
+            when (key) {
+                "phone" -> HomeButton("Teléfono", null, onDialer)
+                "contacts" -> HomeButton("Contactos", null, onContacts)
+                "apps" -> HomeButton("Aplicaciones", null, onApps)
+                "sms" -> HomeButton("Mensajes", null, onMessages)
+                else -> key.removePrefix("app:").takeIf { key.startsWith("app:") && Apps.installed(ctx, it) }?.let { pkg ->
+                    HomeButton(Apps.label(ctx, pkg) ?: pkg, pkg) { Apps.launch(ctx, pkg) }
+                }
+            }
         }
-        val lower = buildList<Pair<String, () -> Unit>> {
-            if (cfg.ui.showContacts) add("Contactos" to onContacts)
-            add("Teléfono" to onDialer)
-        }
-        // Si solo hay dos botones, en una sola fila
-        val rows = if (upper.size + lower.size <= 2) listOf(lower + upper) else upper.chunked(2) + lower.chunked(2)
+        // Si son impares, el que sobra va solo arriba: la fila de abajo siempre llena
+        val rows = if (buttons.size % 2 == 1) listOf(buttons.take(1)) + buttons.drop(1).chunked(2) else buttons.chunked(2)
+        val icons = remember { mutableMapOf<String, ImageBitmap>() }
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { (label, onClick) ->
+                row.forEach { b ->
                     OutlinedButton(
-                        onClick = { tap(); onClick() }, modifier = Modifier.weight(1f).heightIn(min = 72.dp), shape = RoundedCornerShape(20.dp),
+                        onClick = { tap(); b.onClick() },
+                        modifier = Modifier.weight(1f).heightIn(min = 72.dp), shape = RoundedCornerShape(20.dp),
                         border = strongBorder(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
+                        // El icono de la app, para que la reconozca aunque no lea bien el nombre
+                        b.pkg?.let { pkg ->
+                            appIcon(pkg, icons)?.let { Image(it, null, Modifier.size(36.dp)) }
+                            Spacer(Modifier.width(8.dp))
+                        }
                         // Con letra grande, «Aplicaciones» no cabía en media fila y se cortaba: se encoge lo justo
-                        FitText(label, 22.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
+                        FitText(b.label, 22.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
                     }
                 }
             }
@@ -327,6 +340,9 @@ fun HomeScreen(
     if (showPin) PinDialog(onDismiss = { showPin = false }, onOk = { showPin = false; onAdmin() })
     if (sosNotice) SosNotice(paired) { sosNotice = false }
 }
+
+/** Un botón fijo del inicio: [pkg] si abre una app suya (para poner su icono). */
+private class HomeButton(val label: String, val pkg: String?, val onClick: () -> Unit)
 
 /** Algo apagado que su familia quiere encendido (DeviceGuard): qué pasa, en sus palabras, y el botón que lo arregla. */
 @Composable
@@ -394,11 +410,19 @@ private fun ContactTile(c: Contact, onClick: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Avatar(c.photo, c.name, 112.dp, photoUri = rememberBookPhoto(c))
             Spacer(Modifier.height(8.dp))
-            // Dos líneas sin partir palabras: con letra grande, «Antonio» se quedaba en «Anton…»
-            FitText(
-                c.name, 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            // Siempre el sitio de dos líneas, con el nombre centrado: si no, «Meche Hija» (dos líneas) hacía su tarjeta
+            // más alta que la de «Cati» y el inicio quedaba desigual
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val nameStyle = LocalTextStyle.current.merge(TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold))
+            val twoLines = remember(nameStyle, density) { with(density) { measurer.measure("A\nA", nameStyle).size.height.toDp() } }
+            Box(Modifier.fillMaxWidth().height(twoLines), contentAlignment = Alignment.Center) {
+                // Dos líneas sin partir palabras: con letra grande, «Antonio» se quedaba en «Anton…»
+                FitText(
+                    c.name, 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }
@@ -408,7 +432,7 @@ private fun ContactTile(c: Contact, onClick: () -> Unit) {
 private val STAR = Color(0xFFE0A100)
 
 @Composable
-fun ContactScreen(c: Contact, showSms: Boolean, onBack: () -> Unit) {
+fun ContactScreen(c: Contact, ui: UiConfig, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val bookPhoto = rememberBookPhoto(c)
     Column(
@@ -424,40 +448,55 @@ fun ContactScreen(c: Contact, showSms: Boolean, onBack: () -> Unit) {
             FitText(c.name, 44.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 3,
                 color = MaterialTheme.colorScheme.onBackground)
         }
-        Spacer(Modifier.height(16.dp))
+        // Los botones que elija la familia (por defecto: Llamar, Videollamada, WhatsApp y Volver)
+        val buttons = ui.contact
         // Llamar es lo principal: el botón más grande
-        BigButton("Llamar", Palette.green, height = 120.dp, icon = CercaIcons.Call) {
-            CallManager.placeCall(ctx, c.phone)
-            onBack()
+        if ("call" in buttons) {
+            Spacer(Modifier.height(16.dp))
+            BigButton("Llamar", Palette.green, height = 120.dp, icon = CercaIcons.Call) {
+                CallManager.placeCall(ctx, c.phone)
+                onBack()
+            }
         }
-        MessageButtons(listOf(c.phone), whatsappMarked = c.whatsapp, showSms = showSms)
-        Spacer(Modifier.height(16.dp))
-        BackButton(onBack)
+        MessageButtons(listOf(c.phone), ui, whatsappMarked = c.whatsapp)
+        if ("back" in buttons) {
+            Spacer(Modifier.height(16.dp))
+            BackButton(onBack)
+        }
     }
 }
 
 /**
- * Debajo de "Llamar": videollamada y chat de WhatsApp (uno al lado del otro) y, si la familia lo ha activado, SMS.
- * WhatsApp sale si la familia lo ha marcado en el contacto o si la agenda del móvil dice que lo tiene.
+ * Debajo de "Llamar": videollamada y chat (con la app que elija la familia; WhatsApp por defecto) y SMS, uno por
+ * fila y a lo ancho (de dos en dos, "Videollamada" no cabía y se partía). Con WhatsApp solo salen si la familia lo ha
+ * marcado en el contacto o si la agenda del móvil dice que lo tiene; con las demás, si la app está instalada.
  */
 @Composable
-private fun MessageButtons(numbers: List<String>, whatsappMarked: Boolean, showSms: Boolean, compact: Boolean = false) {
+private fun MessageButtons(numbers: List<String>, ui: UiConfig, whatsappMarked: Boolean, compact: Boolean = false) {
     val ctx = LocalContext.current
     val number = numbers.firstOrNull() ?: return
-    val whatsApp by produceState<WhatsApp.Info?>(null, numbers) {
-        value = withContext(Dispatchers.IO) { WhatsApp.info(ctx, numbers) }
+    val buttons = ui.contact
+    val video by produceState<Messengers.Target?>(null, numbers, ui.videoApp, "video" in buttons) {
+        if ("video" in buttons) value = withContext(Dispatchers.IO) { Messengers.target(ctx, ui.videoApp, numbers) }
     }
-    val wa = whatsApp
+    val chat by produceState<Messengers.Target?>(null, numbers, ui.chatApp, "chat" in buttons) {
+        if ("chat" in buttons) value = withContext(Dispatchers.IO) { Messengers.target(ctx, ui.chatApp, numbers) }
+    }
+    fun usable(t: Messengers.Target?) =
+        t != null && (t.app.key != "whatsapp" || whatsappMarked || t.videoRow != null || t.chatRow != null)
     val gap = if (compact) 12.dp else 16.dp
     val height = if (compact) 72.dp else 84.dp
-    // Uno por fila y a lo ancho: de dos en dos, "Videollamada" no cabía y se partía ("Videollamad / a")
-    if (wa != null && (whatsappMarked || wa.videoCall != null)) {
+    video?.takeIf { "video" in buttons && usable(it) }?.let { t ->
         Spacer(Modifier.height(gap))
-        BigButton("Videollamada", Palette.video, height = height, icon = CercaIcons.Video) { WhatsApp.videoCall(ctx, wa, number) }
-        Spacer(Modifier.height(gap))
-        BigButton("WhatsApp", Palette.chat, height = height, icon = CercaIcons.Chat) { WhatsApp.openChat(ctx, number) }
+        BigButton("Videollamada", Palette.video, height = height, icon = CercaIcons.Video) { Messengers.videoCall(ctx, t, number) }
     }
-    if (showSms) {
+    chat?.takeIf { "chat" in buttons && usable(it) }?.let { t ->
+        Spacer(Modifier.height(gap))
+        BigButton(t.app.name, Palette.chat, height = height, icon = CercaIcons.Chat) {
+            if (!Messengers.openChat(ctx, t, number)) Apps.launch(ctx, t.pkg)
+        }
+    }
+    if ("sms" in buttons) {
         Spacer(Modifier.height(gap))
         BigButton("SMS", Palette.sms, height = height, icon = CercaIcons.Sms) { CallManager.openSms(ctx, number) }
     }
@@ -698,22 +737,25 @@ fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit
         // Si tiene varios números (móvil, casa…), un botón por cada uno con su etiqueta
         val numbers = e.numbers.take(4)
         val compact = numbers.size > 2 // con 3 o 4 números, algo más bajos para que quepan con letra grande
-        numbers.forEachIndexed { i, n ->
+        // Los mismos botones que en los contactos del inicio, los que elija la familia
+        if ("call" in cfg.ui.contact) numbers.forEachIndexed { i, n ->
             if (i > 0) Spacer(Modifier.height(if (compact) 12.dp else 16.dp))
             BigButton(if (numbers.size > 1) "Llamar · ${n.label}" else "Llamar", Palette.green, height = if (compact) 88.dp else 110.dp, icon = CercaIcons.Call) {
                 CallManager.placeCall(ctx, n.number)
                 onCalled()
             }
         }
-        // WhatsApp y SMS al número principal (el primero), que suele ser el móvil
+        // Videollamada, chat y SMS al número principal (el primero), que suele ser el móvil
         MessageButtons(
             e.numbers.map { it.number },
+            cfg.ui,
             whatsappMarked = e.numbers.any { cfg.contactForNumber(it.number)?.whatsapp == true },
-            showSms = cfg.ui.showSms,
             compact = compact,
         )
-        Spacer(Modifier.height(if (compact) 12.dp else 16.dp))
-        BackButton(onBack)
+        if ("back" in cfg.ui.contact) {
+            Spacer(Modifier.height(if (compact) 12.dp else 16.dp))
+            BackButton(onBack)
+        }
     }
 
     // Quitar se confirma: un toque sin querer no debe hacer desaparecer a alguien del inicio
