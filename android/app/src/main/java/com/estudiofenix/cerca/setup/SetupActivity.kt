@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,7 @@ import com.estudiofenix.cerca.data.Api
 import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.data.Sync
 import com.estudiofenix.cerca.location.CercaService
+import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.ui.cercaSystemBars
 import com.estudiofenix.cerca.ui.CercaTheme
 import com.estudiofenix.cerca.ui.Palette
@@ -124,10 +126,9 @@ private fun SetupScreen(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Configurar Grandpa", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Text(stringResource(R.string.setup_title), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
             Text(
-                "Hazlo tú (la familia) con el móvil en la mano. Puedes volver aquí cuando quieras " +
-                    "manteniendo pulsada la hora 3 segundos en la pantalla de inicio.",
+                stringResource(R.string.setup_intro),
                 fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f),
             )
         }
@@ -135,8 +136,8 @@ private fun SetupScreen(onDone: () -> Unit) {
         item { PairStep(paired) }
 
         item {
-            Step("2. Permisos de teléfono y avisos", phonePerms,
-                "Para poder llamar, ver la agenda (y que la familia pueda borrar contactos) y enseñar las llamadas entrantes.", settings = appSettings) {
+            Step(stringResource(R.string.setup_step_permissions), phonePerms,
+                stringResource(R.string.setup_step_permissions_body), settings = appSettings) {
                 val list = mutableListOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE,
                     Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
                 if (Build.VERSION.SDK_INT >= 33) list += Manifest.permission.POST_NOTIFICATIONS
@@ -144,12 +145,12 @@ private fun SetupScreen(onDone: () -> Unit) {
             }
         }
         item {
-            Step("3. App de teléfono", dialer, "Las llamadas pasan por Grandpa: pantalla grande y filtro de desconocidos.") {
+            Step(stringResource(R.string.setup_step_dialer), dialer, stringResource(R.string.setup_step_dialer_body)) {
                 activityResult.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
             }
         }
         item {
-            Step("4. Pantalla de inicio", home, "Al pulsar el botón de inicio siempre aparece Grandpa.") {
+            Step(stringResource(R.string.setup_step_home), home, stringResource(R.string.setup_step_home_body)) {
                 if (roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
                     activityResult.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
                 } else {
@@ -159,13 +160,15 @@ private fun SetupScreen(onDone: () -> Unit) {
         }
         item {
             Step(
-                "5. Ubicación «Permitir siempre»", location == "always",
-                when (location) {
-                    "none" -> "Primero concede la ubicación; después pide «Permitir todo el tiempo»."
-                    "foreground" -> "Falta «Permitir todo el tiempo». Se abrirá la pantalla de permisos: elige esa opción."
-                    else -> "Para avisarte si sale de la zona y para el botón SOS."
-                },
-                actionLabel = if (location == "foreground") "Permitir siempre" else "Conceder",
+                stringResource(R.string.setup_step_location), location == "always",
+                stringResource(
+                    when (location) {
+                        "none" -> R.string.setup_location_none
+                        "foreground" -> R.string.setup_location_foreground
+                        else -> R.string.setup_location_body
+                    },
+                ),
+                actionLabel = stringResource(if (location == "foreground") R.string.setup_allow_always else R.string.setup_grant),
                 settings = appSettings,
             ) {
                 // Google Play exige explicarlo antes de pedir el permiso (aviso destacado de ubicación en segundo plano)
@@ -180,7 +183,7 @@ private fun SetupScreen(onDone: () -> Unit) {
             }
         }
         item {
-            Step("6. Batería sin restricciones", battery, "Para que Android no cierre Grandpa para ahorrar batería.") {
+            Step(stringResource(R.string.setup_step_battery), battery, stringResource(R.string.setup_step_battery_body)) {
                 try {
                     activityResult.launch(
                         Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")),
@@ -195,7 +198,7 @@ private fun SetupScreen(onDone: () -> Unit) {
         }
         if (Build.VERSION.SDK_INT >= 34) {
             item {
-                Step("7. Llamadas a pantalla completa", fullScreen, "Para que la llamada entrante ocupe toda la pantalla con el móvil bloqueado.") {
+                Step(stringResource(R.string.setup_step_fullscreen), fullScreen, stringResource(R.string.setup_step_fullscreen_body)) {
                     // Si el sistema no tiene esa pantalla, la de la app (antes se cerraba Cerca)
                     DeviceChecks.startFirst(ctx, listOf(DeviceChecks.fullScreenSettings(ctx), DeviceChecks.appDetails(ctx)))
                 }
@@ -203,8 +206,7 @@ private fun SetupScreen(onDone: () -> Unit) {
         }
 
         item {
-            Step("8. Timbre", ringtone, "Para que la familia pueda poner un timbre fuerte, de los que se oyen bien: " +
-                "busca Grandpa y activa «Modificar ajustes del sistema».") {
+            Step(stringResource(R.string.setup_step_ringtone), ringtone, stringResource(R.string.setup_step_ringtone_body)) {
                 DeviceChecks.startFirst(ctx, listOf(
                     Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${ctx.packageName}")),
                     DeviceChecks.appDetails(ctx),
@@ -214,35 +216,40 @@ private fun SetupScreen(onDone: () -> Unit) {
 
         if (DeviceChecks.isXiaomi) {
             item {
-                Text("Pasos de Xiaomi", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground,
+                Text(stringResource(R.string.setup_xiaomi_title), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(top = 8.dp))
                 Text(
-                    "HyperOS/MIUI cierra las apps por su cuenta. Estos ajustes no se pueden comprobar desde la app: " +
-                        "ábrelos, actívalos y marca la casilla.",
+                    stringResource(R.string.setup_xiaomi_intro),
                     fontSize = 15.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f),
                 )
             }
             item {
-                ManualStep("xiaomi_autostart", "Autoinicio", "Activa «Autoinicio» para Grandpa.", revision) {
+                ManualStep(
+                    "xiaomi_autostart", stringResource(R.string.setup_xiaomi_autostart),
+                    stringResource(R.string.setup_xiaomi_autostart_body), revision,
+                ) {
                     DeviceChecks.startFirst(ctx, DeviceChecks.xiaomiAutostartIntents(ctx))
                 }
             }
             item {
-                ManualStep("xiaomi_battery", "Ahorro de batería", "Elige «Sin restricciones».", revision) {
+                ManualStep(
+                    "xiaomi_battery", stringResource(R.string.setup_xiaomi_battery),
+                    stringResource(R.string.setup_xiaomi_battery_body), revision,
+                ) {
                     DeviceChecks.startFirst(ctx, DeviceChecks.xiaomiBatteryIntents(ctx))
                 }
             }
             item {
                 ManualStep(
-                    "xiaomi_popups", "Otros permisos",
-                    "Activa «Mostrar en pantalla de bloqueo» y «Mostrar ventanas emergentes mientras se ejecuta en segundo plano».",
+                    "xiaomi_popups", stringResource(R.string.setup_xiaomi_popups),
+                    stringResource(R.string.setup_xiaomi_popups_body),
                     revision,
                 ) { DeviceChecks.startFirst(ctx, DeviceChecks.xiaomiOtherPermissionsIntents(ctx)) }
             }
             item {
                 ManualStep(
-                    "xiaomi_lock", "Bloquear en recientes",
-                    "Abre la vista de apps recientes, mantén pulsada la tarjeta de Grandpa y toca el candado.", revision, action = null,
+                    "xiaomi_lock", stringResource(R.string.setup_xiaomi_lock),
+                    stringResource(R.string.setup_xiaomi_lock_body), revision, action = null,
                 )
             }
         }
@@ -250,7 +257,7 @@ private fun SetupScreen(onDone: () -> Unit) {
         item {
             Spacer(Modifier.height(8.dp))
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(64.dp)) {
-                Text(if (paired && phonePerms && dialer && home) "Terminar" else "Más tarde", fontSize = 22.sp)
+                Text(stringResource(if (paired && phonePerms && dialer && home) R.string.setup_finish else R.string.setup_later), fontSize = 22.sp)
             }
         }
     }
@@ -264,15 +271,16 @@ private fun PairStep(paired: Boolean) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmUnpair by remember { mutableStateOf(false) }
+    val connectFailed = stringResource(R.string.setup_connect_failed)
 
-    StepCard("1. Conectar con la familia", paired) {
+    StepCard(stringResource(R.string.setup_step_pair), paired) {
         if (paired) {
-            Text("Conectado como «${Store.seniorName}».", fontSize = 16.sp)
+            Text(stringResource(R.string.setup_paired_as, Store.seniorName), fontSize = 16.sp)
             // Se confirma: un toque sin querer borraría los contactos y ajustes de la familia
-            OutlinedButton(onClick = { confirmUnpair = true }) { Text("Desconectar este móvil") }
+            OutlinedButton(onClick = { confirmUnpair = true }) { Text(stringResource(R.string.setup_unpair)) }
         } else {
-            Text("En la app Find My Grandpa o en el panel web, abre a tu familiar → Ajustes → «Generar código».", fontSize = 16.sp)
-            OutlinedTextField(code, { v -> code = v.filter { it.isDigit() }.take(6) }, label = { Text("Código de 6 números") },
+            Text(stringResource(R.string.setup_pair_instructions), fontSize = 16.sp)
+            OutlinedTextField(code, { v -> code = v.filter { it.isDigit() }.take(6) }, label = { Text(stringResource(R.string.setup_code_label)) },
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 modifier = Modifier.fillMaxWidth())
             error?.let { Text(it, color = Palette.red, fontSize = 15.sp) }
@@ -290,32 +298,29 @@ private fun PairStep(paired: Boolean) {
                             Sync.schedule(ctx.applicationContext)
                             Store.bump()
                         } catch (e: Exception) {
-                            error = e.message ?: "No se pudo conectar"
+                            error = e.message ?: connectFailed
                         } finally {
                             busy = false
                         }
                     }
                 },
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Conectar")
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.setup_connect))
             }
         }
     }
 
     if (confirmUnpair) AlertDialog(
         onDismissRequest = { confirmUnpair = false },
-        title = { Text("¿Desconectar este móvil?") },
-        text = {
-            Text("Se borrarán de este móvil los contactos y los ajustes de la familia. " +
-                "Para volver a conectarlo hará falta un código nuevo del panel.")
-        },
+        title = { Text(stringResource(R.string.setup_unpair_confirm_title)) },
+        text = { Text(stringResource(R.string.setup_unpair_confirm_body)) },
         confirmButton = {
             TextButton(onClick = {
                 confirmUnpair = false
                 Store.unpair(); Store.bump(); CercaService.ensure(ctx.applicationContext)
-            }) { Text("Desconectar", color = Palette.red) }
+            }) { Text(stringResource(R.string.setup_disconnect), color = Palette.red) }
         },
-        dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -324,14 +329,14 @@ private fun Step(
     title: String,
     ok: Boolean,
     body: String,
-    actionLabel: String = "Activar",
+    actionLabel: String = stringResource(R.string.setup_activate),
     settings: (() -> Unit)? = null,
     action: () -> Unit,
 ) {
     StepCard(title, ok) {
         Text(body, fontSize = 16.sp)
         if (!ok) Button(onClick = action) { Text(actionLabel) }
-        if (!ok && settings != null) OutlinedButton(onClick = settings) { Text("No sale la ventana: abrir ajustes de la app") }
+        if (!ok && settings != null) OutlinedButton(onClick = settings) { Text(stringResource(R.string.setup_open_app_settings)) }
     }
 }
 
@@ -341,9 +346,9 @@ private fun ManualStep(key: String, title: String, body: String, revision: Int, 
     StepCard(title, done) {
         Text(body, fontSize = 16.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (action != null) OutlinedButton(onClick = action) { Text("Abrir ajustes") }
+            if (action != null) OutlinedButton(onClick = action) { Text(stringResource(R.string.common_open_settings)) }
             Checkbox(checked = done, onCheckedChange = { Store.setManualStep(key, it) })
-            Text("Hecho")
+            Text(stringResource(R.string.setup_done))
         }
     }
 }
@@ -356,28 +361,17 @@ private fun ManualStep(key: String, title: String, body: String, revision: Int, 
 private fun LocationDisclosure(onAccept: () -> Unit, onDismiss: () -> Unit, onPrivacy: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Grandpa usa la ubicación de este móvil", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.setup_disclosure_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Grandpa recoge la ubicación de este móvil para que su familia pueda ver dónde está, recibir un aviso si sale " +
-                        "de una zona segura y saber dónde está si pulsa el botón SOS, incluso cuando la app está cerrada o no se está usando.",
-                    fontSize = 17.sp,
-                )
-                Text(
-                    "Solo la ve la familia que tiene acceso en la app Find My Grandpa. El historial se borra solo pasados los días " +
-                        "que elija la familia. Se puede desactivar en cualquier momento desde la app de la familia.",
-                    fontSize = 16.sp,
-                )
-                Text(
-                    "Actívalo solo si la persona que usa este móvil (o su representante legal) está de acuerdo.",
-                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                )
-                TextButton(onClick = onPrivacy) { Text("Política de privacidad") }
+                Text(stringResource(R.string.setup_disclosure_what), fontSize = 17.sp)
+                Text(stringResource(R.string.setup_disclosure_who), fontSize = 16.sp)
+                Text(stringResource(R.string.setup_disclosure_consent), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = onPrivacy) { Text(stringResource(R.string.setup_privacy_policy)) }
             }
         },
-        confirmButton = { Button(onClick = onAccept) { Text("Entendido, continuar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Ahora no") } },
+        confirmButton = { Button(onClick = onAccept) { Text(stringResource(R.string.setup_disclosure_accept)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.setup_not_now)) } },
     )
 }
 

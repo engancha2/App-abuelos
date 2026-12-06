@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiofenix.cerca.data.PhoneBook
 import com.estudiofenix.cerca.data.Store
+import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.ui.BigButton
 import com.estudiofenix.cerca.ui.cardBorder
 import com.estudiofenix.cerca.ui.CercaIcons
@@ -103,7 +105,7 @@ private fun Dialer(initial: String, onClose: () -> Unit, onCall: (String) -> Uni
     ) {
         // Con espacios (600 11 22 33) se comprueba mejor; con letra grande, se encoge para caber en una línea
         FitText(
-            if (number.isEmpty()) "Marca el número" else CallManager.pretty(number),
+            if (number.isEmpty()) stringResource(R.string.dialer_enter_number) else CallManager.pretty(number),
             fontSize = if (number.isEmpty()) 28.sp else 40.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
@@ -131,7 +133,7 @@ private fun Dialer(initial: String, onClose: () -> Unit, onCall: (String) -> Uni
             // cada una de su color para no confundirlas con las cifras ni con "Llamar" (verde)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DialKey(Modifier.weight(1f), color = Palette.back, onClick = { feedback.press(); onClose() }) {
-                    KeyLabel(CercaIcons.Back, "Volver")
+                    KeyLabel(CercaIcons.Back, stringResource(R.string.common_back))
                 }
                 DialKey(
                     Modifier.weight(1f),
@@ -140,12 +142,12 @@ private fun Dialer(initial: String, onClose: () -> Unit, onCall: (String) -> Uni
                     onLongClick = { feedback.press(); number = "" }, // mantener pulsado borra todo
                     onClick = { feedback.press(); number = number.dropLast(1) },
                 ) {
-                    KeyLabel(CercaIcons.Backspace, "Borrar")
+                    KeyLabel(CercaIcons.Backspace, stringResource(R.string.dialer_delete))
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        BigButton("Llamar", Palette.green, height = 96.dp, icon = CercaIcons.Call) { if (number.isNotBlank()) onCall(number) }
+        BigButton(stringResource(R.string.common_call), Palette.green, height = 96.dp, icon = CercaIcons.Call) { if (number.isNotBlank()) onCall(number) }
     }
 }
 

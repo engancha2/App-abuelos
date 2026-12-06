@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiofenix.cerca.data.Config
 import com.estudiofenix.cerca.data.PhoneBook
 import com.estudiofenix.cerca.data.Store
+import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.ui.Avatar
 import com.estudiofenix.cerca.ui.BigButton
 import com.estudiofenix.cerca.ui.cardBorder
@@ -184,8 +187,9 @@ private fun CallScreen(
     others: List<Call>,
     auto: AutoAnswer.Info?,
 ) {
+    val ctx = LocalContext.current
     val number = call.number
-    val who = CallManager.who(cfg, number, callers)
+    val who = CallManager.who(ctx, cfg, number, callers)
     var showKeypad by remember(call) { mutableStateOf(false) }
     var typed by remember(call) { mutableStateOf("") } // lo marcado en el teclado ("pulse 1…")
     // Al contestar una segunda llamada, la primera queda en espera
@@ -204,13 +208,13 @@ private fun CallScreen(
         ) {
             FitText(who.name, 40.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 3, color = onBackground)
             if (!who.favorite && !who.inPhoneBook && !number.isNullOrBlank()) {
-                Text("No está en tus contactos", fontSize = 20.sp, textAlign = TextAlign.Center, color = onBackground.copy(alpha = 0.7f))
+                Text(stringResource(R.string.call_not_in_contacts), fontSize = 20.sp, textAlign = TextAlign.Center, color = onBackground.copy(alpha = 0.7f))
             }
             Spacer(Modifier.height(8.dp))
             if (auto != null) {
                 // Que se vea (y se entienda) que el micrófono está abierto y por qué
                 FitText(
-                    "Contestada sola en manos libres: ${auto.name} ha llamado ${auto.times} veces seguidas",
+                    pluralStringResource(R.plurals.call_auto_answered, auto.times, auto.name, auto.times),
                     22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 4,
                     color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
@@ -221,11 +225,11 @@ private fun CallScreen(
             Text(statusText(call, state), fontSize = 26.sp, textAlign = TextAlign.Center, color = onBackground)
             if (state == Call.STATE_ACTIVE) CallTimer(call)
             if (state == Call.STATE_RINGING && others.isNotEmpty()) {
-                Text("Si contestas, la otra llamada se queda en espera.", fontSize = 20.sp, textAlign = TextAlign.Center,
+                Text(stringResource(R.string.call_other_on_hold_hint), fontSize = 20.sp, textAlign = TextAlign.Center,
                     color = onBackground, modifier = Modifier.padding(top = 8.dp))
             }
             if (state == Call.STATE_ACTIVE && held != null) {
-                Text("${CallManager.who(cfg, held.number, callers).name} está en espera", fontSize = 22.sp,
+                Text(stringResource(R.string.call_on_hold_name, CallManager.who(ctx, cfg, held.number, callers).name), fontSize = 22.sp,
                     textAlign = TextAlign.Center, color = onBackground, modifier = Modifier.padding(top = 8.dp))
             }
         }
@@ -242,42 +246,41 @@ private fun CallScreen(
         when (state) {
             Call.STATE_RINGING -> {
                 // Botones grandes y separados: nada de deslizar
-                BigButton("Contestar", Palette.green, height = 120.dp, icon = CercaIcons.Call) { CallManager.answer(call) }
+                BigButton(stringResource(R.string.call_answer), Palette.green, height = 120.dp, icon = CercaIcons.Call) { CallManager.answer(call) }
                 Spacer(Modifier.height(28.dp))
-                BigButton("Colgar", Palette.red, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
+                BigButton(stringResource(R.string.call_hang_up), Palette.red, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
             }
             Call.STATE_SELECT_PHONE_ACCOUNT -> {
                 // Móvil con dos tarjetas y ninguna elegida para llamar: Android pregunta y hay que contestar aquí.
                 // Antes la llamada se quedaba parada para siempre
-                val ctx = LocalContext.current
                 val accounts = remember(call, call.details.intentExtras) { CallManager.phoneAccounts(ctx, call) }
                 accounts.forEach { (handle, label) ->
                     BigButton(label, Palette.green, height = 96.dp, icon = CercaIcons.Call) { call.phoneAccountSelected(handle, false) }
                     Spacer(Modifier.height(16.dp))
                 }
-                BigButton("Colgar", Palette.red, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
+                BigButton(stringResource(R.string.call_hang_up), Palette.red, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
             }
             Call.STATE_ACTIVE -> {
                 if (held != null) {
-                    CallOption("Cambiar de llamada", CercaIcons.Call, on = false, Modifier.fillMaxWidth()) { held.unhold() }
+                    CallOption(stringResource(R.string.call_switch), CercaIcons.Call, on = false, Modifier.fillMaxWidth()) { held.unhold() }
                     Spacer(Modifier.height(12.dp))
                 }
                 // Dos mosaicos iguales, icono arriba y texto abajo en una línea (antes "Manos / libres" partido y torcido).
                 // La misma altura fija para los dos: medirlos con IntrinsicSize cerraba la app (FitText no lo admite)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SpeakerOption(speaker, Modifier.weight(1f))
-                    CallOption(if (showKeypad) "Ocultar" else "Teclado", CercaIcons.Dialpad, on = showKeypad, Modifier.weight(1f)) {
+                    CallOption(stringResource(if (showKeypad) R.string.call_keypad_hide else R.string.call_keypad), CercaIcons.Dialpad, on = showKeypad, Modifier.weight(1f)) {
                         showKeypad = !showKeypad
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                BigButton("Colgar", Palette.red, height = 110.dp, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
+                BigButton(stringResource(R.string.call_hang_up), Palette.red, height = 110.dp, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
             }
             Call.STATE_HOLDING -> {
                 // Antes, si colgaba la otra llamada, esta se quedaba en espera y no había forma de recuperarla
-                BigButton("Seguir hablando", Palette.green, height = 110.dp, icon = CercaIcons.Call) { call.unhold() }
+                BigButton(stringResource(R.string.call_resume), Palette.green, height = 110.dp, icon = CercaIcons.Call) { call.unhold() }
                 Spacer(Modifier.height(20.dp))
-                BigButton("Colgar", Palette.red, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
+                BigButton(stringResource(R.string.call_hang_up), Palette.red, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
             }
             // Terminada: nada que pulsar, la pantalla se cierra sola enseguida
             Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> {}
@@ -285,24 +288,25 @@ private fun CallScreen(
                 // Llamando: el manos libres ya se puede poner antes de que contesten
                 SpeakerOption(speaker, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(20.dp))
-                BigButton("Colgar", Palette.red, height = 110.dp, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
+                BigButton(stringResource(R.string.call_hang_up), Palette.red, height = 110.dp, icon = CercaIcons.CallEnd) { CallManager.hangUp(call) }
             }
         }
         Spacer(Modifier.height(12.dp))
     }
 }
 
+@Composable
 private fun statusText(call: Call, state: Int): String = when (state) {
-    Call.STATE_RINGING -> "Te está llamando"
-    Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_NEW -> "Llamando…"
-    Call.STATE_SELECT_PHONE_ACCOUNT -> "¿Con qué tarjeta llamas?"
+    Call.STATE_RINGING -> stringResource(R.string.call_status_ringing)
+    Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_NEW -> stringResource(R.string.call_status_dialing)
+    Call.STATE_SELECT_PHONE_ACCOUNT -> stringResource(R.string.call_status_select_sim)
     Call.STATE_ACTIVE -> ""
-    Call.STATE_HOLDING -> "En espera"
-    Call.STATE_DISCONNECTING -> "Llamada terminada"
+    Call.STATE_HOLDING -> stringResource(R.string.call_status_on_hold)
+    Call.STATE_DISCONNECTING -> stringResource(R.string.call_status_ended)
     Call.STATE_DISCONNECTED -> when (call.details.disconnectCause?.code) {
-        DisconnectCause.BUSY -> "Comunica. Prueba más tarde."
-        DisconnectCause.ERROR -> "No se ha podido llamar"
-        else -> "Llamada terminada"
+        DisconnectCause.BUSY -> stringResource(R.string.call_status_busy)
+        DisconnectCause.ERROR -> stringResource(R.string.call_status_failed)
+        else -> stringResource(R.string.call_status_ended)
     }
     else -> ""
 }
@@ -310,7 +314,10 @@ private fun statusText(call: Call, state: Int): String = when (state) {
 /** "Manos libres" (así lo llama todo el mundo, no "altavoz"). Encendido, se pone azul y dice "Activado". */
 @Composable
 private fun SpeakerOption(speaker: Boolean, modifier: Modifier) {
-    CallOption("Manos libres", CercaIcons.Speaker, on = speaker, modifier, status = if (speaker) "Activado" else null) {
+    CallOption(
+        stringResource(R.string.call_speaker), CercaIcons.Speaker, on = speaker, modifier,
+        status = if (speaker) stringResource(R.string.call_speaker_on) else null,
+    ) {
         CallManager.setSpeaker(!speaker)
     }
 }

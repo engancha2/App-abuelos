@@ -138,7 +138,7 @@ class CercaInCallService : InCallService() {
      * curso, que no sale flotando: es lo que se usa mientras la pantalla de llamada está a la vista.
      */
     private fun showNotification(call: Call, prominent: Boolean) {
-        val who = CallManager.who(Store.config.value, call.number)
+        val who = CallManager.who(this, Store.config.value, call.number)
         val name = who.name
         val person = Person.Builder().setName(name).setImportant(who.favorite).build()
         val ringing = call.stateCompat == Call.STATE_RINGING && prominent
@@ -155,13 +155,15 @@ class CercaInCallService : InCallService() {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(name)
             .setContentText(
-                when (call.stateCompat) {
-                    Call.STATE_RINGING -> "Te está llamando"
-                    Call.STATE_HOLDING -> "En espera"
-                    Call.STATE_ACTIVE -> "Llamada en curso"
-                    Call.STATE_DISCONNECTING -> "Llamada terminada"
-                    else -> "Llamando…"
-                },
+                getString(
+                    when (call.stateCompat) {
+                        Call.STATE_RINGING -> R.string.call_status_ringing
+                        Call.STATE_HOLDING -> R.string.call_status_on_hold
+                        Call.STATE_ACTIVE -> R.string.call_status_active
+                        Call.STATE_DISCONNECTING -> R.string.call_status_ended
+                        else -> R.string.call_status_dialing
+                    },
+                ),
             )
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -180,7 +182,7 @@ class CercaInCallService : InCallService() {
             builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(person, hangUp, answer))
                 .setFullScreenIntent(fullScreen, true)
         } else {
-            builder.addAction(0, "Colgar", hangUp)
+            builder.addAction(0, getString(R.string.call_hang_up), hangUp)
             // El contador de tiempo, solo con la llamada ya en curso (sonando con la pantalla delante, no)
             if (call.stateCompat != Call.STATE_RINGING) {
                 builder.setUsesChronometer(true)

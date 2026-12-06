@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.telephony.TelephonyManager
 import android.widget.Toast
+import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.data.Apps
 import com.estudiofenix.cerca.data.Phone
 import com.estudiofenix.cerca.data.PhoneBook
@@ -112,9 +113,9 @@ object Messengers {
         if (t.videoRow != null && open(ctx, t.videoRow, t.pkg)) return
         if (t.app.key == "meet" && meetCall(ctx, t.pkg, number)) return
         if (openChat(ctx, t, number)) {
-            Toast.makeText(ctx, "Para la videollamada, pulsa la cámara 📹 de arriba", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, ctx.getString(R.string.messengers_video_hint), Toast.LENGTH_LONG).show()
         } else if (!Apps.launch(ctx, t.pkg)) {
-            Toast.makeText(ctx, "No se ha podido abrir ${t.app.name}", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, ctx.getString(R.string.messengers_open_failed, t.app.name), Toast.LENGTH_LONG).show()
         }
     }
 

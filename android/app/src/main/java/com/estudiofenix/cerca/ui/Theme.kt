@@ -55,6 +55,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
 import com.estudiofenix.cerca.data.Store
+import com.estudiofenix.cerca.R
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -210,7 +212,7 @@ fun BigButton(
 /** "Volver", igual en todas las pantallas (gris oscuro con flecha): se reconoce sin leerlo. */
 @Composable
 fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier, height: Dp = 72.dp) {
-    BigButton("Volver", Palette.back, modifier, height = height, icon = CercaIcons.Back, onClick = onClick)
+    BigButton(stringResource(R.string.common_back), Palette.back, modifier, height = height, icon = CercaIcons.Back, onClick = onClick)
 }
 
 /**

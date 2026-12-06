@@ -31,16 +31,17 @@ class CercaApp : Application() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CHANNEL_SERVICE, "Servicio activo", NotificationManager.IMPORTANCE_MIN).apply {
-                    description = "Aviso fijo mientras Grandpa comparte la ubicación con la familia"
+                // Los nombres se vuelven a poner en cada arranque: si cambia el idioma del móvil, se actualizan
+                NotificationChannel(CHANNEL_SERVICE, getString(R.string.notif_channel_service), NotificationManager.IMPORTANCE_MIN).apply {
+                    description = getString(R.string.notif_channel_service_desc)
                     setShowBadge(false)
                 },
-                NotificationChannel(CHANNEL_INCOMING, "Llamadas entrantes", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Pantalla de llamada entrante"
+                NotificationChannel(CHANNEL_INCOMING, getString(R.string.notif_channel_incoming), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = getString(R.string.notif_channel_incoming_desc)
                     setSound(null, null) // el tono lo pone el sistema (Telecom)
                     enableVibration(false)
                 },
-                NotificationChannel(CHANNEL_ONGOING, "Llamada en curso", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                NotificationChannel(CHANNEL_ONGOING, getString(R.string.notif_channel_ongoing), NotificationManager.IMPORTANCE_DEFAULT).apply {
                     setSound(null, null)
                     enableVibration(false)
                 },

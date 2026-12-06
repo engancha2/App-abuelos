@@ -1,6 +1,8 @@
 package com.estudiofenix.cerca.home
 
+import android.content.Context
 import android.Manifest
+import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,6 +81,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +100,7 @@ import com.estudiofenix.cerca.calls.CallManager
 import com.estudiofenix.cerca.calls.Messengers
 import com.estudiofenix.cerca.data.UiConfig
 import com.estudiofenix.cerca.CercaApp
+import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.data.AppLayout
 import com.estudiofenix.cerca.data.AppSlot
 import com.estudiofenix.cerca.data.Apps
@@ -121,6 +126,7 @@ import com.estudiofenix.cerca.ui.strongBorder
 import com.estudiofenix.cerca.ui.Tap
 import java.text.Normalizer
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.async
@@ -129,7 +135,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val spanish = Locale.forLanguageTag("es-ES")
+/** La hora como la enseña el móvil: con 24 horas, «09:05» (como siempre); con 12, la de su idioma («9:05 PM»). */
+private fun clockPattern(ctx: Context, locale: Locale): String =
+    if (DateFormat.is24HourFormat(ctx)) "HH:mm" else DateFormat.getBestDateTimePattern(locale, "hmm")
+
+/** Una hora «08:00» (como la guarda la familia) escrita como las demás horas del móvil. */
+private fun clockLabel(ctx: Context, hhmm: String): String {
+    if (DateFormat.is24HourFormat(ctx)) return hhmm
+    val (h, m) = hhmm.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return hhmm
+    val time = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m) }.time
+    val locale = Locale.getDefault()
+    return SimpleDateFormat(clockPattern(ctx, locale), locale).format(time)
+}
 
 /** Mantener pulsado [millis] para activar. Evita SOS y menús abiertos sin querer. */
 private fun Modifier.holdToTrigger(
@@ -194,7 +211,11 @@ fun HomeScreen(
             delay(3000)
         }
     }
-    val quietUntil = remember(now, cfg.quiet) { if (cfg.quiet.activeAt()) cfg.quiet.untilLabel().orEmpty() else null }
+    val quietUntil = remember(now, cfg.quiet) {
+        if (cfg.quiet.activeAt()) cfg.quiet.untilLabel()?.let { clockLabel(ctx, it) }.orEmpty() else null
+    }
+    // La hora y la fecha, en el idioma del móvil (antes, siempre en español)
+    val locale = Locale.getDefault()
     val adminHold = remember { Animatable(0f) }
     val sosHold = remember { Animatable(0f) }
     var showPin by remember { mutableStateOf(false) }
@@ -215,12 +236,14 @@ fun HomeScreen(
         ) {
             // Una sola línea: con letra grande la hora se partía en dos
             FitText(
-                SimpleDateFormat("HH:mm", spanish).format(now), clockSize,
+                SimpleDateFormat(clockPattern(ctx, locale), locale).format(now), clockSize,
                 fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onBackground,
             )
             if (cfg.ui.showDate) {
                 Text(
-                    SimpleDateFormat("EEEE, d 'de' MMMM", spanish).format(now).replaceFirstChar { it.titlecase(spanish) },
+                    // «Domingo, 6 de diciembre» / «Sunday, December 6»: el orden y las palabras, los de su idioma
+                    SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now)
+                        .replaceFirstChar { it.titlecase(locale) },
                     fontSize = 24.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground,
                 )
             }
@@ -229,14 +252,14 @@ fun HomeScreen(
             val (level, charging) = battery
             if (level != null && level <= 20 && !charging) {
                 Text(
-                    "🔋 Batería baja ($level%): ponlo a cargar",
+                    stringResource(R.string.home_low_battery, level),
                     fontSize = 22.sp, textAlign = TextAlign.Center, color = Palette.red, fontWeight = FontWeight.Bold,
                 )
             }
             // «No molestar» de la familia: que sepa por qué no suena (y que su familia sí sonará)
             if (quietUntil != null) {
                 Text(
-                    if (quietUntil.isEmpty()) "🌙 No molestar · solo suena tu familia" else "🌙 No molestar hasta las $quietUntil · solo suena tu familia",
+                    if (quietUntil.isEmpty()) stringResource(R.string.home_quiet) else stringResource(R.string.home_quiet_until, quietUntil),
                     fontSize = 20.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground,
                 )
             }
@@ -255,7 +278,7 @@ fun HomeScreen(
 
         // ---- Llamada en curso: si se ha salido de la pantalla de llamada (p. ej. con el botón de inicio) ----
         if (inCall) {
-            BigButton("Volver a la llamada", Palette.green, height = 72.dp, icon = CercaIcons.Call, onClick = onReturnToCall)
+            BigButton(stringResource(R.string.home_back_to_call), Palette.green, height = 72.dp, icon = CercaIcons.Call, onClick = onReturnToCall)
             Spacer(Modifier.height(12.dp))
         }
 
@@ -263,8 +286,8 @@ fun HomeScreen(
         Box(Modifier.weight(1f)) {
             if (cfg.contacts.isEmpty()) {
                 CenteredMessage(
-                    if (paired) "Aún no hay contactos" else "Hola",
-                    if (paired) "Tu familia los añadirá desde su panel." else "Pide a tu familia que configure este móvil.",
+                    stringResource(if (paired) R.string.home_no_contacts_title else R.string.home_hello_title),
+                    stringResource(if (paired) R.string.home_no_contacts_body else R.string.home_hello_body),
                     Modifier.verticalScroll(rememberScrollState()),
                 )
             } else {
@@ -291,7 +314,7 @@ fun HomeScreen(
             contentAlignment = Alignment.Center,
         ) {
             FitText(
-                if (sosHold.value > 0f) "Sigue pulsando…" else "SOS  ·  mantén pulsado",
+                stringResource(if (sosHold.value > 0f) R.string.home_sos_holding else R.string.home_sos),
                 24.sp, Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, maxLines = 2,
             )
@@ -301,12 +324,16 @@ fun HomeScreen(
         // ---- Botones fijos, de dos en dos, los que elija la familia y en su orden ----
         // Por defecto: Mensajes (si lo activan) y Aplicaciones arriba; abajo del todo, donde mejor llega el dedo,
         // lo que más se usa: Contactos y Teléfono. También puede ser cualquier app suya (WhatsApp, Telegram…).
+        val phoneLabel = stringResource(R.string.home_button_phone)
+        val contactsLabel = stringResource(R.string.home_button_contacts)
+        val appsLabel = stringResource(R.string.home_button_apps)
+        val messagesLabel = stringResource(R.string.home_button_messages)
         val buttons = cfg.ui.home.mapNotNull { key ->
             when (key) {
-                "phone" -> HomeButton("Teléfono", null, onDialer)
-                "contacts" -> HomeButton("Contactos", null, onContacts)
-                "apps" -> HomeButton("Aplicaciones", null, onApps)
-                "sms" -> HomeButton("Mensajes", null, onMessages)
+                "phone" -> HomeButton(phoneLabel, null, onDialer)
+                "contacts" -> HomeButton(contactsLabel, null, onContacts)
+                "apps" -> HomeButton(appsLabel, null, onApps)
+                "sms" -> HomeButton(messagesLabel, null, onMessages)
                 else -> key.removePrefix("app:").takeIf { key.startsWith("app:") && Apps.installed(ctx, it) }?.let { pkg ->
                     HomeButton(Apps.label(ctx, pkg) ?: pkg, pkg) { Apps.launch(ctx, pkg) }
                 }
@@ -348,19 +375,19 @@ private class HomeButton(val label: String, val pkg: String?, val onClick: () ->
 @Composable
 private fun ProblemCard(problem: DeviceGuard.Problem, onFix: () -> Unit) {
     val (text, button) = when (problem) {
-        DeviceGuard.Problem.AIRPLANE -> "✈️ Está puesto el modo avión: no te pueden llamar." to "Quitar el modo avión"
-        DeviceGuard.Problem.INTERNET -> "📶 Sin Wi-Fi ni datos: tu familia no sabe de ti." to "Encender internet"
-        DeviceGuard.Problem.LOCATION -> "📍 La ubicación está apagada." to "Encender la ubicación"
-        DeviceGuard.Problem.NFC -> "💳 El pago con el móvil está apagado." to "Encenderlo"
+        DeviceGuard.Problem.AIRPLANE -> R.string.problem_airplane to R.string.problem_airplane_button
+        DeviceGuard.Problem.INTERNET -> R.string.problem_internet to R.string.problem_internet_button
+        DeviceGuard.Problem.LOCATION -> R.string.problem_location to R.string.problem_location_button
+        DeviceGuard.Problem.NFC -> R.string.problem_nfc to R.string.problem_nfc_button
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.red.copy(alpha = 0.12f))
             .border(2.dp, Palette.red, RoundedCornerShape(20.dp)).padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
+        Text(stringResource(text), fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(8.dp))
-        BigButton(button, Palette.red, height = 64.dp, onClick = onFix)
+        BigButton(stringResource(button), Palette.red, height = 64.dp, onClick = onFix)
     }
 }
 
@@ -369,15 +396,19 @@ private fun ProblemCard(problem: DeviceGuard.Problem, onFix: () -> Unit) {
 private fun SosNotice(paired: Boolean, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (paired) "Avisando a tu familia" else "No se ha podido avisar", fontSize = 28.sp, fontWeight = FontWeight.Bold) },
+        title = {
+            Text(
+                stringResource(if (paired) R.string.sos_notice_title_paired else R.string.sos_notice_title_unpaired),
+                fontSize = 28.sp, fontWeight = FontWeight.Bold,
+            )
+        },
         text = {
             Text(
-                if (paired) "Tu familia recibirá un aviso de emergencia."
-                else "Este móvil aún no está conectado con tu familia. Si es una urgencia, llama al 112.",
+                stringResource(if (paired) R.string.sos_notice_body_paired else R.string.sos_notice_body_unpaired),
                 fontSize = 22.sp,
             )
         },
-        confirmButton = { BigButton("Vale", Palette.brand, height = 72.dp, onClick = onDismiss) },
+        confirmButton = { BigButton(stringResource(R.string.common_ok), Palette.brand, height = 72.dp, onClick = onDismiss) },
     )
 }
 
@@ -453,7 +484,7 @@ fun ContactScreen(c: Contact, ui: UiConfig, onBack: () -> Unit) {
         // Llamar es lo principal: el botón más grande
         if ("call" in buttons) {
             Spacer(Modifier.height(16.dp))
-            BigButton("Llamar", Palette.green, height = 120.dp, icon = CercaIcons.Call) {
+            BigButton(stringResource(R.string.common_call), Palette.green, height = 120.dp, icon = CercaIcons.Call) {
                 CallManager.placeCall(ctx, c.phone)
                 onBack()
             }
@@ -488,7 +519,7 @@ private fun MessageButtons(numbers: List<String>, ui: UiConfig, whatsappMarked: 
     val height = if (compact) 72.dp else 84.dp
     video?.takeIf { "video" in buttons && usable(it) }?.let { t ->
         Spacer(Modifier.height(gap))
-        BigButton("Videollamada", Palette.video, height = height, icon = CercaIcons.Video) { Messengers.videoCall(ctx, t, number) }
+        BigButton(stringResource(R.string.contact_video_call), Palette.video, height = height, icon = CercaIcons.Video) { Messengers.videoCall(ctx, t, number) }
     }
     chat?.takeIf { "chat" in buttons && usable(it) }?.let { t ->
         Spacer(Modifier.height(gap))
@@ -498,7 +529,7 @@ private fun MessageButtons(numbers: List<String>, ui: UiConfig, whatsappMarked: 
     }
     if ("sms" in buttons) {
         Spacer(Modifier.height(gap))
-        BigButton("SMS", Palette.sms, height = height, icon = CercaIcons.Sms) { CallManager.openSms(ctx, number) }
+        BigButton(stringResource(R.string.contact_sms), Palette.sms, height = height, icon = CercaIcons.Sms) { CallManager.openSms(ctx, number) }
     }
 }
 
@@ -514,7 +545,7 @@ class PhoneBookState {
 private val accents = "\\p{Mn}+".toRegex()
 
 /** Para buscar sin distinguir mayúsculas ni tildes: «María» → «maria». */
-private fun plain(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(accents, "").lowercase(spanish)
+private fun plain(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(accents, "").lowercase(Locale.ROOT)
 
 /** Coincide si tiene todas las palabras buscadas (en cualquier orden) o, si se buscan cifras, alguno de sus números. */
 private fun matches(e: PhoneBook.Entry, plainName: String, words: List<String>, digits: String): Boolean =
@@ -561,7 +592,7 @@ fun ContactsScreen(cfg: Config, state: PhoneBookState, onEntry: (PhoneBook.Entry
 
     // safeDrawingPadding incluye el teclado: con él abierto, la lista se acorta en vez de quedar tapada
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp)) {
-        FitText("Contactos", 32.sp, Modifier.padding(bottom = 12.dp), fontWeight = FontWeight.Bold, maxLines = 1,
+        FitText(stringResource(R.string.phonebook_title), 32.sp, Modifier.padding(bottom = 12.dp), fontWeight = FontWeight.Bold, maxLines = 1,
             color = MaterialTheme.colorScheme.onBackground)
         val list = state.entries
         if (allowed && !list.isNullOrEmpty()) {
@@ -583,22 +614,22 @@ fun ContactsScreen(cfg: Config, state: PhoneBookState, onEntry: (PhoneBook.Entry
                 ) {
                     // Si Android ya no enseña la ventana del permiso (se ha denegado), solo queda ir a los ajustes
                     CenteredMessage(
-                        "Falta un permiso",
-                        if (denied) "Abre los ajustes de Grandpa, entra en «Permisos» y permite «Contactos»."
-                        else "Para ver la agenda, Grandpa necesita permiso para leer los contactos del móvil.",
+                        stringResource(R.string.phonebook_permission_title),
+                        stringResource(if (denied) R.string.phonebook_permission_denied else R.string.phonebook_permission_ask),
                     )
-                    BigButton(if (denied) "Abrir ajustes" else "Permitir", Palette.brand) {
+                    BigButton(stringResource(if (denied) R.string.common_open_settings else R.string.phonebook_allow), Palette.brand) {
                         if (denied) DeviceChecks.startFirst(ctx, listOf(DeviceChecks.appDetails(ctx)))
                         else askPermission.launch(Manifest.permission.READ_CONTACTS)
                     }
                 }
-                list == null -> CenteredMessage("Cargando…")
+                list == null -> CenteredMessage(stringResource(R.string.common_loading))
                 list.isEmpty() -> CenteredMessage(
-                    "La agenda está vacía", "Los contactos que se guarden en este móvil aparecerán aquí.",
+                    stringResource(R.string.phonebook_empty_title), stringResource(R.string.phonebook_empty_body),
                     Modifier.verticalScroll(rememberScrollState()),
                 )
                 results.isEmpty() -> CenteredMessage(
-                    "No hay nadie con «${state.query.trim()}»", "Prueba con otra parte del nombre o con el número.",
+                    stringResource(R.string.phonebook_no_results_title, state.query.trim()),
+                    stringResource(R.string.phonebook_no_results_body),
                     Modifier.verticalScroll(rememberScrollState()),
                 )
                 else -> LazyColumn(state = state.list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -631,11 +662,11 @@ private fun SearchField(query: String, onChange: (String) -> Unit, onSearch: () 
             {
                 val tap = rememberTap()
                 IconButton(onClick = { tap(); onChange("") }, modifier = Modifier.size(56.dp)) {
-                    Icon(CercaIcons.Clear, contentDescription = "Borrar lo escrito", modifier = Modifier.size(32.dp))
+                    Icon(CercaIcons.Clear, contentDescription = stringResource(R.string.phonebook_clear_search), modifier = Modifier.size(32.dp))
                 }
             }
         },
-        placeholder = { FitText("Buscar nombre o número", 22.sp, maxLines = 1) },
+        placeholder = { FitText(stringResource(R.string.phonebook_search_hint), 22.sp, maxLines = 1) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
     )
@@ -657,7 +688,7 @@ private fun PhoneBookRow(e: PhoneBook.Entry, favorite: Boolean, onClick: () -> U
             FitText(e.name, 26.sp, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 2,
                 color = MaterialTheme.colorScheme.onSurface)
             if (favorite) {
-                Icon(CercaIcons.Star, contentDescription = "Favorito", tint = STAR, modifier = Modifier.padding(start = 8.dp).size(34.dp))
+                Icon(CercaIcons.Star, contentDescription = stringResource(R.string.phonebook_favorite), tint = STAR, modifier = Modifier.padding(start = 8.dp).size(34.dp))
             }
         }
     }
@@ -675,6 +706,8 @@ fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit
     var result by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // mensaje y si es un error
     var confirmRemove by remember { mutableStateOf(false) }
     val tap = rememberTap()
+    val addedMessage = stringResource(R.string.phonebook_added_favorite)
+    val removedMessage = stringResource(R.string.phonebook_removed_favorite)
 
     fun save(add: Boolean) {
         val number = (if (add) null else favoriteNumber) ?: e.numbers.first().number
@@ -686,8 +719,8 @@ fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit
             saving = false
             result = when {
                 error != null -> error to true
-                add -> "Añadido a favoritos: saldrá en la pantalla de inicio." to false
-                else -> "Quitado de favoritos." to false
+                add -> addedMessage to false
+                else -> removedMessage to false
             }
         }
     }
@@ -720,11 +753,13 @@ fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit
                     Spacer(Modifier.width(10.dp))
                 }
                 FitText(
-                    when {
-                        saving -> "Guardando…"
-                        isFavorite -> "Quitar de favoritos"
-                        else -> "Añadir a favoritos"
-                    },
+                    stringResource(
+                        when {
+                            saving -> R.string.phonebook_saving
+                            isFavorite -> R.string.phonebook_remove_favorite
+                            else -> R.string.phonebook_add_favorite
+                        },
+                    ),
                     22.sp, textAlign = TextAlign.Center, maxLines = 2, color = onBackground,
                 )
             }
@@ -740,7 +775,10 @@ fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit
         // Los mismos botones que en los contactos del inicio, los que elija la familia
         if ("call" in cfg.ui.contact) numbers.forEachIndexed { i, n ->
             if (i > 0) Spacer(Modifier.height(if (compact) 12.dp else 16.dp))
-            BigButton(if (numbers.size > 1) "Llamar · ${n.label}" else "Llamar", Palette.green, height = if (compact) 88.dp else 110.dp, icon = CercaIcons.Call) {
+            BigButton(
+                if (numbers.size > 1) stringResource(R.string.phonebook_call_number, n.label) else stringResource(R.string.common_call),
+                Palette.green, height = if (compact) 88.dp else 110.dp, icon = CercaIcons.Call,
+            ) {
                 CallManager.placeCall(ctx, n.number)
                 onCalled()
             }
@@ -761,12 +799,16 @@ fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit
     // Quitar se confirma: un toque sin querer no debe hacer desaparecer a alguien del inicio
     if (confirmRemove) AlertDialog(
         onDismissRequest = { confirmRemove = false },
-        title = { Text("¿Quitar de favoritos?", fontSize = 26.sp) },
-        text = { Text("${e.name} dejará de salir en la pantalla de inicio. Seguirá en la agenda.", fontSize = 20.sp) },
+        title = { Text(stringResource(R.string.phonebook_remove_confirm_title), fontSize = 26.sp) },
+        text = { Text(stringResource(R.string.phonebook_remove_confirm_body, e.name), fontSize = 20.sp) },
         confirmButton = {
-            TextButton(onClick = { tap(); confirmRemove = false; save(add = false) }) { Text("Quitar", fontSize = 20.sp) }
+            TextButton(onClick = { tap(); confirmRemove = false; save(add = false) }) {
+                Text(stringResource(R.string.phonebook_remove), fontSize = 20.sp)
+            }
         },
-        dismissButton = { TextButton(onClick = { tap(); confirmRemove = false }) { Text("Cancelar", fontSize = 20.sp) } },
+        dismissButton = {
+            TextButton(onClick = { tap(); confirmRemove = false }) { Text(stringResource(R.string.common_cancel), fontSize = 20.sp) }
+        },
     )
 }
 
@@ -820,9 +862,9 @@ fun AppsScreen(
     val iconSize = when { big -> 88.dp; showAll -> 56.dp; else -> 64.dp }
     val labelSize = when { big -> 22.sp; showAll -> 14.sp; twoColumns -> 18.sp; else -> 16.sp }
     val title = when {
-        showAll -> "Todas las aplicaciones"
+        showAll -> stringResource(R.string.apps_all_title)
         folder != null -> folder.folder.name
-        else -> "Aplicaciones"
+        else -> stringResource(R.string.apps_title)
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -839,7 +881,7 @@ fun AppsScreen(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 ) {
-                    Icon(Icons.Rounded.Settings, contentDescription = "Menú de la familia", modifier = Modifier.size(34.dp))
+                    Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.admin_title), modifier = Modifier.size(34.dp))
                 }
             }
         }
@@ -847,9 +889,9 @@ fun AppsScreen(
             val list = slots
             val labels = loaded?.labels.orEmpty()
             when {
-                list == null -> CenteredMessage("Cargando…")
+                list == null -> CenteredMessage(stringResource(R.string.common_loading))
                 list.isEmpty() -> CenteredMessage(
-                    "No hay aplicaciones", "Tu familia puede elegir cuáles aparecen aquí.",
+                    stringResource(R.string.apps_empty_title), stringResource(R.string.apps_empty_body),
                     Modifier.verticalScroll(rememberScrollState()),
                 )
                 else -> LazyVerticalGrid(
@@ -911,11 +953,12 @@ private fun FolderTile(slot: AppSlot.Folder, iconSize: Dp, labelSize: TextUnit, 
     val ctx = LocalContext.current
     val shape = RoundedCornerShape(20.dp)
     val border = cardBorder()
+    val description = pluralStringResource(R.plurals.apps_folder_description, slot.apps.size, slot.folder.name, slot.apps.size)
     Column(
         Modifier.clip(shape).then(if (border != null) Modifier.border(border, shape) else Modifier)
             .clickable { Tap.feedback(ctx); onOpen() }
             .background(MaterialTheme.colorScheme.surface).padding(12.dp)
-            .semantics { contentDescription = "Carpeta ${slot.folder.name}, ${slot.apps.size} aplicaciones" },
+            .semantics { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val mini = (iconSize - 12.dp) / 2
@@ -951,11 +994,11 @@ fun AdminScreen(
     val ctx = LocalContext.current
     val checks = remember(revision) {
         listOf(
-            "Emparejado" to Store.isPaired,
-            "Pantalla de inicio" to DeviceChecks.isDefaultHome(ctx),
-            "App de teléfono" to DeviceChecks.isDefaultDialer(ctx),
-            "Ubicación siempre" to (DeviceChecks.locationPermission(ctx) == "always"),
-            "Batería sin restricciones" to DeviceChecks.ignoringBatteryOptimizations(ctx),
+            R.string.admin_check_paired to Store.isPaired,
+            R.string.admin_check_home to DeviceChecks.isDefaultHome(ctx),
+            R.string.admin_check_dialer to DeviceChecks.isDefaultDialer(ctx),
+            R.string.admin_check_location to (DeviceChecks.locationPermission(ctx) == "always"),
+            R.string.admin_check_battery to DeviceChecks.ignoringBatteryOptimizations(ctx),
         )
     }
     LazyColumn(
@@ -963,18 +1006,18 @@ fun AdminScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Menú de la familia", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            if (Store.isPaired) Text("Móvil de ${Store.seniorName} · ${Store.serverUrl}", fontSize = 14.sp,
+            Text(stringResource(R.string.admin_title), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            if (Store.isPaired) Text(stringResource(R.string.admin_phone_of, Store.seniorName, Store.serverUrl), fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
         }
         items(checks) { (label, ok) ->
-            Text((if (ok) "✅  " else "❌  ") + label, fontSize = 18.sp, color = MaterialTheme.colorScheme.onBackground)
+            Text((if (ok) "✅  " else "❌  ") + stringResource(label), fontSize = 18.sp, color = MaterialTheme.colorScheme.onBackground)
         }
-        item { AdminButton("Asistente de configuración", onSetup) }
-        item { AdminButton("Sincronizar ahora", onSync) }
-        item { AdminButton("Todas las aplicaciones", onAllApps) }
-        item { AdminButton("Ajustes de Android", onAndroidSettings) }
-        item { AdminButton("Cambiar la pantalla de inicio", onChooseLauncher) }
+        item { AdminButton(stringResource(R.string.admin_setup), onSetup) }
+        item { AdminButton(stringResource(R.string.admin_sync), onSync) }
+        item { AdminButton(stringResource(R.string.admin_all_apps), onAllApps) }
+        item { AdminButton(stringResource(R.string.admin_android_settings), onAndroidSettings) }
+        item { AdminButton(stringResource(R.string.admin_change_launcher), onChooseLauncher) }
         item {
             Spacer(Modifier.height(8.dp))
             BackButton(onBack)
@@ -1001,19 +1044,19 @@ private fun PinDialog(onDismiss: () -> Unit, onOk: () -> Unit) {
     val tap = rememberTap()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("PIN de la familia") },
+        title = { Text(stringResource(R.string.pin_title)) },
         text = {
             OutlinedTextField(
                 value = pin,
                 onValueChange = { v -> pin = v.filter { it.isDigit() }.take(8); error = false },
                 singleLine = true,
                 isError = error,
-                supportingText = { if (error) Text("PIN incorrecto") },
+                supportingText = { if (error) Text(stringResource(R.string.pin_wrong)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             )
         },
-        confirmButton = { TextButton(onClick = { tap(); if (Store.checkPin(pin)) onOk() else error = true }) { Text("Entrar") } },
-        dismissButton = { TextButton(onClick = { tap(); onDismiss() }) { Text("Cancelar") } },
+        confirmButton = { TextButton(onClick = { tap(); if (Store.checkPin(pin)) onOk() else error = true }) { Text(stringResource(R.string.pin_enter)) } },
+        dismissButton = { TextButton(onClick = { tap(); onDismiss() }) { Text(stringResource(R.string.common_cancel)) } },
     )
 }

@@ -18,6 +18,7 @@ import android.telecom.TelecomManager
 import android.telecom.TelecomManager.PRESENTATION_ALLOWED
 import android.util.Log
 import androidx.core.os.BundleCompat
+import com.estudiofenix.cerca.R
 
 /*
  * SOLO EN LA VERSIÓN DE PRUEBAS (src/debug): llamadas entrantes falsas para probar sin otro móvil la pantalla
@@ -41,7 +42,7 @@ class TestCallReceiver : BroadcastReceiver() {
         }
         val number = intent.getStringExtra("number") ?: "+34600112233"
         val telecom = ctx.getSystemService(TelecomManager::class.java)
-        val account = PhoneAccount.builder(handle(ctx), "Llamadas de prueba")
+        val account = PhoneAccount.builder(handle(ctx), ctx.getString(R.string.debug_test_calls))
             .setCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)
             .setSupportedUriSchemes(listOf(PhoneAccount.SCHEME_TEL))
             .build()

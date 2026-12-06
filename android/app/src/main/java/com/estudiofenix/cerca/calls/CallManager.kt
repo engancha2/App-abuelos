@@ -21,6 +21,7 @@ import android.telecom.VideoProfile
 import android.telephony.PhoneNumberUtils
 import androidx.annotation.RequiresApi
 import androidx.core.os.BundleCompat
+import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.data.Config
 import com.estudiofenix.cerca.data.Phone
 import com.estudiofenix.cerca.data.PhoneBook
@@ -154,13 +155,13 @@ object CallManager {
         _callers.update { it + (number to found) }
     }
 
-    fun who(cfg: Config, number: String?, book: Map<String, PhoneBook.Caller> = _callers.value): Who {
+    fun who(ctx: Context, cfg: Config, number: String?, book: Map<String, PhoneBook.Caller> = _callers.value): Who {
         val entry = number?.let { book[it] }
         cfg.contactForNumber(number)?.let { c ->
             return Who(c.name, photo = c.photo, photoUri = entry?.photo.takeIf { c.photo == null }, favorite = true)
         }
         if (entry != null) return Who(entry.name, photoUri = entry.photo, inPhoneBook = true)
-        return Who(number?.takeIf { it.isNotBlank() }?.let(::pretty) ?: "Número oculto")
+        return Who(number?.takeIf { it.isNotBlank() }?.let(::pretty) ?: ctx.getString(R.string.call_hidden_number))
     }
 
     /** El número con espacios, que se lee mejor: 600 11 22 33. */
@@ -222,7 +223,7 @@ object CallManager {
         }
         val labels = handles.mapIndexed { i, h ->
             runCatching { telecom.getPhoneAccount(h)?.label?.toString()?.trim() }.getOrNull()
-                ?.takeIf { it.isNotEmpty() } ?: "Tarjeta ${i + 1}"
+                ?.takeIf { it.isNotEmpty() } ?: ctx.getString(R.string.call_sim, i + 1)
         }
         // Dos tarjetas de la misma compañía: se numeran para poder distinguirlas
         return handles.mapIndexed { i, h ->

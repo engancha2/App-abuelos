@@ -1,0 +1,203 @@
+<resources>
+    <!-- Comunes -->
+    <string name="common_back">Volver</string>
+    <string name="common_call">Llamar</string>
+    <string name="common_cancel">Cancelar</string>
+    <string name="common_loading">Cargando…</string>
+    <string name="common_ok">Vale</string>
+    <string name="common_open_settings">Abrir ajustes</string>
+
+    <!-- Inicio -->
+    <string name="home_low_battery">🔋 Batería baja (%1$d%%): ponlo a cargar</string>
+    <string name="home_quiet">🌙 No molestar · solo suena tu familia</string>
+    <string name="home_quiet_until">🌙 No molestar hasta las %1$s · solo suena tu familia</string>
+    <string name="home_back_to_call">Volver a la llamada</string>
+    <string name="home_no_contacts_title">Aún no hay contactos</string>
+    <string name="home_no_contacts_body">Tu familia los añadirá desde su panel.</string>
+    <string name="home_hello_title">Hola</string>
+    <string name="home_hello_body">Pide a tu familia que configure este móvil.</string>
+    <string name="home_sos_holding">Sigue pulsando…</string>
+    <string name="home_sos">"SOS  ·  mantén pulsado"</string>
+    <string name="home_button_phone">Teléfono</string>
+    <string name="home_button_contacts">Contactos</string>
+    <string name="home_button_apps">Aplicaciones</string>
+    <string name="home_button_messages">Mensajes</string>
+
+    <!-- Avisos de «Su móvil» en el inicio -->
+    <string name="problem_airplane">✈️ Está puesto el modo avión: no te pueden llamar.</string>
+    <string name="problem_airplane_button">Quitar el modo avión</string>
+    <string name="problem_internet">📶 Sin Wi-Fi ni datos: tu familia no sabe de ti.</string>
+    <string name="problem_internet_button">Encender internet</string>
+    <string name="problem_location">📍 La ubicación está apagada.</string>
+    <string name="problem_location_button">Encender la ubicación</string>
+    <string name="problem_nfc">💳 El pago con el móvil está apagado.</string>
+    <string name="problem_nfc_button">Encenderlo</string>
+
+    <!-- SOS -->
+    <string name="sos_notice_title_paired">Avisando a tu familia</string>
+    <string name="sos_notice_title_unpaired">No se ha podido avisar</string>
+    <string name="sos_notice_body_paired">Tu familia recibirá un aviso de emergencia.</string>
+    <string name="sos_notice_body_unpaired">Este móvil aún no está conectado con tu familia. Si es una urgencia, llama al 112.</string>
+
+    <!-- Ficha de un contacto -->
+    <string name="contact_video_call">Videollamada</string>
+    <string name="contact_sms">SMS</string>
+
+    <!-- Agenda -->
+    <string name="phonebook_title">Contactos</string>
+    <string name="phonebook_permission_title">Falta un permiso</string>
+    <string name="phonebook_permission_denied">Abre los ajustes de Grandpa, entra en «Permisos» y permite «Contactos».</string>
+    <string name="phonebook_permission_ask">Para ver la agenda, Grandpa necesita permiso para leer los contactos del móvil.</string>
+    <string name="phonebook_allow">Permitir</string>
+    <string name="phonebook_empty_title">La agenda está vacía</string>
+    <string name="phonebook_empty_body">Los contactos que se guarden en este móvil aparecerán aquí.</string>
+    <string name="phonebook_no_results_title">No hay nadie con «%1$s»</string>
+    <string name="phonebook_no_results_body">Prueba con otra parte del nombre o con el número.</string>
+    <string name="phonebook_clear_search">Borrar lo escrito</string>
+    <string name="phonebook_search_hint">Buscar nombre o número</string>
+    <string name="phonebook_favorite">Favorito</string>
+    <string name="phonebook_added_favorite">Añadido a favoritos: saldrá en la pantalla de inicio.</string>
+    <string name="phonebook_removed_favorite">Quitado de favoritos.</string>
+    <string name="phonebook_saving">Guardando…</string>
+    <string name="phonebook_remove_favorite">Quitar de favoritos</string>
+    <string name="phonebook_add_favorite">Añadir a favoritos</string>
+    <string name="phonebook_call_number">Llamar · %1$s</string>
+    <string name="phonebook_remove_confirm_title">¿Quitar de favoritos?</string>
+    <string name="phonebook_remove_confirm_body">%1$s dejará de salir en la pantalla de inicio. Seguirá en la agenda.</string>
+    <string name="phonebook_remove">Quitar</string>
+
+    <!-- Favoritos (errores al guardar) -->
+    <string name="favorites_not_paired">Este móvil aún no está conectado con la familia.</string>
+    <string name="favorites_save_failed">No se ha podido guardar</string>
+    <string name="favorites_no_connection">No hay conexión. Inténtalo más tarde.</string>
+
+    <!-- Aplicaciones -->
+    <string name="apps_title">Aplicaciones</string>
+    <string name="apps_all_title">Todas las aplicaciones</string>
+    <string name="apps_empty_title">No hay aplicaciones</string>
+    <string name="apps_empty_body">Tu familia puede elegir cuáles aparecen aquí.</string>
+    <plurals name="apps_folder_description">
+        <item quantity="one">Carpeta %1$s, %2$d aplicación</item>
+        <item quantity="many">Carpeta %1$s, %2$d aplicaciones</item>
+        <item quantity="other">Carpeta %1$s, %2$d aplicaciones</item>
+    </plurals>
+
+    <!-- Menú de la familia -->
+    <string name="admin_title">Menú de la familia</string>
+    <string name="admin_phone_of">Móvil de %1$s · %2$s</string>
+    <string name="admin_check_paired">Emparejado</string>
+    <string name="admin_check_home">Pantalla de inicio</string>
+    <string name="admin_check_dialer">App de teléfono</string>
+    <string name="admin_check_location">Ubicación siempre</string>
+    <string name="admin_check_battery">Batería sin restricciones</string>
+    <string name="admin_setup">Asistente de configuración</string>
+    <string name="admin_sync">Sincronizar ahora</string>
+    <string name="admin_all_apps">Todas las aplicaciones</string>
+    <string name="admin_android_settings">Ajustes de Android</string>
+    <string name="admin_change_launcher">Cambiar la pantalla de inicio</string>
+    <string name="pin_title">PIN de la familia</string>
+    <string name="pin_wrong">PIN incorrecto</string>
+    <string name="pin_enter">Entrar</string>
+
+    <!-- Pantalla de llamada -->
+    <string name="call_not_in_contacts">No está en tus contactos</string>
+    <plurals name="call_auto_answered">
+        <item quantity="one">Contestada sola en manos libres: %1$s ha llamado %2$d vez seguida</item>
+        <item quantity="many">Contestada sola en manos libres: %1$s ha llamado %2$d veces seguidas</item>
+        <item quantity="other">Contestada sola en manos libres: %1$s ha llamado %2$d veces seguidas</item>
+    </plurals>
+    <string name="call_other_on_hold_hint">Si contestas, la otra llamada se queda en espera.</string>
+    <string name="call_on_hold_name">%1$s está en espera</string>
+    <string name="call_answer">Contestar</string>
+    <string name="call_hang_up">Colgar</string>
+    <string name="call_switch">Cambiar de llamada</string>
+    <string name="call_keypad">Teclado</string>
+    <string name="call_keypad_hide">Ocultar</string>
+    <string name="call_resume">Seguir hablando</string>
+    <string name="call_speaker">Manos libres</string>
+    <string name="call_speaker_on">Activado</string>
+    <string name="call_status_ringing">Te está llamando</string>
+    <string name="call_status_dialing">Llamando…</string>
+    <string name="call_status_select_sim">¿Con qué tarjeta llamas?</string>
+    <string name="call_status_on_hold">En espera</string>
+    <string name="call_status_active">Llamada en curso</string>
+    <string name="call_status_ended">Llamada terminada</string>
+    <string name="call_status_busy">Comunica. Prueba más tarde.</string>
+    <string name="call_status_failed">No se ha podido llamar</string>
+    <string name="call_hidden_number">Número oculto</string>
+    <string name="call_sim">Tarjeta %1$d</string>
+
+    <!-- Teclado de marcar -->
+    <string name="dialer_enter_number">Marca el número</string>
+    <string name="dialer_delete">Borrar</string>
+
+    <!-- Videollamadas y chats -->
+    <string name="messengers_video_hint">Para la videollamada, pulsa la cámara 📹 de arriba</string>
+    <string name="messengers_open_failed">No se ha podido abrir %1$s</string>
+
+    <!-- Notificaciones -->
+    <string name="notif_channel_service">Servicio activo</string>
+    <string name="notif_channel_service_desc">Aviso fijo mientras Grandpa comparte la ubicación con la familia</string>
+    <string name="notif_channel_incoming">Llamadas entrantes</string>
+    <string name="notif_channel_incoming_desc">Pantalla de llamada entrante</string>
+    <string name="notif_channel_ongoing">Llamada en curso</string>
+    <string name="notif_service_title">Grandpa está activo</string>
+    <string name="notif_service_text">Tu familia puede ayudarte si lo necesitas</string>
+
+    <!-- Asistente de configuración -->
+    <string name="setup_title">Configurar Grandpa</string>
+    <string name="setup_intro">Hazlo tú (la familia) con el móvil en la mano. Puedes volver aquí cuando quieras manteniendo pulsada la hora 3 segundos en la pantalla de inicio.</string>
+    <string name="setup_step_pair">1. Conectar con la familia</string>
+    <string name="setup_paired_as">Conectado como «%1$s».</string>
+    <string name="setup_unpair">Desconectar este móvil</string>
+    <string name="setup_pair_instructions">En la app Find My Grandpa o en el panel web, abre a tu familiar → Ajustes → «Generar código».</string>
+    <string name="setup_code_label">Código de 6 números</string>
+    <string name="setup_connect">Conectar</string>
+    <string name="setup_connect_failed">No se pudo conectar</string>
+    <string name="setup_unpair_confirm_title">¿Desconectar este móvil?</string>
+    <string name="setup_unpair_confirm_body">Se borrarán de este móvil los contactos y los ajustes de la familia. Para volver a conectarlo hará falta un código nuevo del panel.</string>
+    <string name="setup_disconnect">Desconectar</string>
+    <string name="setup_step_permissions">2. Permisos de teléfono y avisos</string>
+    <string name="setup_step_permissions_body">Para poder llamar, ver la agenda (y que la familia pueda borrar contactos) y enseñar las llamadas entrantes.</string>
+    <string name="setup_step_dialer">3. App de teléfono</string>
+    <string name="setup_step_dialer_body">Las llamadas pasan por Grandpa: pantalla grande y filtro de desconocidos.</string>
+    <string name="setup_step_home">4. Pantalla de inicio</string>
+    <string name="setup_step_home_body">Al pulsar el botón de inicio siempre aparece Grandpa.</string>
+    <string name="setup_step_location">5. Ubicación «Permitir siempre»</string>
+    <string name="setup_location_none">Primero concede la ubicación; después pide «Permitir todo el tiempo».</string>
+    <string name="setup_location_foreground">Falta «Permitir todo el tiempo». Se abrirá la pantalla de permisos: elige esa opción.</string>
+    <string name="setup_location_body">Para avisarte si sale de la zona y para el botón SOS.</string>
+    <string name="setup_allow_always">Permitir siempre</string>
+    <string name="setup_grant">Conceder</string>
+    <string name="setup_step_battery">6. Batería sin restricciones</string>
+    <string name="setup_step_battery_body">Para que Android no cierre Grandpa para ahorrar batería.</string>
+    <string name="setup_step_fullscreen">7. Llamadas a pantalla completa</string>
+    <string name="setup_step_fullscreen_body">Para que la llamada entrante ocupe toda la pantalla con el móvil bloqueado.</string>
+    <string name="setup_step_ringtone">8. Timbre</string>
+    <string name="setup_step_ringtone_body">Para que la familia pueda poner un timbre fuerte, de los que se oyen bien: busca Grandpa y activa «Modificar ajustes del sistema».</string>
+    <string name="setup_xiaomi_title">Pasos de Xiaomi</string>
+    <string name="setup_xiaomi_intro">HyperOS/MIUI cierra las apps por su cuenta. Estos ajustes no se pueden comprobar desde la app: ábrelos, actívalos y marca la casilla.</string>
+    <string name="setup_xiaomi_autostart">Autoinicio</string>
+    <string name="setup_xiaomi_autostart_body">Activa «Autoinicio» para Grandpa.</string>
+    <string name="setup_xiaomi_battery">Ahorro de batería</string>
+    <string name="setup_xiaomi_battery_body">Elige «Sin restricciones».</string>
+    <string name="setup_xiaomi_popups">Otros permisos</string>
+    <string name="setup_xiaomi_popups_body">Activa «Mostrar en pantalla de bloqueo» y «Mostrar ventanas emergentes mientras se ejecuta en segundo plano».</string>
+    <string name="setup_xiaomi_lock">Bloquear en recientes</string>
+    <string name="setup_xiaomi_lock_body">Abre la vista de apps recientes, mantén pulsada la tarjeta de Grandpa y toca el candado.</string>
+    <string name="setup_finish">Terminar</string>
+    <string name="setup_later">Más tarde</string>
+    <string name="setup_activate">Activar</string>
+    <string name="setup_open_app_settings">No sale la ventana: abrir ajustes de la app</string>
+    <string name="setup_done">Hecho</string>
+    <string name="setup_disclosure_title">Grandpa usa la ubicación de este móvil</string>
+    <string name="setup_disclosure_what">Grandpa recoge la ubicación de este móvil para que su familia pueda ver dónde está, recibir un aviso si sale de una zona segura y saber dónde está si pulsa el botón SOS, incluso cuando la app está cerrada o no se está usando.</string>
+    <string name="setup_disclosure_who">Solo la ve la familia que tiene acceso en la app Find My Grandpa. El historial se borra solo pasados los días que elija la familia. Se puede desactivar en cualquier momento desde la app de la familia.</string>
+    <string name="setup_disclosure_consent">Actívalo solo si la persona que usa este móvil (o su representante legal) está de acuerdo.</string>
+    <string name="setup_privacy_policy">Política de privacidad</string>
+    <string name="setup_disclosure_accept">Entendido, continuar</string>
+    <string name="setup_not_now">Ahora no</string>
+
+    <!-- Solo en la versión de pruebas (debug/TestCalls.kt) -->
+    <string name="debug_test_calls">Llamadas de prueba</string>
+</resources>
