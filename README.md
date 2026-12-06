@@ -51,6 +51,8 @@ Requisitos: Node 22.13+ (usa el SQLite integrado de Node, sin dependencias nativ
 | `LEGAL_ADDRESS` | `C/ Mayor 1, 43001 Tarragona` | Domicilio |
 | `LEGAL_EMAIL` | `privacidad@tudominio.com` | Contacto y derechos RGPD |
 | `HOSTING_PROVIDER` | `Hetzner Online GmbH (Alemania)` | Dónde está el servidor (sale en la política de privacidad) |
+| `ADMIN_EMAILS` | `tu@gmail.com,otra@dominio.com` | Quién entra en `/admin` (con su cuenta normal del panel) |
+| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `RESEND_FROM` | | Opcionales: mejor ponerlas en `/admin`. Si están aquí, valen mientras no se guarde otra en `/admin` |
 
 Sin los `LEGAL_*` y `HOSTING_PROVIDER`, las páginas enseñan `[falta …]` en su lugar (y el servidor lo avisa al arrancar): ponlos antes de publicar.
 
@@ -64,6 +66,8 @@ Páginas del servidor:
 | `/panel` | Panel de la familia (instalable como app desde el navegador) |
 | `/privacidad` | Política de privacidad: la URL que pide Google Play |
 | `/borrar-cuenta` | Borrar la cuenta sin la app: la otra URL que pide Google Play |
+| `/admin` | Administración (solo `ADMIN_EMAILS`): estadísticas de la web (visitas por página, día y dominio, de dónde llegan, descargas de las APK y robots de los buscadores; sin cookies ni datos personales), el precio de la suscripción anual que sale en la web, las claves de Stripe, Google y Resend, y el SEO de las páginas |
+| `/robots.txt`, `/sitemap.xml` | Para los buscadores: un mapa por dominio (dondeestamiabuelo.com en castellano, findmygrandpa.com en inglés) |
 
 En local: `cd server && npm install && npm start` → http://localhost:3000. Tests: `npm test`.
 

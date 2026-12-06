@@ -12,15 +12,18 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 // (el RGPD pide nombre y contacto del responsable), así que sin LEGAL_ID esa parte simplemente no sale.
 const OPTIONAL = new Set(['LEGAL_ID_TEXT']);
 
+// [extra]: los datos que cambian sin reiniciar el servidor (el precio, que se cambia en /admin): se rellenan en cada
+// visita; los de [vars], una sola vez.
 export function createPages({ dir, vars }) {
   const cache = new Map();
-  return function render(name) {
+  const fill = (html, values, skip) => html.replace(/\{\{(\w+)\}\}/g, (hole, key) => (skip?.(key) ? hole
+    : values[key] ? escapeHtml(values[key]) : OPTIONAL.has(key) ? '' : `[falta ${key}]`));
+  return function render(name, extra = {}) {
     if (!cache.has(name)) {
-      const html = fs.readFileSync(path.join(dir, `${name}.html`), 'utf8')
-        .replace(/\{\{(\w+)\}\}/g, (_, key) => (vars[key] ? escapeHtml(vars[key]) : OPTIONAL.has(key) ? '' : `[falta ${key}]`));
-      cache.set(name, html);
+      // Los huecos que no son de [vars] se quedan para [extra]
+      cache.set(name, fill(fs.readFileSync(path.join(dir, `${name}.html`), 'utf8'), vars, (key) => !(key in vars)));
     }
-    return cache.get(name);
+    return fill(cache.get(name), extra);
   };
 }
 

@@ -26,6 +26,9 @@ import {
 import { COUNTRIES, countryCode, dialCodeOf } from './countries.js';
 
 import { createIcons } from './icons.js';
+import { adminEmails, createSettings, formatPrice } from './admin.js';
+import { createAnalytics } from './analytics.js';
+import { robotsTxt, sitemapXml, auditSite } from './seo.js';
 import { langOf, errorText, alertTitle, alertTexts, callHint, ringtonesIn } from './i18n.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -42,15 +45,22 @@ const env = {
   // La app de la familia (donde se compra) y los productos de suscripción que se aceptan
   playPackage: process.env.PLAY_PACKAGE_NAME ?? 'com.estudiofenix.cerca.familia',
   playProducts: (process.env.PLAY_PRODUCT_IDS ?? 'premium').split(',').map((s) => s.trim()).filter(Boolean),
+  // Quién entra en /admin: sus correos, separados por comas (con su cuenta normal del panel)
+  adminEmails: process.env.ADMIN_EMAILS ?? '',
 };
 
 const SESSION_COOKIE = 'cerca_s';
 const SESSION_DAYS = 30;
 const PAIR_CODE_MINUTES = 30;
 
-export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = null, play = null, billing = env.billing, weatherFetch } = {}) {
+export async function buildServer({
+  dataDir = env.dataDir, logger = true, fcm = null, play = null, billing = env.billing, weatherFetch, admins = env.adminEmails,
+} = {}) {
   const db = openDb(dataDir);
   const icons = createIcons(db); // los iconos de sus apps (src/icons.js)
+  const settings = createSettings(db); // lo que se cambia en /admin: el precio y las claves (src/admin.js)
+  const stats = createAnalytics(db);   // visitas y descargas de la web, sin datos personales (src/analytics.js)
+  const adminSet = adminEmails(admins);
   const uploadsDir = path.join(dataDir, 'uploads');
   fs.mkdirSync(uploadsDir, { recursive: true });
 
@@ -136,6 +146,15 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       const lang = langOf(req);
       if (lang !== user.lang) { db.prepare(`UPDATE users SET lang = ? WHERE id = ?`).run(lang, user.id); user.lang = lang; }
     }
+    return user;
+  }
+
+  /** Solo los de ADMIN_EMAILS, con su sesión del panel. */
+  const isAdmin = (user) => Boolean(user?.email) && adminSet.has(String(user.email).toLowerCase());
+  function requireAdmin(req, reply) {
+    const user = requireUser(req, reply);
+    if (!user) return null;
+    if (!isAdmin(user)) { reply.code(403).send({ error: 'Solo para administradores' }); return null; }
     return user;
   }
 
@@ -234,18 +253,41 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   const missing = missingVars(vars);
   if (missing.length) app.log.warn(`Faltan datos para las páginas públicas (privacidad…): ${missing.join(', ')}`);
   const page = createPages({ dir: path.join(__dirname, '..', 'pages'), vars });
-  const html = (name) => async (req, reply) => reply.type('text/html; charset=utf-8').send(page(name));
+  // El precio de la suscripción, el que se pone en /admin (sin poner: «Menos de 20 €»)
+  // _LC: en mitad de una frase («luego menos de 20 €/año»)
+  const liveVars = () => {
+    const es = formatPrice(settings.priceCents(), 'es'), en = formatPrice(settings.priceCents(), 'en');
+    const lc = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+    return { PRICE_YEAR: es, PRICE_YEAR_LC: lc(es), PRICE_YEAR_EN: en, PRICE_YEAR_EN_LC: lc(en) };
+  };
+  // [tracked]: la página, para las estadísticas (src/analytics.js)
+  const html = (name, tracked) => async (req, reply) => {
+    stats.pageView(req, tracked);
+    return reply.type('text/html; charset=utf-8').send(page(name, liveVars()));
+  };
   // En dos idiomas: la portada, según el dominio (findmygrandpa.com en inglés; dondeestamiabuelo.com y los demás en
   // español). Privacidad y borrar la cuenta, según la dirección: /privacidad y /borrar-cuenta siguen en español en
   // cualquier dominio (ahí enlazan las apps y Google Play) y en inglés están /privacy y /delete-account.
   const englishHost = (req) => /(^|\.)findmygrandpa\.com$/i.test(String(req.hostname ?? ''));
-  app.get('/', async (req, reply) => html(englishHost(req) ? 'en/index' : 'index')(req, reply));
-  app.get('/es', html('index'));
-  app.get('/en', html('en/index'));
-  app.get('/privacidad', html('privacidad'));
-  app.get('/borrar-cuenta', html('borrar-cuenta'));
-  app.get('/privacy', html('en/privacy'));
-  app.get('/delete-account', html('en/delete-account'));
+  app.get('/', async (req, reply) => html(englishHost(req) ? 'en/index' : 'index', '/')(req, reply));
+  app.get('/es', html('index', '/es'));
+  app.get('/en', html('en/index', '/en'));
+  app.get('/privacidad', html('privacidad', '/privacidad'));
+  app.get('/borrar-cuenta', html('borrar-cuenta', '/borrar-cuenta'));
+  app.get('/privacy', html('en/privacy', '/privacy'));
+  app.get('/delete-account', html('en/delete-account', '/delete-account'));
+  // Para los buscadores (src/seo.js): qué rastrear y la lista de páginas de cada dominio. Sus visitas a estos dos
+  // archivos se cuentan (¿nos lee Google?); las de las personas, no.
+  app.get('/robots.txt', async (req, reply) => {
+    stats.pageView(req, '/robots.txt', { robotsOnly: true });
+    return reply.type('text/plain; charset=utf-8').header('Cache-Control', 'public, max-age=3600').send(robotsTxt(req.hostname));
+  });
+  app.get('/sitemap.xml', async (req, reply) => {
+    stats.pageView(req, '/sitemap.xml', { robotsOnly: true });
+    const xml = sitemapXml(req.hostname);
+    if (!xml) return reply.code(404).send({ error: 'No encontrado' });
+    return reply.type('application/xml; charset=utf-8').header('Cache-Control', 'public, max-age=3600').send(xml);
+  });
   // El panel pide sus archivos con la versión en la dirección (/app.js?v=…): tras cada despliegue, el
   // navegador no puede quedarse con los viejos. El panel abierto la compara (/api/meta) y se recarga solo.
   const publicDir = path.join(__dirname, '..', 'public');
@@ -255,10 +297,45 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     .replace('href="/styles.css"', `href="/styles.css?v=${panelVersion}"`)
     .replace('src="/i18n.js"', `src="/i18n.js?v=${panelVersion}"`)
     .replace('src="/app.js"', `src="/app.js?v=${panelVersion}"`);
-  app.get('/panel', async (req, reply) => reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(panelHtml));
+  // noindex: el panel (y /admin) no tienen que salir en Google
+  app.get('/panel', async (req, reply) => reply.header('Cache-Control', 'no-cache').header('X-Robots-Tag', 'noindex')
+    .type('text/html; charset=utf-8').send(panelHtml));
   // Las descargas (mientras las apps no están en Google Play): en inglés en findmygrandpa.com y en /downloads
-  app.get('/descargas', async (req, reply) => html(englishHost(req) ? 'en/downloads' : 'descargas')(req, reply));
-  app.get('/downloads', html('en/downloads'));
+  app.get('/descargas', async (req, reply) => html(englishHost(req) ? 'en/downloads' : 'descargas', '/descargas')(req, reply));
+  app.get('/downloads', html('en/downloads', '/downloads'));
+  // Las descargas de las APK (las de la web y las de las apps al actualizarse solas), al acabar de mandarlas
+  app.addHook('onResponse', async (req, reply) => { if (req.url.startsWith('/descargas/')) stats.download(req, reply.statusCode); });
+
+  // ---------- Administración (/admin): precio, claves y estadísticas. Solo los de ADMIN_EMAILS ----------
+  const adminVersion = sha256(['admin.js', 'styles.css'].map((f) => fs.readFileSync(path.join(publicDir, f), 'utf8')).join('\n')).slice(0, 12);
+  const adminHtml = fs.readFileSync(path.join(publicDir, 'admin.html'), 'utf8')
+    .replace('href="/styles.css"', `href="/styles.css?v=${adminVersion}"`)
+    .replace('src="/admin.js"', `src="/admin.js?v=${adminVersion}"`);
+  app.get('/admin', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store').header('X-Robots-Tag', 'noindex');
+    const token = sessionToken(req);
+    const user = token && q.userBySession.get(sha256(token), now());
+    // Sin sesión: a entrar en el panel, que luego vuelve aquí
+    if (!user) return reply.redirect('/panel?next=/admin');
+    if (!isAdmin(user)) {
+      return reply.code(403).type('text/html; charset=utf-8')
+        .send('<!doctype html><meta charset="utf-8"><title>Sin acceso</title><p style="font-family:system-ui;padding:2rem">Esta zona es solo para administradores. <a href="/panel">Volver al panel</a></p>');
+    }
+    return reply.type('text/html; charset=utf-8').send(adminHtml);
+  });
+  app.get('/api/admin/settings', async (req, reply) => (requireAdmin(req, reply) ? settings.view() : undefined));
+  // { price: '14,99' | null, keys: { 'stripe.secretKey': 'sk_…' | null } }: vacío = se queda como está; null = se borra
+  app.put('/api/admin/settings', async (req, reply) => {
+    const user = requireAdmin(req, reply);
+    if (!user) return;
+    const error = settings.update(req.body ?? {}, user.email);
+    if (error) return reply.code(400).send({ error });
+    return settings.view();
+  });
+  app.get('/api/admin/stats', async (req, reply) => (requireAdmin(req, reply)
+    ? stats.report({ days: req.query.days, host: String(req.query.host ?? '') }) : undefined));
+  app.get('/api/admin/seo', async (req, reply) => (requireAdmin(req, reply)
+    ? { pages: auditSite((name) => page(name, liveVars())) } : undefined));
   // Autoactualización de las APK de la web (mientras las apps no están en Google Play): cada app pregunta aquí y, si
   // hay una versión más nueva que la suya, la descarga de /descargas y se instala sola. La versión se lee de la propia
   // APK (src/apkinfo.js): para publicar una versión nueva basta con copiarla a descargas. DESCARGAS_DIR, para pruebas.
@@ -280,7 +357,11 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     panelVersion,
     vapidPublicKey: vapidKeys.publicKey,
     // Para enseñar el mes gratis y lo que es de pago (en el panel no se compra: se compra en la app Android)
-    billing: { enabled: billing, trialDays: TRIAL_DAYS, features: PREMIUM_FEATURES, productIds: env.playProducts, packageName: env.playPackage },
+    // priceYearCents: el precio de la suscripción anual que se ha puesto en /admin (null = aún sin decidir)
+    billing: {
+      enabled: billing, trialDays: TRIAL_DAYS, features: PREMIUM_FEATURES, productIds: env.playProducts, packageName: env.playPackage,
+      priceYearCents: settings.priceCents(),
+    },
   }));
 
   // Timbres: la lista (para elegir) y cada sonido (para escucharlo y para que el móvil del mayor lo descargue)
@@ -335,7 +416,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
 
   app.get('/api/me', async (req, reply) => {
     const user = requireUser(req, reply);
-    return user ?? undefined;
+    // admin: para enseñarle el enlace a /admin en el panel (solo sale si lo es)
+    return user ? { ...user, ...(isAdmin(user) ? { admin: true } : {}) } : undefined;
   });
 
   /** Borra a una persona mayor con todo lo suyo: posiciones, avisos (en cascada) y las fotos de sus contactos. */
@@ -1303,6 +1385,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     db.prepare(`DELETE FROM calls WHERE ts < ?`).run(now() - 30 * 86400_000); // registro de llamadas: un mes
     sms.purge(); // sus SMS: 7 días
     db.prepare(`DELETE FROM sessions WHERE expires_at < ?`).run(now());
+    stats.purge(); // estadísticas de la web: dos años
   }
 
   /** Mes gratis: avisa 5 días antes y al acabar, y manda a su móvil la configuración sin lo de pago. */
@@ -1353,6 +1436,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   ];
   app.addHook('onClose', async () => { timers.forEach(clearInterval); db.close(); });
   app.decorate('jobs', { checkOffline, purgeOldData, checkPlans, refreshSubscriptions });
+  // Las claves de Stripe, Google y Resend (las de /admin o, si no hay, las variables de entorno): settings.get('stripe.secretKey')
+  app.decorate('settings', settings);
 
   return app;
 }

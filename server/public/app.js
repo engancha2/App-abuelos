@@ -155,6 +155,8 @@ function renderAuth(mode) {
     try {
       await api('POST', reg ? '/api/auth/register' : '/api/auth/login', body);
       state.me = await api('GET', '/api/me');
+      // Venía de /admin sin la sesión abierta: vuelve allí
+      if (new URLSearchParams(location.search).get('next') === '/admin' && state.me.admin) { location.href = '/admin'; return; }
       location.hash = '#/';
       route();
       setupPush(false);
@@ -191,7 +193,7 @@ async function renderHome() {
       <button class="btn primary">${t('home_add')}</button>
     </form>
     <div id="pushbox"></div>
-    <p class="hint" style="text-align:center;margin-top:32px"><a href="${t('common_privacy_path')}">${t('common_privacy')}</a> · <a href="${t('common_delete_account_path')}">${t('home_delete_account')}</a></p>
+    <p class="hint" style="text-align:center;margin-top:32px"><a href="${t('common_privacy_path')}">${t('common_privacy')}</a> · <a href="${t('common_delete_account_path')}">${t('home_delete_account')}</a>${state.me.admin ? ` · <a href="/admin">${t('home_admin')}</a>` : ''}</p>
     <p class="hint" style="text-align:center">${langSwitch()}</p>`;
   view.querySelectorAll('[data-id]').forEach((el) => (el.onclick = () => (location.hash = `#/s/${el.dataset.id}`)));
   // Vista general: cada uno con su inicial y su nombre (verde si está conectado); tocar a uno abre su ficha

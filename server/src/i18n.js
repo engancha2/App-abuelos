@@ -24,6 +24,7 @@ const ERRORS_EN = {
   'Número no válido': 'Invalid number',
   'País no válido': 'Invalid country',
   'No encontrado': 'Not found',
+  'Solo para administradores': 'Admins only',
   'Ese contacto ya no está en su agenda': 'That contact is no longer in their phone book',
   'Email o contraseña incorrectos': 'Wrong email or password',
   'Ya hay 12 favoritos. Quita alguno antes de añadir otro.': 'There are already 12 favourites. Remove one before adding another.',

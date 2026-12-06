@@ -70,6 +70,7 @@ const I18N = {
     home_add_placeholder: 'Nombre (p. ej. Abuela Rosa)',
     home_add: 'Añadir',
     home_delete_account: 'Borrar mi cuenta',
+    home_admin: 'Administración',
 
     // ---- Notificaciones push
     push_title: 'Activa los avisos en este dispositivo',
@@ -561,6 +562,7 @@ const I18N = {
     home_add_placeholder: 'Name (e.g. Grandma Rose)',
     home_add: 'Add',
     home_delete_account: 'Delete my account',
+    home_admin: 'Admin',
 
     // ---- Notificaciones push
     push_title: 'Turn on alerts on this device',
