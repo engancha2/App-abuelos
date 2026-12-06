@@ -113,6 +113,8 @@ import com.estudiofenix.cerca.data.Phone
 import com.estudiofenix.cerca.data.PhoneBook
 import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.device.DeviceGuard
+import com.estudiofenix.cerca.settings.CustomizeEntries
+import com.estudiofenix.cerca.settings.CustomizePage
 import com.estudiofenix.cerca.setup.DeviceChecks
 import com.estudiofenix.cerca.ui.Avatar
 import com.estudiofenix.cerca.ui.BackButton
@@ -484,7 +486,7 @@ private val bookPhotos = mutableMapOf<String, String>()
 
 /** Si la familia no ha puesto foto a un favorito, la de la agenda del móvil (si la tiene). */
 @Composable
-private fun rememberBookPhoto(c: Contact): String? {
+internal fun rememberBookPhoto(c: Contact): String? {
     val ctx = LocalContext.current
     val photo by produceState(if (c.photo == null) bookPhotos[c.phone] else "", c.phone, c.photo) {
         if (c.photo != null) return@produceState
@@ -717,7 +719,7 @@ fun ContactsScreen(cfg: Config, state: PhoneBookState, onEntry: (PhoneBook.Entry
 
 /** Buscador grande: letra grande, lupa y un botón para borrar lo escrito de una vez. */
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit, onSearch: () -> Unit) {
+internal fun SearchField(query: String, onChange: (String) -> Unit, onSearch: () -> Unit, hint: String? = null) {
     OutlinedTextField(
         value = query,
         onValueChange = onChange,
@@ -734,7 +736,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, onSearch: () 
                 }
             }
         },
-        placeholder = { FitText(stringResource(R.string.phonebook_search_hint), 22.sp, maxLines = 1) },
+        placeholder = { FitText(hint ?: stringResource(R.string.phonebook_search_hint), 22.sp, maxLines = 1) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
     )
@@ -987,7 +989,7 @@ fun AppsScreen(
 
 /** El icono de una app, dibujado fuera del hilo principal (al bajar por la lista iba a saltos) y guardado. */
 @Composable
-private fun appIcon(pkg: String, cache: MutableMap<String, ImageBitmap>): ImageBitmap? {
+internal fun appIcon(pkg: String, cache: MutableMap<String, ImageBitmap>): ImageBitmap? {
     val ctx = LocalContext.current
     val icon by produceState(cache[pkg], pkg) {
         if (value != null) return@produceState
@@ -1052,8 +1054,10 @@ private fun FolderTile(slot: AppSlot.Folder, iconSize: Dp, labelSize: TextUnit, 
 // ====================================================================== MENÚ FAMILIA
 @Composable
 fun AdminScreen(
+    cfg: Config,
     revision: Int,
     onBack: () -> Unit,
+    onCustomize: (CustomizePage) -> Unit,
     onSetup: () -> Unit,
     onAndroidSettings: () -> Unit,
     onChooseLauncher: () -> Unit,
@@ -1079,11 +1083,20 @@ fun AdminScreen(
             if (Store.isPaired) Text(stringResource(R.string.admin_phone_of, Store.seniorName, Store.serverUrl), fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
         }
+        // Lo que se ve en el inicio, cambiado aquí mismo: sin la app de los hijos (settings/CustomizeScreens.kt)
+        item {
+            Spacer(Modifier.height(8.dp))
+            CustomizeEntries(cfg, paired = checks.first().second, open = onCustomize)
+        }
+        item {
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.admin_phone_setup), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        }
         items(checks) { (label, ok) ->
             Text((if (ok) "✅  " else "❌  ") + stringResource(label), fontSize = 18.sp, color = MaterialTheme.colorScheme.onBackground)
         }
         item { AdminButton(stringResource(R.string.admin_setup), onSetup) }
-        item { AdminButton(stringResource(R.string.admin_sync), onSync) }
+        if (checks.first().second) item { AdminButton(stringResource(R.string.admin_sync), onSync) }
         item { AdminButton(stringResource(R.string.admin_all_apps), onAllApps) }
         item { AdminButton(stringResource(R.string.admin_android_settings), onAndroidSettings) }
         item { AdminButton(stringResource(R.string.admin_change_launcher), onChooseLauncher) }

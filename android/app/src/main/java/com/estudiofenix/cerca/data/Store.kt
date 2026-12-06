@@ -13,7 +13,8 @@ import java.security.MessageDigest
 
 /**
  * Todo lo que el móvil guarda en local. La app funciona sin conexión con la última
- * configuración recibida: contactos, fotos, filtro de llamadas y zonas.
+ * configuración recibida: contactos, fotos, filtro de llamadas y zonas. Sin vincular, con la que se haya
+ * puesto en el propio móvil (LocalConfig).
  */
 object Store {
     private lateinit var prefs: SharedPreferences
@@ -67,15 +68,52 @@ object Store {
 
     val isPaired get() = token != null
 
+    @Synchronized
     fun unpair() {
         prefs.edit().remove("token").remove("seniorId").remove("configVersion").remove("zoneState")
-            .remove("lastAppsHash").remove("lastBookHash").remove("pendingUninstall").apply()
+            .remove("lastAppsHash").remove("lastBookHash").remove("pendingUninstall")
+            .remove("pendingSections").remove("pendingMerge").remove("pendingGen").apply()
         saveConfig(Config())
+        // Sin contactos ya no hacen falta sus fotos
+        photosDir.listFiles()?.forEach { it.delete() }
     }
 
+    @Synchronized
     fun saveConfig(cfg: Config) {
         configFile.writeText(json.encodeToString(Config.serializer(), cfg))
         _config.value = cfg
+    }
+
+    /** Cambia la configuración a partir de la que hay ahora mismo (sin pisar otro cambio que llegue a la vez). */
+    @Synchronized
+    fun updateConfig(change: (Config) -> Config): Config = change(_config.value).also { saveConfig(it) }
+
+    // ---- Lo cambiado en este móvil que aún no ha subido al servidor (LocalConfig) ----
+    /** Las partes cambiadas (LocalConfig.CONTACTS, HOME…). */
+    @Synchronized
+    fun pendingSections(): Set<String> =
+        prefs.getString("pendingSections", null).orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+
+    /** Se cambió algo antes de vincularlo: al subirlo, sus contactos se juntan con los de la familia. */
+    val pendingMerge: Boolean get() = prefs.getBoolean("pendingMerge", false)
+
+    /** Cuenta los cambios: si cambia mientras se sube, lo nuevo se queda para la próxima vez. */
+    val pendingGen: Int get() = prefs.getInt("pendingGen", 0)
+
+    @Synchronized
+    fun addPending(section: String) {
+        val edit = prefs.edit()
+            .putString("pendingSections", (pendingSections() + section).joinToString(","))
+            .putInt("pendingGen", pendingGen + 1)
+        if (!isPaired) edit.putBoolean("pendingMerge", true)
+        edit.apply()
+    }
+
+    /** Subido lo que había hasta [gen]. */
+    @Synchronized
+    fun pushed(gen: Int) {
+        val left = if (gen == pendingGen) emptySet() else pendingSections()
+        prefs.edit().putString("pendingSections", left.joinToString(",")).putBoolean("pendingMerge", false).apply()
     }
 
     /** Archivo local de la foto de un contacto (descargada en la sincronización). */

@@ -213,6 +213,52 @@ export function sanitizeSos(sos) {
   };
 }
 
+/** Lo de su pantalla que se puede cambiar desde su propio móvil (Grandpa → menú de la familia → «Personalizar»). */
+export const DEVICE_UI_FIELDS = ['homeButtons', 'homeWide', 'contactButtons', 'videoApp', 'chatApp', 'fontScale', 'highContrast'];
+
+/**
+ * Los cambios hechos en su propio móvil, sobre la configuración guardada (luego pasa por sanitizeConfig). Solo
+ * llega lo que se ha cambiado allí: los contactos (y a quién llama el SOS), los campos de `ui` de DEVICE_UI_FIELDS,
+ * el SOS y el país. Lo demás (llamadas, ubicación, apps…) solo lo cambia la familia.
+ *
+ * Con `merge` (lo que se cambió en el móvil antes de vincularlo), sus contactos van primero y después los que ya
+ * tuviera la familia que no estén (mismo número = misma persona: si el del móvil no tiene foto, se queda la de la
+ * familia). Sin `merge`, su lista sustituye a la guardada (los ha quitado, ordenado o cambiado allí).
+ */
+export function applyDeviceSections(cfg, sections, { merge = false } = {}) {
+  const out = structuredClone(cfg);
+  const s = sections && typeof sections === 'object' ? sections : {};
+  if (Array.isArray(s.contacts)) {
+    const mine = s.contacts.filter((c) => c && typeof c === 'object');
+    if (merge) {
+      const theirs = new Map(out.contacts.map((c) => [phoneKey(c.phone), c]));
+      const sosKey = phoneKey(out.contacts.find((c) => c.id === out.sosContactId)?.phone);
+      const keys = new Set();
+      out.contacts = [
+        ...mine.map((c) => {
+          const key = phoneKey(c.phone);
+          keys.add(key);
+          const same = theirs.get(key);
+          return same ? { ...c, photo: c.photo ?? same.photo, whatsapp: Boolean(c.whatsapp || same.whatsapp) } : c;
+        }),
+        ...out.contacts.filter((c) => !keys.has(phoneKey(c.phone))),
+      ];
+      // Su contacto de emergencia sigue siendo la misma persona aunque ahora sea la ficha del móvil
+      if (!out.contacts.some((c) => c.id === out.sosContactId)) {
+        out.sosContactId = out.contacts.find((c) => sosKey && phoneKey(c.phone) === sosKey)?.id ?? null;
+      }
+    } else out.contacts = mine;
+  }
+  // Con merge, un móvil sin contacto de emergencia elegido no quita el que eligió la familia
+  if (typeof s.sosContactId === 'string' || (s.sosContactId === null && !merge)) out.sosContactId = s.sosContactId;
+  if (s.ui && typeof s.ui === 'object') {
+    for (const k of DEVICE_UI_FIELDS) if (s.ui[k] !== undefined) out.ui[k] = s.ui[k];
+  }
+  if (s.sos && typeof s.sos === 'object') out.sos = s.sos;
+  if (typeof s.country === 'string') out.country = s.country;
+  return out;
+}
+
 /** Normaliza y valida la configuración que llega del panel. Lanza Error con mensaje legible. */
 export function sanitizeConfig(input, defaults) {
   const c = input ?? {};

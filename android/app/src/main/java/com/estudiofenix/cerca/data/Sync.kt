@@ -40,6 +40,16 @@ object Sync {
     suspend fun syncNow(ctx: Context, forceConfig: Boolean = false) = mutex.withLock {
         if (!Store.isPaired) return@withLock
         try {
+            // Lo cambiado en el propio móvil (contactos, botones, letra…), lo primero: así la configuración que se
+            // trae después ya lo lleva. Si no se puede subir, se queda para la próxima y lo demás sigue igual
+            try {
+                LocalConfig.push()
+            } catch (e: ApiException) {
+                if (e.code == 401) throw e
+                Log.w(TAG, "Cambios del móvil sin subir: ${e.message}")
+            } catch (e: Exception) {
+                Log.w(TAG, "Cambios del móvil sin subir: ${e.message}")
+            }
             var out = withContext(Dispatchers.IO) { buildHeartbeat(ctx) }
             var hb = Api.heartbeat(out.heartbeat)
             out.markSent()
@@ -87,15 +97,20 @@ object Sync {
         val res = Api.config()
         // Primero las fotos, para que la pantalla de inicio nunca muestre un hueco
         for (c in res.config.contacts) {
-            val photo = c.photo ?: continue
+            val photo = c.photo?.takeUnless(LocalConfig::isLocalPhoto) ?: continue
             val dest = java.io.File(Store.photosDir, photo.substringAfterLast('/'))
             if (!dest.exists()) runCatching { Api.download(photo, dest) }.onFailure { Log.w(TAG, "Foto: ${it.message}") }
         }
-        val keep = res.config.contacts.mapNotNull { it.photo?.substringAfterLast('/') }.toSet()
-        Store.photosDir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
 
-        val old = Store.config.value
-        Store.saveConfig(res.config)
+        var old = Store.config.value
+        // Con lo cambiado en el móvil que aún no ha subido (si no, se perdería)
+        val cfg = Store.updateConfig { local -> old = local; LocalConfig.overlay(res.config, local) }
+        val keep = cfg.contacts.mapNotNull { it.photo?.substringAfterLast('/') }.toSet()
+        // (una foto recién elegida en el móvil puede estar a punto de ponerse a su contacto: esa no)
+        val now = System.currentTimeMillis()
+        Store.photosDir.listFiles()
+            ?.filter { it.name !in keep && !(it.name.startsWith(Favorites.LOCAL_PREFIX) && now - it.lastModified() < 60_000) }
+            ?.forEach { it.delete() }
         Store.configVersion = res.version
         Store.seniorName = res.name
         // Si cambian las zonas, el estado dentro/fuera se recalcula con la siguiente posición.

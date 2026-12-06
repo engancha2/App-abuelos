@@ -20,7 +20,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,39 +31,24 @@ import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.data.Countries
 import com.estudiofenix.cerca.data.HomeCountry
 import com.estudiofenix.cerca.data.Store
-import com.estudiofenix.cerca.ui.Palette
-import kotlinx.coroutines.launch
 import java.text.Normalizer
 
 /**
  * «País y emergencias»: viene marcado el de su tarjeta SIM y solo hay que confirmarlo (o elegir otro). De él salen el
- * número al que llama el SOS y el prefijo para WhatsApp; se guarda en el servidor y la familia lo ve y lo puede cambiar.
+ * número al que llama el SOS y el prefijo para WhatsApp. Se guarda en el móvil (funciona sin vincular) y, vinculado,
+ * también en el servidor: la familia lo ve y lo puede cambiar.
  */
 @Composable
-internal fun CountryStep(paired: Boolean) {
+internal fun CountryStep() {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val config by Store.config.collectAsState()
     val chosen = Countries.of(config.country)
     val shown = chosen ?: Countries.of(HomeCountry.detected(ctx))
     var picking by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val failed = stringResource(R.string.setup_connect_failed)
 
-    fun save(code: String) {
-        busy = true; error = null
-        scope.launch {
-            runCatching { HomeCountry.choose(ctx, code) }.onFailure { error = failed }
-            busy = false
-        }
-    }
+    fun save(code: String) = HomeCountry.choose(ctx, code)
 
-    StepCard(stringResource(R.string.setup_step_country), paired && chosen != null) {
-        if (!paired) {
-            Text(stringResource(R.string.setup_country_pair_first), fontSize = 16.sp)
-            return@StepCard
-        }
+    StepCard(stringResource(R.string.setup_step_country), chosen != null) {
         Text(stringResource(R.string.setup_country_body), fontSize = 16.sp)
         if (shown != null) {
             Text(shown.name(), fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -72,13 +56,12 @@ internal fun CountryStep(paired: Boolean) {
             val sos = config.sos.number.ifEmpty { shown.sos }
             Text(stringResource(R.string.setup_country_sos, sos), fontSize = 16.sp)
         }
-        error?.let { Text(it, color = Palette.red, fontSize = 15.sp) }
         Row {
             if (chosen == null && shown != null) {
-                Button(onClick = { save(shown.code) }, enabled = !busy) { Text(stringResource(R.string.setup_country_confirm)) }
-                TextButton(onClick = { picking = true }, enabled = !busy) { Text(stringResource(R.string.setup_country_other)) }
+                Button(onClick = { save(shown.code) }) { Text(stringResource(R.string.setup_country_confirm)) }
+                TextButton(onClick = { picking = true }) { Text(stringResource(R.string.setup_country_other)) }
             } else {
-                OutlinedButton(onClick = { picking = true }, enabled = !busy) { Text(stringResource(R.string.setup_country_change)) }
+                OutlinedButton(onClick = { picking = true }) { Text(stringResource(R.string.setup_country_change)) }
             }
         }
     }

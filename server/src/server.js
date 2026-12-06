@@ -21,7 +21,7 @@ import { createSms } from './sms.js';
 import { createWeather } from './weather.js';
 import {
   now, sha256, randomToken, hashPassword, verifyPassword, parseCookies, haversineMeters, sanitizeConfig, phoneKey,
-  sanitizePhoneBook, versionAtLeast, sanitizeNumbers, sanitizeUi, sanitizeSos, callingCodeOf,
+  sanitizePhoneBook, versionAtLeast, sanitizeNumbers, sanitizeUi, sanitizeSos, callingCodeOf, applyDeviceSections,
 } from './util.js';
 import { COUNTRIES, countryCode, dialCodeOf } from './countries.js';
 
@@ -975,18 +975,23 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   app.post('/api/seniors/:id/photo', async (req, reply) => {
     const ctx = requireSenior(req, reply);
     if (!ctx) return;
+    return savePhoto(req, reply, ctx.senior.id);
+  });
+
+  /** La foto de un contacto (de la familia o de su propio móvil): se guarda y se devuelve su ruta (/uploads/…). */
+  async function savePhoto(req, reply, seniorId) {
     const file = await req.file();
     if (!file) return reply.code(400).send({ error: 'Falta la foto' });
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.mimetype];
     if (!ext) return reply.code(400).send({ error: 'Formato no admitido (JPG, PNG o WebP)' });
-    const name = `${ctx.senior.id}-${randomToken(12)}.${ext}`;
+    const name = `${seniorId}-${randomToken(12)}.${ext}`;
     await pipeline(file.file, fs.createWriteStream(path.join(uploadsDir, name)));
     if (file.file.truncated) {
       fs.rmSync(path.join(uploadsDir, name), { force: true });
       return reply.code(400).send({ error: 'La foto pesa demasiado (máx. 5 MB)' });
     }
     return { photo: `/uploads/${name}` };
-  });
+  }
 
   // ======================================================================
   // API DEL DISPOSITIVO
@@ -1069,6 +1074,34 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     }
     // El propio móvil ya va a sincronizar: no hace falta avisarle
     return { ok: true, version: saveConfig(senior, sanitizeConfig(cfg, DEFAULT_CONFIG), { notifyDevice: false }) };
+  });
+
+  /**
+   * Lo que se ha cambiado en su propio móvil (menú de la familia → «Personalizar»): contactos del inicio, botones,
+   * SOS, letra… Solo llega lo que se ha tocado allí (applyDeviceSections). `merge`: lo cambió antes de vincularlo, y
+   * sus contactos se juntan con los que ya tuviera la familia. El propio móvil pide la configuración después.
+   */
+  app.post('/api/device/config', async (req, reply) => {
+    const senior = requireDevice(req, reply);
+    if (!senior) return;
+    const sections = req.body?.sections;
+    if (!sections || typeof sections !== 'object') return reply.code(400).send({ error: 'Faltan los cambios' });
+    const stored = cfgOf(senior);
+    let cfg;
+    try {
+      cfg = sanitizeConfig(applyDeviceSections(stored, sections, { merge: req.body?.merge === true }), DEFAULT_CONFIG);
+    } catch (err) {
+      return reply.code(400).send({ error: err.message });
+    }
+    cfg.pinHash = stored.pinHash; // el PIN solo cambia por su propio endpoint
+    return { ok: true, version: saveConfig(senior, cfg, { notifyDevice: false }) };
+  });
+
+  // La foto que le ponen a un contacto desde su móvil (de su galería)
+  app.post('/api/device/photo', async (req, reply) => {
+    const senior = requireDevice(req, reply);
+    if (!senior) return;
+    return savePhoto(req, reply, senior.id);
   });
 
   app.get('/api/device/config', async (req, reply) => {

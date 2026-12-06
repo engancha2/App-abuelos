@@ -135,7 +135,7 @@ private fun SetupScreen(onDone: () -> Unit) {
 
         item { PairStep(paired) }
 
-        item { CountryStep(paired) }
+        item { CountryStep() }
 
         item {
             Step(stringResource(R.string.setup_step_permissions), phonePerms,

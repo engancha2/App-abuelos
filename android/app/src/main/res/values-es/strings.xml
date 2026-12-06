@@ -15,7 +15,7 @@
     <string name="home_no_contacts_title">Aún no hay contactos</string>
     <string name="home_no_contacts_body">Tu familia los añadirá desde su panel.</string>
     <string name="home_hello_title">Hola</string>
-    <string name="home_hello_body">Pide a tu familia que configure este móvil.</string>
+    <string name="home_hello_body">Para poner aquí a tus contactos, mantén pulsada la hora 3 segundos y entra en «Contactos del inicio».</string>
     <string name="home_sos_holding">Sigue pulsando…</string>
     <string name="home_sos">"SOS  ·  mantén pulsado"</string>
     <string name="home_button_phone">Teléfono</string>
@@ -72,9 +72,7 @@
     <string name="phonebook_remove">Quitar</string>
 
     <!-- Favoritos (errores al guardar) -->
-    <string name="favorites_not_paired">Este móvil aún no está conectado con la familia.</string>
-    <string name="favorites_save_failed">No se ha podido guardar</string>
-    <string name="favorites_no_connection">No hay conexión. Inténtalo más tarde.</string>
+    <string name="favorites_full">Ya hay %1$d contactos en el inicio. Quita alguno antes de añadir otro.</string>
 
     <!-- Aplicaciones -->
     <string name="apps_title">Aplicaciones</string>
@@ -103,6 +101,116 @@
     <string name="pin_title">PIN de la familia</string>
     <string name="pin_wrong">PIN incorrecto</string>
     <string name="pin_enter">Entrar</string>
+
+    <string name="admin_phone_setup">Preparar el móvil</string>
+
+    <!-- Personalizar (menú de la familia): todo lo del inicio, cambiado en el propio móvil -->
+    <string name="customize_title">Personalizar la pantalla</string>
+    <string name="customize_hint_unpaired">Los cambios se guardan en este móvil. Si algún día lo vinculas con tu familia, se subirán y ellos también podrán cambiarlos.</string>
+    <string name="customize_hint_paired">Los cambios se guardan en este móvil y le llegan a tu familia, que también los puede cambiar desde su app.</string>
+    <string name="customize_preview">Así se verá:</string>
+    <string name="customize_save">Guardar</string>
+    <string name="customize_remove">Quitar</string>
+    <string name="customize_move_up">Subir</string>
+    <string name="customize_move_down">Bajar</string>
+    <string name="customize_favorites_title">Contactos del inicio</string>
+    <string name="customize_favorites_none">Ninguno todavía</string>
+    <plurals name="customize_favorites_count">
+        <item quantity="one">%d contacto</item>
+        <item quantity="other">%d contactos</item>
+    </plurals>
+    <string name="customize_favorites_hint">Las personas que salen en grande en el inicio, con su foto. Toca una para cambiarla; con las flechas cambias el orden.</string>
+    <string name="customize_favorites_add">Añadir contacto</string>
+    <string name="customize_favorites_full">Ya hay %1$d contactos: es el máximo. Quita alguno para añadir otro.</string>
+    <string name="customize_favorites_empty">Añade a las personas a las que más llamas: saldrán en grande, con su foto.</string>
+    <string name="customize_favorites_tap_to_change">Tocar para cambiar</string>
+    <string name="customize_photo_choose">Poner una foto</string>
+    <string name="customize_photo_change">Cambiar la foto</string>
+    <string name="customize_photo_error">No se ha podido usar esa foto. Prueba con otra.</string>
+    <string name="customize_photo_remove">Quitar la foto</string>
+    <string name="customize_photo_remove_hint">Saldrá la de su ficha de la agenda, si tiene, o su inicial.</string>
+    <string name="customize_contact_name">Nombre</string>
+    <string name="customize_contact_number">Número de teléfono</string>
+    <string name="customize_contact_whatsapp">Tiene WhatsApp</string>
+    <string name="customize_contact_whatsapp_hint">Para que salgan los botones de videollamada y mensajes de WhatsApp.</string>
+    <string name="customize_contact_remove">Quitar del inicio</string>
+    <string name="customize_contact_remove_confirm">¿Quitar a %1$s del inicio?</string>
+    <string name="customize_contact_remove_yes">Sí, quitar</string>
+    <string name="customize_number_invalid">Escribe un número de teléfono.</string>
+    <string name="customize_number_taken">Ese número ya está en el inicio: %1$s.</string>
+    <string name="customize_add_title">Añadir contacto</string>
+    <string name="customize_add_from_book">De la agenda</string>
+    <string name="customize_add_from_book_hint">Elegir a alguien que ya tienes guardado en el móvil.</string>
+    <string name="customize_add_manual">Escribir nombre y número</string>
+    <string name="customize_add_manual_hint">Para alguien que no está en la agenda.</string>
+    <string name="customize_add_which_number">¿A qué número?</string>
+    <string name="customize_add_already">Ya está en el inicio</string>
+    <string name="customize_home_title">Botones de abajo</string>
+    <string name="customize_home_none">Ninguno</string>
+    <string name="customize_home_hint">Los botones de debajo de los contactos, en este orden. Abajo del todo es donde mejor llega el dedo: pon ahí lo que más usas. «Grande» ocupa toda la fila; «Normal», media.</string>
+    <string name="customize_home_add">Añadir botón</string>
+    <plurals name="customize_home_max">
+        <item quantity="one">Como mucho, %d botón.</item>
+        <item quantity="other">Como mucho, %d botones.</item>
+    </plurals>
+    <string name="customize_home_empty">Ningún botón: solo los contactos y el SOS.</string>
+    <string name="customize_home_no_apps">Sin «Aplicaciones» no podrás abrir las demás apps desde el inicio. Este menú sigue aquí: mantén pulsada la hora.</string>
+    <string name="customize_home_remove_confirm">¿Quitar el botón «%1$s»?</string>
+    <string name="customize_size_normal">Normal</string>
+    <string name="customize_size_big">Grande</string>
+    <string name="customize_home_add_app">Una aplicación del móvil</string>
+    <string name="customize_home_add_app_hint">Por ejemplo WhatsApp, para abrirla con un toque</string>
+    <string name="customize_home_hint_phone">El teclado para marcar un número</string>
+    <string name="customize_home_hint_contacts">Toda la agenda del móvil</string>
+    <string name="customize_home_hint_apps">Todas las aplicaciones</string>
+    <string name="customize_home_hint_sms">Los mensajes SMS</string>
+    <string name="customize_sos_title">Botón SOS</string>
+    <string name="customize_sos_hidden">No se ve</string>
+    <string name="customize_sos_calls_name">Llama a %1$s</string>
+    <string name="customize_sos_calls_number">Llama al %1$s</string>
+    <string name="customize_sos_calls_nobody">No llama a nadie</string>
+    <string name="customize_sos_hint_unpaired">Para pedir ayuda: se mantiene pulsado 2 segundos.</string>
+    <string name="customize_sos_hint_paired">Para pedir ayuda: se mantiene pulsado 2 segundos. Siempre avisa a tu familia con tu ubicación.</string>
+    <string name="customize_sos_show_question">¿Se ve en el inicio?</string>
+    <string name="customize_sos_show_yes">Sí, que se vea</string>
+    <string name="customize_sos_show_no">No, quitarlo</string>
+    <string name="customize_sos_show_no_hint">Se puede volver a poner aquí cuando quieras.</string>
+    <string name="customize_sos_call_question">Al pulsarlo, llama a…</string>
+    <string name="customize_sos_emergency">Emergencias (%1$s)</string>
+    <string name="customize_sos_emergency_hint">Antes cuenta 5 segundos con un botón grande de «Cancelar», por si se pulsa sin querer.</string>
+    <string name="customize_sos_contact">Un contacto</string>
+    <string name="customize_sos_contact_add_first">Primero añade contactos al inicio.</string>
+    <string name="customize_sos_nobody">A nadie</string>
+    <string name="customize_sos_nobody_hint_paired">Solo avisa a tu familia.</string>
+    <string name="customize_sos_nobody_hint_unpaired">Sin vincular con tu familia, no hará nada.</string>
+    <string name="customize_sos_which_contact">¿A quién?</string>
+    <string name="customize_sos_number">Número de emergencias</string>
+    <string name="customize_sos_number_hint">Déjalo vacío para usar el de tu país: %1$s.</string>
+    <string name="customize_text_title">Letra y colores</string>
+    <string name="customize_text_hint">Se cambia al momento: elige la que mejor leas.</string>
+    <string name="customize_text_size">Tamaño de la letra</string>
+    <string name="customize_text_percent">Letra al %1$d %%</string>
+    <string name="customize_text_normal">Normal</string>
+    <string name="customize_text_big">Grande</string>
+    <string name="customize_text_bigger">Muy grande</string>
+    <string name="customize_text_huge">Enorme</string>
+    <string name="customize_colors_title">Colores</string>
+    <string name="customize_colors_normal">Normales</string>
+    <string name="customize_colors_normal_hint">Fondo claro y letras oscuras</string>
+    <string name="customize_colors_contrast">Alto contraste</string>
+    <string name="customize_colors_contrast_hint">Fondo negro y letras blancas, para quien ve poco</string>
+    <string name="customize_contact_title">Dentro de un contacto</string>
+    <string name="customize_contact_hint">Los botones que salen al tocar a alguien del inicio o de la agenda.</string>
+    <string name="customize_contact_hint_call">El botón grande y verde</string>
+    <string name="customize_contact_hint_sms">Con la app de mensajes del móvil</string>
+    <string name="customize_contact_hint_back">Sin él, para salir hay que usar el botón o el gesto de «atrás» del móvil</string>
+    <string name="customize_video_with">Videollamadas con…</string>
+    <string name="customize_chat_with">Mensajes con…</string>
+    <string name="customize_video_other">Otra app de videollamadas</string>
+    <string name="customize_chat_other">Otra app de mensajes</string>
+    <string name="customize_other_app">Otra app…</string>
+    <string name="customize_not_installed">No está instalada en este móvil</string>
+    <string name="customize_search_app">Buscar una app</string>
 
     <!-- Pantalla de llamada -->
     <string name="call_not_in_contacts">No está en tus contactos</string>
@@ -171,7 +279,6 @@
     <string name="setup_country_pick_title">Su país</string>
     <string name="setup_country_search">Buscar</string>
     <string name="setup_country_cancel">Cancelar</string>
-    <string name="setup_country_pair_first">Primero conecta con la familia (paso 1).</string>
     <string name="setup_step_permissions">3. Permisos de teléfono y avisos</string>
     <string name="setup_step_permissions_body">Para poder llamar, ver la agenda (y que la familia pueda borrar contactos) y enseñar las llamadas entrantes.</string>
     <string name="setup_step_dialer">4. App de teléfono</string>

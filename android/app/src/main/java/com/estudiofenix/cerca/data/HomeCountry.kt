@@ -22,10 +22,9 @@ object HomeCountry {
     /** El suyo: el elegido o, si aún no hay, el detectado. */
     fun current(ctx: Context): Countries.Country? = Countries.of(Store.config.value.country) ?: Countries.of(detected(ctx))
 
-    /** Lo guarda en el servidor (la familia lo ve y lo puede cambiar) y trae la configuración ya con él. */
-    suspend fun choose(ctx: Context, code: String) {
-        Api.setCountry(code, ifEmpty = false)
-        Sync.syncNow(ctx.applicationContext, forceConfig = true)
+    /** Lo guarda en el móvil y, si está vinculado, lo sube (la familia lo ve y lo puede cambiar). */
+    fun choose(ctx: Context, code: String) {
+        LocalConfig.edit(ctx, LocalConfig.COUNTRY) { it.copy(country = code) }
     }
 
     /** Los móviles que ya estaban instalados: si aún no tiene país, el de su SIM (sin pisar uno que elija la familia). */

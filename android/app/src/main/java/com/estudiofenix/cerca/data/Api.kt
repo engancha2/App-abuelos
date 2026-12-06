@@ -11,8 +11,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
@@ -23,6 +26,9 @@ class ApiException(val code: Int, message: String) : IOException(message)
 
 @kotlinx.serialization.Serializable
 class CountryResponse(val country: String? = null)
+
+@kotlinx.serialization.Serializable
+class PhotoResponse(val photo: String)
 
 object Api {
     val client: OkHttpClient = OkHttpClient.Builder()
@@ -43,12 +49,20 @@ object Api {
         body: String?,
         out: KSerializer<T>?,
         auth: Boolean = true,
+    ): T? = send(method, path, body?.toRequestBody(JSON), out, auth)
+
+    private suspend fun <T> send(
+        method: String,
+        path: String,
+        body: RequestBody?,
+        out: KSerializer<T>?,
+        auth: Boolean = true,
     ): T? = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(url(path))
         // Los avisos y errores del servidor, en su idioma (sin esto, en castellano)
         builder.header("Accept-Language", Locale.getDefault().toLanguageTag())
         if (auth) builder.header("Authorization", "Bearer ${Store.token ?: throw ApiException(401, "Sin emparejar")}")
-        builder.method(method, body?.toRequestBody(JSON))
+        builder.method(method, body)
         client.newCall(builder.build()).execute().use { res ->
             val text = res.body?.string().orEmpty()
             if (!res.isSuccessful) {
@@ -72,6 +86,19 @@ object Api {
     }
 
     suspend fun config(): ConfigResponse = call("GET", "/api/device/config", null, ConfigResponse.serializer())!!
+
+    /** Lo cambiado en este móvil (LocalConfig.push): `{ merge, sections }`. */
+    suspend fun pushConfig(body: String) {
+        call<Unit>("POST", "/api/device/config", body, null)
+    }
+
+    /** Sube la foto (JPEG) de un contacto y devuelve su ruta en el servidor (/uploads/…). */
+    suspend fun uploadPhoto(file: File): String {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("photo", file.name, file.asRequestBody("image/jpeg".toMediaType()))
+            .build()
+        return send("POST", "/api/device/photo", body, PhotoResponse.serializer())!!.photo
+    }
 
     suspend fun heartbeat(hb: Heartbeat): HeartbeatResponse =
         call("POST", "/api/device/heartbeat", json.encodeToString(Heartbeat.serializer(), hb), HeartbeatResponse.serializer())!!
