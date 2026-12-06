@@ -162,9 +162,12 @@ export function sanitizeUi(ui) {
     showMenuButton: u.showMenuButton !== false,
     homeButtons,
     contactButtons,
-    homeColumns: u.homeColumns === 1 ? 1 : 2, // botones del inicio por fila
+    // Los que ocupan toda la fila (los demás, de dos en dos). Sin elegir: todos, si antes se eligió «uno por fila»
+    homeWide: Array.isArray(u.homeWide) ? homeButtons.filter((b) => u.homeWide.includes(b)) : u.homeColumns === 1 ? [...homeButtons] : [],
     videoApp: VIDEO_APPS.includes(u.videoApp) || appRef(u.videoApp) ? u.videoApp : 'whatsapp',
     chatApp: CHAT_APPS.includes(u.chatApp) ? u.chatApp : 'whatsapp',
+    // Para Grandpa 1.0.8, que solo sabe «uno por fila» o «dos por fila» para todos: uno, si todos ocupan la fila
+    homeColumns: Array.isArray(u.homeWide) ? (homeButtons.length && homeButtons.every((b) => u.homeWide.includes(b)) ? 1 : 2) : u.homeColumns === 1 ? 1 : 2,
     // Para las versiones de su app de antes de los botones (1.0.5 y anteriores)
     showContacts: homeButtons.includes('contacts'),
     showSms: homeButtons.includes('sms'),

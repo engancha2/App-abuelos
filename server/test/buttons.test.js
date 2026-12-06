@@ -88,3 +88,17 @@ test('inicio y SOS: botones por fila, quitar el SOS y a quién llama', async (t)
   const alerts = (await call('GET', `/api/seniors/${id}/alerts`)).json;
   assert.match(alerts[0].message, /SOS y su móvil está llamando a emergencias \(112\)/);
 });
+
+test('inicio: cada botón ocupa toda la fila o va de dos en dos', async (t) => {
+  const { call, id, dev } = await setup(t);
+  const ui = { homeButtons: ['sms', 'apps', 'contacts', 'phone'], homeWide: ['phone', 'nada', 'apps'] };
+  assert.equal((await call('PUT', `/api/seniors/${id}/config`, { ui })).status, 200);
+  const cfg = (await call('GET', '/api/device/config', null, dev)).json.config.ui;
+  assert.deepEqual(cfg.homeWide, ['apps', 'phone'], 'solo los que están, en su orden');
+  assert.equal(cfg.homeColumns, 2, 'para la 1.0.8: no todos ocupan la fila');
+  // Todos anchos: la 1.0.8 los pone uno por fila
+  await call('PUT', `/api/seniors/${id}/config`, { ui: { ...ui, homeWide: ui.homeButtons } });
+  assert.equal((await call('GET', '/api/device/config', null, dev)).json.config.ui.homeColumns, 1);
+  // Lo de antes («uno por fila» para todos) se entiende como todos anchos
+  assert.deepEqual(sanitizeUi({ homeButtons: ['apps', 'phone'], homeColumns: 1 }).homeWide, ['apps', 'phone']);
+});

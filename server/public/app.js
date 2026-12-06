@@ -1348,9 +1348,9 @@ function renderButtons() {
   const contact = contactButtonsOf(ui);
   const missing = (k) => apps.length && !(MESSENGER_PACKAGES[k] ?? [k.slice(4)]).some((p) => byPkg[p]);
   const old = outdatedPhone('1.0.6');
-  // Así se ven en su móvil: uno por fila, o de dos en dos y, si son impares, el que sobra solo arriba
-  const perRow = ui.homeColumns === 1 ? 1 : 2;
-  const rows = perRow === 1 ? home.map((k) => [k]) : home.length % 2 ? [home.slice(0, 1), ...chunk(home.slice(1), 2)] : chunk(home, 2);
+  // Así se ven en su móvil: cada uno a toda la fila o de dos en dos (homeRows, igual que UiConfig.homeRows en Android)
+  const wide = new Set(ui.homeWide ?? (ui.homeColumns === 1 ? home : []));
+  const rows = homeRows(home, (k) => wide.has(k));
   const sos = { show: true, call: 'emergency', number: '', ...(state.draft.sos ?? {}) };
   const sosName = (state.draft.contacts ?? []).find((c) => c.id === state.draft.sosContactId)?.name ?? state.draft.contacts?.[0]?.name;
   const oldSos = outdatedPhone('1.0.8');
@@ -1365,15 +1365,14 @@ function renderButtons() {
   box.innerHTML = `
     ${old ? `<p class="hint warn">Estos botones le llegan desde la versión 1.0.6. ${updatePhoneHint(old)} Hasta entonces, «Mensajes» y «Contactos» sí le cambian.</p>` : ''}
     <b>Pantalla de inicio</b>
-    <div class="row" style="gap:6px;margin:8px 0">Botones por fila:
-      <button type="button" class="btn small ${perRow === 1 ? 'primary' : ''}" data-cols="1">Uno</button>
-      <button type="button" class="btn small ${perRow === 2 ? 'primary' : ''}" data-cols="2">Dos</button></div>
+    <p class="hint" style="margin:4px 0">Cada uno puede ocupar toda la fila (más grande, más fácil de leer) o ir de dos en dos.</p>
     ${sos.show ? '<div class="btnpreview" style="margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0"><div><span class="sospreview">SOS · mantén pulsado</span></div></div>' : ''}
     ${home.length ? `<div class="btnpreview" ${sos.show ? 'style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0"' : ''}>${rows.map((r) => `<div>${r.map((k) => `<span>${esc(label(k))}</span>`).join('')}</div>`).join('')}</div>`
       : '<p class="hint">Ningún botón: solo sus contactos y el SOS.</p>'}
     ${home.map((k, i) => `<div class="row" style="justify-content:space-between;gap:8px;margin:6px 0">
         <span><b>${esc(label(k))}</b> <small class="muted">${k.startsWith('app:') && missing(k) ? 'Ya no está en su móvil: no sale' : esc(HOME_FIXED[k]?.[1] ?? 'Abre la app')}</small></span>
         <span class="row" style="gap:4px">
+          <button type="button" class="btn small ${wide.has(k) ? 'primary' : ''}" data-wide="${esc(k)}" title="Que ocupe toda la fila">Fila entera</button>
           <button type="button" class="btn small" data-move="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="Subir">↑</button>
           <button type="button" class="btn small" data-move="${i}" data-d="1" ${i === home.length - 1 ? 'disabled' : ''} title="Bajar">↓</button>
           <button type="button" class="btn small danger" data-del="${i}" title="Quitar">✕</button>
@@ -1407,7 +1406,11 @@ function renderButtons() {
 
   const setHome = (list) => { change((x) => (x.ui.homeButtons = list)); renderButtons(); };
   const setSos = (patch) => { change((x) => (x.sos = { ...sos, ...patch })); renderButtons(); };
-  box.querySelectorAll('[data-cols]').forEach((b) => (b.onclick = () => { change((x) => (x.ui.homeColumns = Number(b.dataset.cols))); renderButtons(); }));
+  box.querySelectorAll('[data-wide]').forEach((b) => (b.onclick = () => {
+    const k = b.dataset.wide;
+    change((x) => (x.ui.homeWide = home.filter((h) => (h === k ? !wide.has(h) : wide.has(h)))));
+    renderButtons();
+  }));
   $('#sosshow').onchange = (e) => setSos({ show: e.target.checked });
   box.querySelectorAll('[name=soscall]').forEach((r) => (r.onchange = () => setSos({ call: r.value })));
   const sn = $('#sosnumber');
@@ -1432,6 +1435,20 @@ function renderButtons() {
 }
 
 const chunk = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+
+/** Filas del inicio: los anchos, solos; los demás, de dos en dos, y si en un tramo sobra uno, va arriba del tramo. */
+function homeRows(keys, isWide) {
+  const rows = [];
+  let run = [];
+  const flush = () => {
+    if (run.length % 2) { rows.push([run[0]]); run = run.slice(1); }
+    rows.push(...chunk(run, 2));
+    run = [];
+  };
+  for (const k of keys) if (isWide(k)) { flush(); rows.push([k]); } else run.push(k);
+  flush();
+  return rows;
+}
 
 function tabSettings(el) {
   const s = state.senior;

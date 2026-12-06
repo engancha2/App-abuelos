@@ -331,21 +331,19 @@ fun HomeScreen(
         val messagesLabel = stringResource(R.string.home_button_messages)
         val buttons = cfg.ui.home.mapNotNull { key ->
             when (key) {
-                "phone" -> HomeButton(phoneLabel, null, onDialer)
-                "contacts" -> HomeButton(contactsLabel, null, onContacts)
-                "apps" -> HomeButton(appsLabel, null, onApps)
-                "sms" -> HomeButton(messagesLabel, null, onMessages)
+                "phone" -> HomeButton(key, phoneLabel, null, onDialer)
+                "contacts" -> HomeButton(key, contactsLabel, null, onContacts)
+                "apps" -> HomeButton(key, appsLabel, null, onApps)
+                "sms" -> HomeButton(key, messagesLabel, null, onMessages)
                 else -> key.removePrefix("app:").takeIf { key.startsWith("app:") && Apps.installed(ctx, it) }?.let { pkg ->
-                    HomeButton(Apps.label(ctx, pkg) ?: pkg, pkg) { Apps.launch(ctx, pkg) }
+                    HomeButton(key, Apps.label(ctx, pkg) ?: pkg, pkg) { Apps.launch(ctx, pkg) }
                 }
             }
         }
         // De dos en dos: si son impares, el que sobra va solo arriba (la fila de abajo, siempre llena)
-        val rows = when {
-            cfg.ui.homeColumns == 1 -> buttons.map { listOf(it) }
-            buttons.size % 2 == 1 -> listOf(buttons.take(1)) + buttons.drop(1).chunked(2)
-            else -> buttons.chunked(2)
-        }
+        // Cada uno, toda la fila o de dos en dos, como lo elija la familia (la misma regla que su vista previa)
+        val wide = cfg.ui.wide
+        val rows = UiConfig.homeRows(buttons) { it.key in wide }
         val icons = remember { mutableMapOf<String, ImageBitmap>() }
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -374,7 +372,7 @@ fun HomeScreen(
 }
 
 /** Un botón fijo del inicio: [pkg] si abre una app suya (para poner su icono). */
-private class HomeButton(val label: String, val pkg: String?, val onClick: () -> Unit)
+private class HomeButton(val key: String, val label: String, val pkg: String?, val onClick: () -> Unit)
 
 /** Algo apagado que su familia quiere encendido (DeviceGuard): qué pasa, en sus palabras, y el botón que lo arregla. */
 @Composable

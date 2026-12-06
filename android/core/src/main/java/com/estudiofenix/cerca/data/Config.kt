@@ -150,7 +150,8 @@ data class UiConfig(
     val homeButtons: List<String>? = null,
     // Botones dentro de un contacto: call | video | chat | sms | back. null = sin elegir
     val contactButtons: List<String>? = null,
-    val homeColumns: Int = 2,            // botones del inicio por fila: 1 (uno debajo de otro) o 2 (de dos en dos)
+    val homeColumns: Int = 2,            // de antes (1.0.8): 1 = todos uno por fila; ahora manda homeWide
+    val homeWide: List<String>? = null,  // botones del inicio que ocupan toda la fila (los demás, de dos en dos)
     val videoApp: String = "whatsapp",    // whatsapp | meet | telegram | signal | viber | app:<paquete>
     val chatApp: String = "whatsapp",     // whatsapp | telegram | signal | viber
 ) {
@@ -168,7 +169,29 @@ data class UiConfig(
         get() = contactButtons?.let { list -> CONTACT_BUTTONS.filter { it in list } }
             ?: buildList { add("call"); add("video"); add("chat"); if (showSms) add("sms"); add("back") }
 
+    /** Los que ocupan toda la fila: los elegidos o, si se eligió «uno por fila» antes de poder elegirlo por botón, todos. */
+    val wide: Set<String>
+        get() = (homeWide ?: if (homeColumns == 1) home else emptyList()).toSet()
+
     companion object {
+        /**
+         * Cómo se reparten [keys] en filas: los anchos, solos; los demás, de dos en dos. Si en un tramo entre anchos
+         * queda uno suelto, va arriba del tramo (abajo, donde mejor llega el dedo, la fila siempre llena).
+         * Lo usan su inicio y la vista previa de la familia, para que se vea igual.
+         */
+        fun <T> homeRows(keys: List<T>, isWide: (T) -> Boolean): List<List<T>> {
+            val rows = mutableListOf<List<T>>()
+            var run = mutableListOf<T>()
+            fun flush() {
+                if (run.size % 2 == 1) { rows += listOf(run.first()); run = run.drop(1).toMutableList() }
+                rows += run.chunked(2)
+                run = mutableListOf()
+            }
+            for (k in keys) if (isWide(k)) { flush(); rows += listOf(k) } else run += k
+            flush()
+            return rows
+        }
+
         val HOME_BUTTONS = listOf("phone", "contacts", "apps", "sms")
         const val MAX_HOME_BUTTONS = 6
         val CONTACT_BUTTONS = listOf("call", "video", "chat", "sms", "back")

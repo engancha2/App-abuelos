@@ -141,18 +141,12 @@ fun ButtonsPage(vm: SeniorViewModel) {
 
         // ---------------------------------------------------------------- Inicio
         SectionTitle("Pantalla de inicio")
-        Hint("Los botones de abajo, en este orden. Abajo del todo es donde mejor llega el dedo: pon ahí lo que más usa.")
+        Hint("Los botones de abajo, en este orden. Abajo del todo es donde mejor llega el dedo: pon ahí lo que más usa. " +
+            "Cada uno puede ocupar toda la fila (más grande, más fácil de leer) o ir de dos en dos.")
         Spacer(Modifier.height(12.dp))
         val home = ui.home
-        // Uno por fila (más grandes y fáciles de leer) o de dos en dos (caben más)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Botones por fila:", style = MaterialTheme.typography.bodyLarge)
-            listOf(1 to "Uno", 2 to "Dos").forEach { (n, text) ->
-                FilterChip(selected = ui.homeColumns == n, onClick = { edit { it.copy(homeColumns = n) } }, label = { Text(text) })
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        HomePreview(home.map { buttonLabel(it, byPkg) }, ui.homeColumns, showSos = vm.draft?.sos?.show != false)
+        val wide = ui.wide
+        HomePreview(UiConfig.homeRows(home) { it in wide }.map { row -> row.map { buttonLabel(it, byPkg) } }, showSos = vm.draft?.sos?.show != false)
         Spacer(Modifier.height(12.dp))
         SectionCard {
             if (home.isEmpty()) Hint("Ningún botón: solo sus contactos y el SOS.")
@@ -163,6 +157,11 @@ fun ButtonsPage(vm: SeniorViewModel) {
                         Text(buttonLabel(key, byPkg), fontWeight = FontWeight.SemiBold)
                         val missing = key.startsWith("app:") && apps.isNotEmpty() && key.removePrefix("app:") !in byPkg
                         Hint(if (missing) "Ya no está en su móvil: no sale" else FIXED_HINTS[key] ?: "Abre la app")
+                        FilterChip(
+                            selected = key in wide,
+                            onClick = { edit { it.copy(homeWide = home.filter { k -> if (k == key) k !in wide else k in wide }) } },
+                            label = { Text("Fila entera") },
+                        )
                     }
                     IconButton(onClick = { edit { it.copy(homeButtons = home.move(i, -1)) } }, enabled = i > 0) {
                         Icon(Icons.Filled.KeyboardArrowUp, "Subir")
@@ -264,13 +263,8 @@ private fun List<String>.move(i: Int, delta: Int): List<String> {
 
 /** Así quedan en su inicio: de dos en dos y, si son impares, el que sobra solo arriba (como en su móvil). */
 @Composable
-private fun HomePreview(labels: List<String>, columns: Int, showSos: Boolean) {
-    if (labels.isEmpty() && !showSos) return
-    val rows = when {
-        columns == 1 -> labels.map { listOf(it) }
-        labels.size % 2 == 1 -> listOf(labels.take(1)) + labels.drop(1).chunked(2)
-        else -> labels.chunked(2)
-    }
+private fun HomePreview(rows: List<List<String>>, showSos: Boolean) {
+    if (rows.isEmpty() && !showSos) return
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Así se ve en su móvil", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

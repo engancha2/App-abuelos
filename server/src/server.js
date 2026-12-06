@@ -491,7 +491,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const stored = JSON.parse(ctx.senior.config_json ?? '{}').ui ?? {};
       if (body.ui && typeof body.ui === 'object') {
-        for (const k of ['homeButtons', 'contactButtons', 'videoApp', 'chatApp', 'homeColumns']) {
+        for (const k of ['homeButtons', 'contactButtons', 'videoApp', 'chatApp', 'homeColumns', 'homeWide']) {
           if (body.ui[k] === undefined && stored[k] !== undefined) body.ui[k] = stored[k];
         }
       }
