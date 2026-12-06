@@ -17,6 +17,7 @@ server/    Backend Node (Fastify + SQLite) + panel web de la familia, listo para
 - Avisos a la familia: SOS con ubicación, salida/vuelta a zona, batería baja, móvil sin conexión, y si alguien cambia el launcher o la app de teléfono.
 - Funciona sin conexión con la última configuración; las posiciones se guardan en cola y se suben al volver la cobertura.
 - Menú de familia oculto: mantener pulsada la hora 3 s + PIN.
+- **Se puede configurar entero en el propio móvil**, sin la app de los hijos ni el panel (menú de familia → «Personalizar la pantalla»): contactos del inicio con foto (de la agenda o escritos a mano; la foto, de la galería), botones de abajo (cuáles, en qué orden, Normal / Grande), botón SOS (mostrarlo u ocultarlo, a quién llama y el número), letra y alto contraste, y los botones de dentro de un contacto con sus apps de videollamada y mensajes. Funciona sin vincular. Al vincular después, lo cambiado en el móvil se sube y manda en esas partes; los contactos se juntan con los que ya tuviera la familia (sin repetir números). Ya vinculado, los cambios del móvil se suben solos y la familia lo puede seguir cambiando todo (`data/LocalConfig.kt`, `POST /api/device/config`).
 - Asistente de configuración con los pasos específicos de Xiaomi/HyperOS (autoinicio, batería sin restricciones, pantalla de bloqueo, ventanas emergentes).
 
 **Panel web de la familia**

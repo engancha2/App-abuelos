@@ -64,7 +64,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.estudiofenix.cerca.data.AppEntry
 import com.estudiofenix.cerca.data.Countries
+import com.estudiofenix.cerca.data.MessengerApps
 import com.estudiofenix.cerca.data.UiConfig
+import com.estudiofenix.cerca.data.moved
 import com.estudiofenix.cerca.familia.ui.Hint
 import com.estudiofenix.cerca.familia.ui.SectionCard
 import com.estudiofenix.cerca.familia.ui.SectionTitle
@@ -82,52 +84,18 @@ import java.util.Locale
 val BUTTONS_TITLE: String get() = str(R.string.menu_buttons)
 private const val MIN_VERSION = "1.0.6"
 
-/**
- * Las apps de videollamada y mensajes que conocemos, con su nombre y sus paquetes (para saber si la tiene). Las de
- * siempre (whatsapp, meet…) tienen su clave; las demás van como «app:<paquete>», igual que cualquier otra app suya:
- * su móvil busca en la agenda las videollamadas y chats que haya apuntado cada una, sea cual sea.
- */
-private val KNOWN_MESSENGERS = listOf(
-    Triple("whatsapp", "WhatsApp", listOf("com.whatsapp", "com.whatsapp.w4b")),
-    Triple("meet", "Google Meet", listOf("com.google.android.apps.tachyon")),
-    Triple("telegram", "Telegram", listOf("org.telegram.messenger", "org.telegram.messenger.web")),
-    Triple("signal", "Signal", listOf("org.thoughtcrime.securesms")),
-    Triple("viber", "Viber", listOf("com.viber.voip")),
-    Triple("app:com.facebook.orca", "Messenger", listOf("com.facebook.orca")),
-    Triple("app:com.tencent.mm", "WeChat", listOf("com.tencent.mm")),
-    Triple("app:com.tencent.mobileqq", "QQ", listOf("com.tencent.mobileqq")),
-    Triple("app:jp.naver.line.android", "LINE", listOf("jp.naver.line.android")),
-    Triple("app:com.imo.android.imoim", "imo", listOf("com.imo.android.imoim")),
-    Triple("app:im.thebot.messenger", "Botim", listOf("im.thebot.messenger")),
-    Triple("app:com.kakao.talk", "KakaoTalk", listOf("com.kakao.talk")),
-    Triple("app:com.zing.zalo", "Zalo", listOf("com.zing.zalo")),
-    Triple("app:ch.threema.app", "Threema", listOf("ch.threema.app")),
-    Triple("app:im.vector.app", "Element", listOf("im.vector.app")),
-    Triple("app:org.thunderdog.challegram", "Telegram X", listOf("org.thunderdog.challegram")),
-    Triple("app:com.google.android.apps.dynamite", "Google Chat", listOf("com.google.android.apps.dynamite")),
-    Triple("app:com.discord", "Discord", listOf("com.discord")),
-    Triple("app:com.instagram.android", "Instagram", listOf("com.instagram.android")),
-    Triple("app:com.snapchat.android", "Snapchat", listOf("com.snapchat.android")),
-    Triple("app:us.zoom.videomeetings", "Zoom", listOf("us.zoom.videomeetings")),
-    Triple("app:com.microsoft.teams", "Teams", listOf("com.microsoft.teams")),
-)
-/** Solo para videollamadas (no tienen chats con una persona por su número). */
-private val VIDEO_ONLY = setOf("meet", "app:us.zoom.videomeetings", "app:com.microsoft.teams")
-private val MESSENGER_NAMES = KNOWN_MESSENGERS.associate { it.first to it.second }
-private val MESSENGER_PACKAGES = KNOWN_MESSENGERS.associate { it.first to it.third }
+// Las apps de videollamada y mensajes que conocemos: las mismas que ofrece su móvil (core/data/MessengerApps.kt)
+private val MESSENGER_NAMES get() = MessengerApps.NAMES
+private val MESSENGER_PACKAGES get() = MessengerApps.PACKAGES
 /** Las apps de mensajería salen las primeras al añadir un botón: son las que más se ponen en el inicio. */
-private val POPULAR = KNOWN_MESSENGERS.flatMap { it.third }
+private val POPULAR get() = MessengerApps.POPULAR
 
 /**
  * Qué apps ofrecer: las conocidas que tiene en su móvil (más la elegida, aunque no la tenga). Si su móvil aún no ha
  * mandado su lista, las de siempre.
  */
-private fun messengerOptions(video: Boolean, selected: String, byPkg: Map<String, AppEntry>): List<String> {
-    val known = KNOWN_MESSENGERS.map { it.first }.filter { video || it !in VIDEO_ONLY }
-    val installed = known.filter { k -> MESSENGER_PACKAGES.getValue(k).any { it in byPkg } }
-    val base = if (byPkg.isEmpty()) (if (video) UiConfig.VIDEO_APPS else UiConfig.CHAT_APPS) else installed
-    return (base + listOfNotNull(selected.takeIf { it in known })).distinct()
-}
+private fun messengerOptions(video: Boolean, selected: String, byPkg: Map<String, AppEntry>): List<String> =
+    MessengerApps.options(video, selected, known = byPkg.isNotEmpty()) { it in byPkg }
 
 // Con get(): los textos salen en el idioma que tenga el móvil en cada momento
 private val FIXED_LABELS: Map<String, String> get() = mapOf(
@@ -307,18 +275,14 @@ fun ButtonsPage(vm: SeniorViewModel) {
             onPick = { pkg ->
                 picking = null
                 // Si es una de las conocidas, con su clave (whatsapp, telegram…); si no, como «app:<paquete>»
-                val key = KNOWN_MESSENGERS.firstOrNull { pkg in it.third }?.first ?: "app:$pkg"
+                val key = MessengerApps.keyFor(pkg)
                 edit { if (what == "video") it.copy(videoApp = key) else it.copy(chatApp = key) }
             },
         )
     }
 }
 
-private fun List<String>.move(i: Int, delta: Int): List<String> {
-    val j = i + delta
-    if (j !in indices) return this
-    return toMutableList().apply { add(j, removeAt(i)) }
-}
+private fun List<String>.move(i: Int, delta: Int): List<String> = moved(i, delta)
 
 /** Así quedan en su inicio: de dos en dos y, si son impares, el que sobra solo arriba (como en su móvil). */
 @Composable

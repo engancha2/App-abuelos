@@ -36,6 +36,8 @@ import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.data.Sync
 import com.estudiofenix.cerca.data.Uninstaller
 import com.estudiofenix.cerca.location.CercaService
+import com.estudiofenix.cerca.settings.CustomizePage
+import com.estudiofenix.cerca.settings.CustomizeScreen
 import com.estudiofenix.cerca.setup.DeviceChecks
 import com.estudiofenix.cerca.setup.SetupActivity
 import com.estudiofenix.cerca.sms.SmsForward
@@ -66,9 +68,13 @@ class HomeActivity : ComponentActivity() {
         data object Apps : Screen
         data object Admin : Screen
         data object AllApps : Screen
+        /** «Personalizar», dentro del menú de la familia (settings/CustomizeScreens.kt). */
+        data class Customize(val page: CustomizePage) : Screen
     }
 
     private val screen = mutableStateOf<Screen>(Screen.Home)
+    // Se ha abierto la galería para elegir una foto: al volver, se sigue en la misma pantalla de «Personalizar»
+    private var pickingPhoto = false
     // SOS que llama a emergencias: primero 5 segundos para cancelarlo (SosCountdown)
     private val sosCountdown = mutableStateOf(false)
     // Su familia ha activado lo de sus SMS y falta el permiso: primero para qué es (SmsPermissionAsk), luego Android
@@ -89,9 +95,10 @@ class HomeActivity : ComponentActivity() {
 
             // Atrás nunca saca del launcher; en subpantallas vuelve al inicio
             BackHandler {
-                screen.value = when (current) {
+                screen.value = when (val s = current) {
                     Screen.AllApps -> Screen.Admin
                     is Screen.PhoneBookContact -> Screen.Contacts
+                    is Screen.Customize -> s.page.parent?.let { Screen.Customize(it) } ?: Screen.Admin
                     else -> Screen.Home
                 }
             }
@@ -122,9 +129,19 @@ class HomeActivity : ComponentActivity() {
                         menuNeedsPin = cfg.pinHash != null,
                     )
                     Screen.AllApps -> AppsScreen(null, onBack = { screen.value = Screen.Admin })
+                    is Screen.Customize -> CustomizeScreen(
+                        page = s.page,
+                        cfg = cfg,
+                        paired = paired,
+                        open = { screen.value = Screen.Customize(it) },
+                        onBack = { screen.value = s.page.parent?.let { Screen.Customize(it) } ?: Screen.Admin },
+                        onPickPhoto = { pickingPhoto = true },
+                    )
                     Screen.Admin -> AdminScreen(
+                        cfg = cfg,
                         revision = revision,
                         onBack = { screen.value = Screen.Home },
+                        onCustomize = { screen.value = Screen.Customize(it) },
                         onSetup = { startActivity(Intent(this@HomeActivity, SetupActivity::class.java)) },
                         // startFirst: si el sistema no tiene esa pantalla, no se cierra la app
                         onAndroidSettings = { DeviceChecks.startFirst(this@HomeActivity, listOf(Intent(Settings.ACTION_SETTINGS))) },
@@ -206,13 +223,20 @@ class HomeActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Eligiendo una foto en la galería: es parte de «Personalizar», al volver se sigue ahí
+        if (pickingPhoto) {
+            pickingPhoto = false
+            return
+        }
         // Al salir a otra app, el menú de familia no se queda abierto
-        if (screen.value == Screen.Admin || screen.value == Screen.AllApps) screen.value = Screen.Home
+        val s = screen.value
+        if (s == Screen.Admin || s == Screen.AllApps || s is Screen.Customize) screen.value = Screen.Home
     }
 
     override fun onResume() {
         super.onResume()
         visible = true
+        pickingPhoto = false // de vuelta de la galería (si al abrirla no llegó a pasar por onStop)
         Store.bump()
         CercaService.ensure(applicationContext)
         // Con una llamada sonando, el inicio nunca: p. ej. alguien pulsa el botón de inicio (o el sistema lo hace)

@@ -36,6 +36,11 @@ data class Config(
 
     fun isBlocked(number: String?): Boolean = Phone.matchKey(number)?.let { k -> calls.blockedNumbers.any { Phone.matchKey(it) == k } } == true
     fun isAllowed(number: String?): Boolean = Phone.matchKey(number)?.let { k -> calls.allowedNumbers.any { Phone.matchKey(it) == k } } == true
+
+    companion object {
+        /** Contactos del inicio, como mucho (igual que sanitizeConfig en el servidor). */
+        const val MAX_CONTACTS = 12
+    }
 }
 
 /** Su móvil: lo que Grandpa mantiene encendido o avisa para encender. Igual que DEFAULT_CONFIG.device en el servidor. */
