@@ -153,13 +153,14 @@ Mientras las apps estén solo en español, añade al final de las dos descripcio
 | Borrar la cuenta (app de la familia) | `https://findmygrandpa.com/borrar-cuenta` |
 | Email de contacto | `info@estudiofenixsoftware.com` (el mismo que `LEGAL_EMAIL`) |
 
-Desde la versión 1.0.2 las apps hablan con `findmygrandpa.com` (`cerca.serverUrl`). `dondeestamiabuelo.com` enseña la misma web y el mismo panel (para visitantes en castellano). El dominio provisional `cerca.estudiofenixsoftware.com` tiene que seguir en Dokploy mientras quede algún móvil con la 1.0.0 o la 1.0.1. **En Play Console** hay que cambiar a estas URL la política de privacidad, la de borrar la cuenta y el sitio web (estaban con el provisional), y subir los `.aab` nuevos.
+Desde la versión 1.0.2 las apps hablan con `findmygrandpa.com` (`cerca.serverUrl`). La portada sale en inglés en `findmygrandpa.com` y en castellano en `dondeestamiabuelo.com` (y en los demás dominios). `/privacidad` y `/borrar-cuenta` están en castellano en todos (son las URL de Play y de las apps); en inglés, `/privacy` y `/delete-account`. El panel es el mismo y está en castellano. El dominio provisional `cerca.estudiofenixsoftware.com` tiene que seguir en Dokploy mientras quede algún móvil con la 1.0.0 o la 1.0.1. **En Play Console** hay que cambiar a estas URL la política de privacidad, la de borrar la cuenta y el sitio web (estaban con el provisional), y subir los `.aab` nuevos.
 
 ## Estado en Play Console (5 dic 2026)
 
 Cuenta de organización «Estudio Fenix Software». Hecho:
 - Las dos apps creadas, con su AAB 1.0.0 en borrador de **prueba interna** (sin publicar).
-- Fichas completas en es-ES: textos, icono, gráfico de funciones y capturas (`docs/play-store/`).
+- Fichas completas en es-ES: textos, icono, gráfico de funciones y capturas (`docs/play-store/`). Los iconos salen de
+  los de `logo/` con `logo/iconos.ps1` (también los de las apps y la web).
 - Categoría (Grandpa: Comunicación · Find My Grandpa: Estilo de vida) y contacto.
 - Privacidad, anuncios, ID de publicidad, apps gubernamentales, funciones financieras, salud, comerciante y clasificación de contenido.
 - Seguridad de los datos rellenada y guardada como borrador en las dos.

@@ -47,6 +47,31 @@ test('páginas públicas: presentación en /, panel en /panel, privacidad y borr
   assert.equal((await inject('GET', '/site.css')).status, 200);
 });
 
+test('web pública en dos idiomas: la portada según el dominio; privacidad y borrar la cuenta, según la dirección', async (t) => {
+  const { app, inject } = await setup();
+  t.after(() => app.close());
+  const lang = (r) => r.body.match(/<html lang="(\w+)">/)?.[1];
+  const home = (host) => inject('GET', '/', null, { host });
+  const en = await home('findmygrandpa.com');
+  assert.equal(lang(en), 'en');
+  assert.match(en.body, /src="\/logo-web-en\.png"/);
+  assert.match(en.body, /href="\/privacy"/);
+  assert.equal(lang(await home('www.findmygrandpa.com')), 'en');
+  const es = await home('dondeestamiabuelo.com');
+  assert.equal(lang(es), 'es');
+  assert.match(es.body, /src="\/logo-web-es\.png"/);
+  assert.equal(lang(await home('cerca.estudiofenixsoftware.com')), 'es', 'los demás dominios, en español');
+  // Las apps y Google Play enlazan a /privacidad y /borrar-cuenta de findmygrandpa.com: en español
+  assert.equal(lang(await inject('GET', '/privacidad', null, { host: 'findmygrandpa.com' })), 'es');
+  assert.equal(lang(await inject('GET', '/borrar-cuenta', null, { host: 'findmygrandpa.com' })), 'es');
+  for (const url of ['/en', '/privacy', '/delete-account']) assert.equal(lang(await inject('GET', url)), 'en', url);
+  assert.equal(lang(await inject('GET', '/es', null, { host: 'findmygrandpa.com' })), 'es');
+  // Las imágenes que usan las páginas están
+  for (const img of ['/logo-web-es.png', '/logo-web-en.png', '/icon-web-192.png', '/icon-web-apple.png', '/icon-grandpa-192.png', '/icon-hijos-192.png']) {
+    assert.equal((await inject('GET', img)).status, 200, img);
+  }
+});
+
 test('borrar la cuenta: se borra lo suyo, lo compartido pasa a la familia y se puede hacer desde la web', async (t) => {
   const { app, dataDir, inject, session } = await setup();
   t.after(() => app.close());

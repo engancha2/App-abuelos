@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El degradado del icono (de verde agua arriba a azul abajo), por si el móvil enseña algo más que el centro -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:startColor="#29D0B1" android:endColor="#014179" />
+</shape>

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +81,9 @@ fun AlertsTab(vm: SeniorViewModel) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var acking by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<Long?>(null) } // el aviso que se está borrando
+    var clearing by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
 
     suspend fun load() {
         loading = true
@@ -117,6 +122,48 @@ fun AlertsTab(vm: SeniorViewModel) {
         }
     }
 
+    // Borrar un aviso (para toda su familia): sale de la lista al momento
+    fun delete(alert: Alert) {
+        if (deleting != null) return
+        deleting = alert.id
+        vm.launch {
+            try {
+                FamilyApi.deleteAlert(vm.seniorId, alert.id)
+                alerts = alerts?.filterNot { it.id == alert.id }
+                vm.refresh() // el contador de la pestaña, si no estaba visto
+            } finally {
+                deleting = null
+            }
+        }
+    }
+
+    // Borrar todos los ya vistos (p. ej. los de las pruebas)
+    fun clearSeen() {
+        if (clearing) return
+        clearing = true
+        vm.launch {
+            try {
+                FamilyApi.clearSeenAlerts(vm.seniorId)
+                load()
+            } finally {
+                clearing = false
+            }
+        }
+    }
+
+    if (confirmClear) {
+        val n = alerts.orEmpty().count { it.seen }
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("¿Borrar los avisos vistos?") },
+            text = { Text("Se borran los $n avisos que ya habéis visto, para toda la familia. No se puede deshacer.") },
+            confirmButton = {
+                TextButton(onClick = { confirmClear = false; clearSeen() }) { Text("Borrar", color = FamiliaColors.danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } },
+        )
+    }
+
     PullToRefreshBox(
         isRefreshing = loading && alerts != null,
         onRefresh = {
@@ -144,10 +191,28 @@ fun AlertsTab(vm: SeniorViewModel) {
                         else Text("✓  Marcar todo como visto")
                     }
                 }
+                val seenCount = list.count { it.seen }
+                if (seenCount > 0) item(key = "clear") {
+                    OutlinedButton(
+                        onClick = { confirmClear = true },
+                        enabled = !clearing,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = FamiliaColors.danger),
+                        border = BorderStroke(1.dp, FamiliaColors.danger),
+                    ) {
+                        if (clearing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Text("🗑  Borrar los vistos ($seenCount)")
+                    }
+                }
                 items(list, key = { it.id }) { a ->
-                    AlertCard(a, onMap = {
-                        if (a.lat != null && a.lng != null && !openMap(context, a.lat, a.lng)) vm.toast("No hay ninguna app para ver mapas en este móvil")
-                    })
+                    AlertCard(
+                        a,
+                        deleting = deleting == a.id,
+                        onMap = {
+                            if (a.lat != null && a.lng != null && !openMap(context, a.lat, a.lng)) vm.toast("No hay ninguna app para ver mapas en este móvil")
+                        },
+                        onDelete = { delete(a) },
+                    )
                 }
             }
         }
@@ -155,7 +220,7 @@ fun AlertsTab(vm: SeniorViewModel) {
 }
 
 @Composable
-private fun AlertCard(alert: Alert, onMap: () -> Unit) {
+private fun AlertCard(alert: Alert, deleting: Boolean, onMap: () -> Unit, onDelete: () -> Unit) {
     val kind = KINDS[alert.type] ?: OTHER
     val sos = alert.type == "sos"
     val unseen = !alert.seen
@@ -199,13 +264,20 @@ private fun AlertCard(alert: Alert, onMap: () -> Unit) {
                     fontWeight = if (unseen) FontWeight.Medium else FontWeight.Normal,
                 )
                 Text(timeFmt(alert.ts), style = MaterialTheme.typography.bodyMedium, color = soft)
-                if (alert.lat != null && alert.lng != null) {
-                    OutlinedButton(
-                        onClick = onMap,
-                        modifier = Modifier.padding(top = 4.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (loud) Color.White else MaterialTheme.colorScheme.primary),
-                        border = BorderStroke(1.dp, if (loud) Color.White else MaterialTheme.colorScheme.outline),
-                    ) { Text("📍  Ver en el mapa") }
+                // «Ver en el mapa» (si trae dónde estaba) y «Borrar», a la derecha
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (alert.lat != null && alert.lng != null) {
+                        OutlinedButton(
+                            onClick = onMap,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (loud) Color.White else MaterialTheme.colorScheme.primary),
+                            border = BorderStroke(1.dp, if (loud) Color.White else MaterialTheme.colorScheme.outline),
+                        ) { Text("📍  Ver en el mapa") }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onDelete, enabled = !deleting) {
+                        if (deleting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = soft)
+                        else Text("Borrar", color = soft)
+                    }
                 }
             }
         }

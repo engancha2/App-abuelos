@@ -82,12 +82,24 @@ Requisitos: Android 10 o superior y Google Play Services (geovallas y ubicación
 
 **Versión para Google Play.** La firma está en `android/keystore.properties` y `android/keystore/` (fuera de git). **Guarda una copia de los dos en un sitio seguro** (gestor de contraseñas o nube privada): es la clave de subida. Con la *firma de apps de Google Play* activada, si se pierde se puede pedir otra a Google, pero tarda días.
 
+Cada app tiene dos versiones (sabores): **play**, la de Google Play, y **directa**, la APK de `findmygrandpa.com/descargas`, que se actualiza sola (ver abajo). Google Play no permite que una app se actualice por su cuenta, así que lo de la autoactualización solo va en la directa.
+
 ```
 cd android
-./gradlew :app:bundleRelease :familia:bundleRelease
+./gradlew :app:bundlePlayRelease :familia:bundlePlayRelease
 ```
 
-Los paquetes quedan en `app/build/outputs/bundle/release/app-release.aab` y `familia/build/outputs/bundle/release/familia-release.aab`. Antes de cada subida, sube `versionCode` en `app/build.gradle.kts` y `familia/build.gradle.kts`.
+Los paquetes quedan en `app/build/outputs/bundle/playRelease/app-play-release.aab` y `familia/build/outputs/bundle/playRelease/familia-play-release.aab`. Antes de cada subida, sube `versionCode` en `app/build.gradle.kts` y `familia/build.gradle.kts`.
+
+**Actualizar las APK de la web (mientras no están en Google Play).** Sube `versionCode` y `versionName`, compila la directa y cópiala a descargas:
+
+```
+./gradlew :app:assembleDirectaRelease :familia:assembleDirectaRelease
+cp app/build/outputs/apk/directa/release/app-directa-release.apk ../server/public/descargas/grandpa.apk
+cp familia/build/outputs/apk/directa/release/familia-directa-release.apk ../server/public/descargas/find-my-grandpa.apk
+```
+
+Al publicarlo, cada móvil lo nota en unas horas (o al abrir la app) y se instala solo: en Android 12 o posterior sin preguntar, con la pantalla apagada y sin llamada; en Android 11 o anterior Android pide un toque («¿Quieres actualizar esta aplicación?») la próxima vez que se ve la app. La versión que se ofrece la lee el servidor de la propia APK (`GET /api/apps/latest`). Cada móvil necesita, una vez, el permiso de instalar apps desconocidas para la app; por cable: `adb shell appops set com.estudiofenix.cerca REQUEST_INSTALL_PACKAGES allow`.
 
 ## 3. Probar en el Redmi antes de dárselo
 

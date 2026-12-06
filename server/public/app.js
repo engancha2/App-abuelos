@@ -365,6 +365,33 @@ function locationProblem(st) {
   return null;
 }
 
+// ---- Trayectos (los parte el servidor, src/trips.js): en el mapa solo se ve, en rojo, el que se toque
+const TRIP_COLOR = '#dc2626';
+const TRIPS_PAGE = 15;
+const tripClock = (ts) => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const tripDay = (ts) => {
+  const d = new Date(ts);
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (d.toDateString() === new Date().toDateString()) return 'Hoy';
+  if (d.toDateString() === yesterday.toDateString()) return 'Ayer';
+  const text = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  return text[0].toUpperCase() + text.slice(1);
+};
+const tripKm = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km`);
+const tripDuration = (ms) => {
+  const min = Math.max(1, Math.round(ms / 60_000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
+};
+/** "Sale de Casa", "Llega a Casa", "Casa → Parque"…; vacío si no sale ni llega a ninguna zona. */
+const tripPlaces = (t) => {
+  if (t.ongoing) return t.from ? `En camino desde ${esc(t.from)}` : 'En camino';
+  if (t.from && t.to) return `${esc(t.from)} → ${esc(t.to)}`;
+  if (t.from) return `Sale de ${esc(t.from)}`;
+  if (t.to) return `Llega a ${esc(t.to)}`;
+  return '';
+};
+
 async function tabMap(el) {
   const s = state.senior;
   if (!s.paired) {
@@ -381,26 +408,80 @@ async function tabMap(el) {
     </div>
     ${problem ? `<div class="card"><b class="warn">${esc(problem)}</b></div>` : ''}
     <div id="map" class="map"></div>
-    ${premium() ? `<div class="row">
-      <label class="field grow" style="margin:0"><span>Recorrido</span>
-        <select id="range">
-          <option value="3">Últimas 3 horas</option>
-          <option value="24" selected>Últimas 24 horas</option>
-          <option value="72">Últimos 3 días</option>
-          <option value="168">Última semana</option>
-        </select>
-      </label>
-    </div>` : lockCard('Historial de recorridos', 'Por dónde ha ido las últimas horas o días. Ahora solo se ve su última posición.')}
+    ${premium() ? `<div class="card" id="trips"><b>Trayectos</b><p class="hint" style="margin:6px 0 0">Cargando sus trayectos…</p></div>`
+      : lockCard('Trayectos', 'Por dónde ha ido en el último mes, trayecto a trayecto. Ahora solo se ve su última posición.')}
     <p class="hint">Modo actual: <b>${modeLabel(s.config.location)}</b>. Lo cambias en <a href="#/s/${s.id}/ubicacion">Ubicación</a>.</p>`;
 
   const map = newMap($('#map'));
   drawZones(map, s.config.location.zones);
-  let marker = null, accuracy = null, track = null, first = true;
+  let marker = null, accuracy = null, first = true;
+  let trips = [], shown = TRIPS_PAGE, picked = null, route = null; // picked = la hora de salida del que se ve
+
+  // El trayecto elegido: la línea roja, un círculo blanco donde sale y uno rojo donde llega
+  const drawRoute = (fit) => {
+    route?.remove();
+    route = null;
+    const t = trips.find((x) => x.start === picked);
+    if (!t) { picked = null; return; }
+    const line = L.polyline(t.path, { color: TRIP_COLOR, weight: 5, opacity: 0.85 });
+    const ends = [L.circleMarker(t.path[0], { radius: 7, color: TRIP_COLOR, weight: 3, fillColor: '#fff', fillOpacity: 1 })
+      .bindTooltip(`Sale a las ${tripClock(t.start)}`)];
+    if (!t.ongoing) {
+      ends.push(L.circleMarker(t.path.at(-1), { radius: 7, color: TRIP_COLOR, weight: 3, fillColor: TRIP_COLOR, fillOpacity: 1 })
+        .bindTooltip(`Llega a las ${tripClock(t.end)}`));
+    }
+    route = L.layerGroup([line, ...ends]).addTo(map);
+    if (fit) map.fitBounds(line.getBounds(), { padding: [30, 30], maxZoom: 17 });
+  };
+
+  const renderTrips = () => {
+    const box = $('#trips');
+    if (!box) return;
+    if (!trips.length) {
+      box.innerHTML = `<b>Trayectos</b><p class="hint" style="margin:6px 0 0">Aún no hay trayectos. Cada vez que vaya de un sitio a otro, saldrá aquí (se guardan ${s.config.location.retentionDays} días).</p>`;
+      return;
+    }
+    let day = null;
+    const rows = trips.slice(0, shown).map((t) => {
+      const d = tripDay(t.start);
+      const head = d === day ? '' : `<div class="tripday">${d}</div>`;
+      day = d;
+      const when = t.ongoing ? `Desde las ${tripClock(t.start)}` : `${tripClock(t.start)} – ${tripClock(t.end)}`;
+      const places = tripPlaces(t);
+      return `${head}<button class="trip ${t.start === picked ? 'on' : ''}" data-start="${t.start}">
+          <span class="grow"><b>${when}</b>${places ? `<br><span class="muted">${places}</span>` : ''}</span>
+          <span class="muted">${tripDuration((t.ongoing ? Date.now() : t.end) - t.start)} · ${tripKm(t.distance)}</span>
+        </button>`;
+    }).join('');
+    box.innerHTML = `<b>Trayectos</b>
+      <p class="hint" style="margin:4px 0 8px">Toca uno para verlo en el mapa (en rojo); tócalo otra vez para quitarlo.</p>
+      ${rows}
+      ${trips.length > shown ? `<button class="btn small" id="moretrips" style="margin-top:8px">Ver más (${trips.length - shown})</button>` : ''}`;
+    box.querySelectorAll('.trip').forEach((b) => {
+      b.onclick = () => {
+        const start = Number(b.dataset.start);
+        picked = picked === start ? null : start;
+        drawRoute(true);
+        renderTrips();
+        // Si la lista queda por debajo (en el móvil), sube hasta el mapa para verlo
+        if (picked) $('#map').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      };
+    });
+    const more = $('#moretrips');
+    if (more) more.onclick = () => { shown += TRIPS_PAGE; renderTrips(); };
+  };
+
+  const loadTrips = async () => {
+    if (!premium()) return;
+    try {
+      trips = await api('GET', `/api/seniors/${s.id}/trips?days=${s.config.location.retentionDays}`);
+    } catch { return; }
+    drawRoute(false);
+    renderTrips();
+  };
 
   const refresh = async () => {
     await reloadSenior();
-    const hours = Number($('#range')?.value ?? 24);
-    const pts = await api('GET', `/api/seniors/${s.id}/locations?since=${Date.now() - hours * 3600_000}`);
     const last = state.senior.lastLocation;
     const st = state.senior.status;
     $('#mapstatus').innerHTML = `
@@ -410,8 +491,6 @@ async function tabMap(el) {
         ${st?.battery != null ? `<span class="pill">🔋 ${st.battery}%${st.charging ? ' ⚡' : ''}</span>` : ''}
       </div>
       <div class="muted" style="font-size:.9rem">${last ? `Última posición ${ago(last.ts)}${last.accuracy ? ` · ±${Math.round(last.accuracy)} m` : ''}` : 'Aún no hay posiciones'}</div>`;
-    track?.remove();
-    track = pts.length > 1 ? L.polyline(pts.map((p) => [p.lat, p.lng]), { color: '#d9822b', weight: 3, opacity: 0.7 }).addTo(map) : null;
     const go = $('#directions');
     go.hidden = !last;
     if (last) go.href = `https://www.google.com/maps/dir/?api=1&destination=${last.lat.toFixed(6)},${last.lng.toFixed(6)}`;
@@ -426,7 +505,6 @@ async function tabMap(el) {
       map.setView([s.config.location.zones[0].lat, s.config.location.zones[0].lng], 15); first = false;
     }
   };
-  if ($('#range')) $('#range').onchange = refresh;
   $('#locate').onclick = async () => {
     try {
       const r = await api('POST', `/api/seniors/${s.id}/locate`);
@@ -434,7 +512,13 @@ async function tabMap(el) {
     } catch (err) { toast(err.message, true); }
   };
   await refresh();
-  state.poll = setInterval(() => refresh().catch(() => {}), 10_000);
+  await loadTrips();
+  // Su posición cada 10 s; los trayectos cada minuto (o a la vez, si se está viendo uno en camino)
+  let tick = 0;
+  state.poll = setInterval(() => {
+    refresh().catch(() => {});
+    if (++tick % 6 === 0 || trips.find((t) => t.start === picked)?.ongoing) loadTrips();
+  }, 10_000);
 }
 
 function modeLabel(loc) {
@@ -454,8 +538,12 @@ async function tabAlerts(el) {
     sos: '🆘', zone_exit: '📍', zone_enter: '🏠', low_battery: '🔋', offline: '📵', setup_problem: '⚠️', auto_answer: '📞',
     trial_ending: '⏳', trial_ended: '⏳',
   };
+  const seen = alerts.filter((a) => a.acknowledged).length;
   el.innerHTML = `
-    ${alerts.some((a) => !a.acknowledged) ? `<button class="btn" id="ack" style="margin-bottom:12px">Marcar todo como visto</button>` : ''}
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      ${alerts.some((a) => !a.acknowledged) ? `<button class="btn" id="ack">Marcar todo como visto</button>` : ''}
+      ${seen ? `<button class="btn danger" id="clear">Borrar los vistos (${seen})</button>` : ''}
+    </div>
     ${alerts.length ? '' : '<div class="card empty">Sin avisos. ¡Todo tranquilo!</div>'}
     ${alerts.map((a) => `
       <div class="card alert ${a.acknowledged ? '' : 'unread'}">
@@ -465,9 +553,25 @@ async function tabAlerts(el) {
           <div class="muted" style="font-size:.88rem">${timeFmt(a.ts)}
             ${a.lat != null ? ` · <a href="https://www.google.com/maps?q=${a.lat},${a.lng}" target="_blank" rel="noopener">Ver en Google Maps</a>` : ''}</div>
         </div>
+        <button class="btn small" data-del="${a.id}" title="Borrar este aviso" style="margin-left:auto;flex:none">Borrar</button>
       </div>`).join('')}`;
+  // Tras cambiar algo: el contador de la pestaña (avisos sin ver) y la lista
+  const done = async () => { await reloadSenior(); renderDetail(); };
   const ack = $('#ack');
-  if (ack) ack.onclick = async () => { await api('POST', `/api/seniors/${s.id}/alerts/ack`); await reloadSenior(); renderDetail(); };
+  if (ack) ack.onclick = async () => { await api('POST', `/api/seniors/${s.id}/alerts/ack`); await done(); };
+  const clear = $('#clear');
+  if (clear) {
+    clear.onclick = async () => {
+      if (!confirm(`¿Borrar los ${seen} avisos ya vistos? Se borran para toda la familia.`)) return;
+      try { await api('POST', `/api/seniors/${s.id}/alerts/clear`); await done(); } catch (err) { toast(err.message, true); }
+    };
+  }
+  el.querySelectorAll('[data-del]').forEach((b) => {
+    b.onclick = async () => {
+      try { await api('DELETE', `/api/seniors/${s.id}/alerts/${b.dataset.del}`); } catch (err) { toast(err.message, true); }
+      await done();
+    };
+  });
 }
 
 // ---- Contactos

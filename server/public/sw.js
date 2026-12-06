@@ -6,7 +6,7 @@ self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : { title: 'Find My Grandpa', body: '' };
   event.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
-    icon: '/icon.svg',
+    icon: '/icon-hijos-192.png',
     badge: '/icon.svg',
     tag: `cerca-${data.data?.seniorId ?? ''}-${data.data?.alertId ?? Date.now()}`,
     requireInteraction: data.title.includes('SOS'),

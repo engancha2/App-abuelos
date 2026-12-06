@@ -82,6 +82,21 @@ data class LocationPoint(
 )
 
 /**
+ * Un trayecto: de un sitio donde se quedó un rato a otro (los parte el servidor, server/src/trips.js).
+ * [from] y [to] son la zona de la que sale y a la que llega, si alguna; [path], su camino como [lat, lng].
+ */
+@Serializable
+data class Trip(
+    val start: Long,
+    val end: Long,
+    val distance: Int,
+    val from: String? = null,
+    val to: String? = null,
+    val ongoing: Boolean = false,
+    val path: List<List<Double>> = emptyList(),
+)
+
+/**
  * El plan de una persona (server/src/billing.js):
  * - trial: mes gratis ([trialEndsAt] null = aún no ha empezado: empieza al emparejar su móvil)
  * - premium: suscripción pagada (por cualquiera de la familia) hasta [premiumUntil]

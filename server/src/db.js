@@ -156,6 +156,17 @@ export function openDb(dataDir) {
   // Con qué versión de la app se le mandó la configuración: si cambia (se actualiza), la vuelve a pedir entera
   if (!seniorCols.includes('config_app_version')) db.exec(`ALTER TABLE seniors ADD COLUMN config_app_version TEXT`);
   if (!seniorCols.includes('pending_commands')) db.exec(`ALTER TABLE seniors ADD COLUMN pending_commands TEXT`);
+  // Versión 1: sus posiciones (y sus trayectos) se guardan un mes por defecto, antes 7 días. A quien lo tenía en
+  // 7 (lo de antes) se le pasa a 30; solo una vez, para no deshacer luego lo que elija la familia.
+  if (db.prepare('PRAGMA user_version').get().user_version < 1) {
+    for (const s of db.prepare(`SELECT id, config_json FROM seniors`).all()) {
+      const cfg = JSON.parse(s.config_json ?? '{}');
+      if (cfg.location?.retentionDays !== 7) continue;
+      cfg.location.retentionDays = 30;
+      db.prepare(`UPDATE seniors SET config_json = ? WHERE id = ?`).run(JSON.stringify(cfg), s.id);
+    }
+    db.exec('PRAGMA user_version = 1');
+  }
   // Personas ya emparejadas antes de que existiera el mes gratis: empieza ahora
   db.prepare(`UPDATE seniors SET trial_started_at = ? WHERE trial_started_at IS NULL AND device_token_hash IS NOT NULL`).run(Date.now());
   return db;
@@ -197,7 +208,7 @@ export const DEFAULT_CONFIG = Object.freeze({
     intervalMinutes: 15,
     outsideZoneSeconds: 60,     // en modo zona: frecuencia mientras está fuera
     zones: [],                  // [{ id, name, lat, lng, radius }]
-    retentionDays: 7,
+    retentionDays: 30,          // días que se guardan sus posiciones (y con ellas, sus trayectos)
   },
   blockedApps: [],              // paquetes ocultos en "Aplicaciones" (por defecto se ven todas)
   appOrder: [],                 // orden de "Aplicaciones": paquetes y "folder:<id>"; lo demás, al final por nombre

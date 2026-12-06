@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delete my account · Find My Grandpa</title>
+  <meta name="theme-color" content="#1f6f5c">
+  <link rel="icon" href="/icon-web-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icon-web-apple.png">
+  <link rel="alternate" hreflang="es" href="/borrar-cuenta">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/"><img class="brand-logo" src="/logo-web-en.png" alt="Find My Grandpa?"></a>
+      <nav><a class="cta" href="/panel">Sign in</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap narrow doc">
+    <h1>Delete my account</h1>
+    <p>You can delete your Find My Grandpa account right here, without having the app installed. You can also do it from the app: <b>⋮</b> menu → <b>Borrar mi cuenta</b>.</p>
+
+    <h2>What gets deleted</h2>
+    <ul>
+      <li>Your account: name, email and password, and your alerts on your phone and browser.</li>
+      <li>The older people you added <b>if they have no other family in the app</b>, with all their data: contacts and photos, locations, alerts and settings. Their phone is disconnected.</li>
+      <li>If they do have other family, they stay with them: they pass to the family member who has been there longest.</li>
+    </ul>
+    <p>It is deleted immediately and cannot be undone. We only keep subscription records without personal data that the law requires us to keep.</p>
+    <p><b>If you pay for a subscription, cancel it on Google Play</b> (Payments &amp; subscriptions): deleting the account does not cancel it.</p>
+
+    <h2>Delete now</h2>
+    <form class="form" id="form">
+      <label>Your account email <input type="email" name="email" required autocomplete="username"></label>
+      <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500">
+        <input type="checkbox" name="sure" required style="margin-top:6px"> I understand it is deleted forever and cannot be undone.
+      </label>
+      <button class="btn danger" id="go">Delete my account</button>
+    </form>
+    <div id="msg" class="msg" hidden></div>
+
+    <p class="muted" style="margin-top:32px">Forgotten your password, or want to delete only some data? Write to us at <a href="mailto:{{LEGAL_EMAIL}}">{{LEGAL_EMAIL}}</a> from your account's email and we'll do it within one month at most.</p>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <span class="grow">© {{LEGAL_NAME}}</span>
+      <a href="/">Home</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/borrar-cuenta" hreflang="es" lang="es">Español</a>
+    </div>
+  </footer>
+
+  <script>
+    const form = document.getElementById('form');
+    const msg = document.getElementById('msg');
+    const show = (text, ok) => { msg.textContent = text; msg.className = `msg ${ok ? 'ok' : 'error'}`; msg.hidden = false; };
+    // The server answers in Spanish: here, the same errors in English
+    const ERRORS = { 403: 'Wrong email or password', 429: 'Too many attempts, please wait a few minutes' };
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = new FormData(form);
+      const go = document.getElementById('go');
+      go.disabled = true;
+      try {
+        const res = await fetch('/api/account/delete', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: data.get('email'), password: data.get('password') }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(ERRORS[res.status] || 'The account could not be deleted');
+        form.hidden = true;
+        show('Your account has been deleted.' + (body.cancelSubscription ? ' Remember to cancel the subscription on Google Play → Payments & subscriptions.' : ''), true);
+      } catch (err) {
+        show(err.message, false);
+      } finally {
+        go.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

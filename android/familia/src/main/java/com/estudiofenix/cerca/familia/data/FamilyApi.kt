@@ -192,6 +192,10 @@ object FamilyApi {
     suspend fun locations(id: Long, since: Long): List<LocationPoint> =
         call("GET", "/api/seniors/$id/locations?since=$since", out = ListSerializer(LocationPoint.serializer()))!!
 
+    /** Sus trayectos de los últimos [days] días, el más reciente primero. */
+    suspend fun trips(id: Long, days: Int): List<Trip> =
+        call("GET", "/api/seniors/$id/trips?days=$days", out = ListSerializer(Trip.serializer()))!!
+
     suspend fun alerts(id: Long): List<Alert> = call("GET", "/api/seniors/$id/alerts", out = ListSerializer(Alert.serializer()))!!
 
     /** Su registro de llamadas de los últimos [days] días, lo más reciente primero. */
@@ -211,6 +215,16 @@ object FamilyApi {
             put("manual", manual)
             minutes?.let { put("minutes", it) }
         }, QuietResponse.serializer())!!
+
+    /** Borra un aviso, para toda su familia. */
+    suspend fun deleteAlert(id: Long, alertId: Long) {
+        call<Unit>("DELETE", "/api/seniors/$id/alerts/$alertId")
+    }
+
+    /** Borra todos sus avisos ya vistos (los de las pruebas, los viejos…), para toda su familia. */
+    suspend fun clearSeenAlerts(id: Long) {
+        call<Unit>("POST", "/api/seniors/$id/alerts/clear")
+    }
 
     suspend fun ackAlerts(id: Long) {
         call<Unit>("POST", "/api/seniors/$id/alerts/ack")

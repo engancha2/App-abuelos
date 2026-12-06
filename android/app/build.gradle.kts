@@ -19,8 +19,8 @@ android {
         applicationId = "com.estudiofenix.cerca"
         minSdk = 29          // Android 10: RoleManager (inicio + teléfono) y filtrado de llamadas
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = 10
+        versionName = "1.0.9"
         val serverUrl = (project.findProperty("cerca.serverUrl") as String?) ?: "https://cerca.tudominio.com"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }
@@ -40,6 +40,20 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    // Dos versiones: «directa», la APK de findmygrandpa.com/descargas, que se actualiza sola desde el servidor
+    // (core/update/SelfUpdate.kt), y «play», la de Google Play, que no permite que una app se actualice por su cuenta.
+    // APK de descargas: assembleDirectaRelease. Google Play: bundlePlayRelease.
+    flavorDimensions += "canal"
+    productFlavors {
+        create("directa") {
+            dimension = "canal"
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+        }
+        create("play") {
+            dimension = "canal"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
     }
     compileOptions {

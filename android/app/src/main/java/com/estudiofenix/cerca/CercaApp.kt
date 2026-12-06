@@ -1,5 +1,6 @@
 package com.estudiofenix.cerca
 
+import com.estudiofenix.cerca.update.SelfUpdate
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -25,6 +26,8 @@ class CercaApp : Application() {
         Store.init(this)
         createChannels()
         Sync.schedule(this)
+        // La APK de descargas se actualiza sola desde el servidor (mientras no está en Google Play)
+        if (BuildConfig.SELF_UPDATE) SelfUpdate.schedule(this, Store.serverUrl, "grandpa")
     }
 
     private fun createChannels() {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo del módulo común que va en las dos apps: la autoactualización de las APK de la web (update/SelfUpdate.kt).
+     El permiso para instalar (REQUEST_INSTALL_PACKAGES) no está aquí: solo lo lleva el sabor «directa» de cada app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service
+            android:name="com.estudiofenix.cerca.update.UpdateJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name="com.estudiofenix.cerca.update.UpdateStatusReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

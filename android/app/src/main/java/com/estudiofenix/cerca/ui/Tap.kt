@@ -2,6 +2,7 @@ package com.estudiofenix.cerca.ui
 
 import android.content.Context
 import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -24,6 +25,20 @@ object Tap {
         runCatching { vibrator(ctx)?.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE)) }
         // Con volumen explícito suena aunque los "sonidos al tocar" estén desactivados
         runCatching { ctx.getSystemService(AudioManager::class.java)?.playSoundEffect(AudioManager.FX_KEY_CLICK, 1f) }
+    }
+
+    private var tone: ToneGenerator? = null
+
+    /**
+     * Mientras mantiene pulsado el SOS, cada medio segundo: vibración y pitido cortos, para que note que lo está
+     * pulsando. Suena por el volumen de alarma, que no se calla con el móvil en silencio.
+     */
+    fun sosTick(ctx: Context) {
+        runCatching { vibrator(ctx)?.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE)) }
+        runCatching {
+            val t = tone ?: ToneGenerator(AudioManager.STREAM_ALARM, 90).also { tone = it }
+            t.startTone(ToneGenerator.TONE_PROP_BEEP, 150)
+        }
     }
 
     /** Más larga, para lo importante: el SOS al activarse o el menú de la familia al abrirse. */

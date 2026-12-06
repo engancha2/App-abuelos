@@ -15,6 +15,8 @@ import {
 } from './billing.js';
 import { RINGTONES, ringtoneWav } from './ringtones.js';
 import { createPages, pageVars, missingVars } from './pages.js';
+import { findTrips } from './trips.js';
+import { latestApks } from './apkinfo.js';
 import {
   now, sha256, randomToken, hashPassword, verifyPassword, parseCookies, haversineMeters, sanitizeConfig, phoneKey,
   sanitizePhoneBook, versionAtLeast, sanitizeNumbers, sanitizeUi, sanitizeSos,
@@ -222,9 +224,17 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   if (missing.length) app.log.warn(`Faltan datos para las páginas públicas (privacidad…): ${missing.join(', ')}`);
   const page = createPages({ dir: path.join(__dirname, '..', 'pages'), vars });
   const html = (name) => async (req, reply) => reply.type('text/html; charset=utf-8').send(page(name));
-  app.get('/', html('index'));
+  // En dos idiomas: la portada, según el dominio (findmygrandpa.com en inglés; dondeestamiabuelo.com y los demás en
+  // español). Privacidad y borrar la cuenta, según la dirección: /privacidad y /borrar-cuenta siguen en español en
+  // cualquier dominio (ahí enlazan las apps y Google Play) y en inglés están /privacy y /delete-account.
+  const englishHost = (req) => /(^|\.)findmygrandpa\.com$/i.test(String(req.hostname ?? ''));
+  app.get('/', async (req, reply) => html(englishHost(req) ? 'en/index' : 'index')(req, reply));
+  app.get('/es', html('index'));
+  app.get('/en', html('en/index'));
   app.get('/privacidad', html('privacidad'));
   app.get('/borrar-cuenta', html('borrar-cuenta'));
+  app.get('/privacy', html('en/privacy'));
+  app.get('/delete-account', html('en/delete-account'));
   // El panel pide sus archivos con la versión en la dirección (/app.js?v=…): tras cada despliegue, el
   // navegador no puede quedarse con los viejos. El panel abierto la compara (/api/meta) y se recarga solo.
   const publicDir = path.join(__dirname, '..', 'public');
@@ -236,6 +246,18 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   app.get('/panel', async (req, reply) => reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(panelHtml));
   // Provisional, mientras las apps no están en Google Play
   app.get('/descargas', async (req, reply) => reply.sendFile('descargas.html'));
+  // Autoactualización de las APK de la web (mientras las apps no están en Google Play): cada app pregunta aquí y, si
+  // hay una versión más nueva que la suya, la descarga de /descargas y se instala sola. La versión se lee de la propia
+  // APK (src/apkinfo.js): para publicar una versión nueva basta con copiarla a descargas. DESCARGAS_DIR, para pruebas.
+  const descargasDir = process.env.DESCARGAS_DIR ?? path.join(publicDir, 'descargas');
+  app.get('/api/apps/latest', async (req, reply) => reply.header('Cache-Control', 'no-cache').send(latestApks(descargasDir)));
+  if (process.env.DESCARGAS_DIR) {
+    app.get('/descargas/:file', async (req, reply) => {
+      const file = String(req.params.file);
+      if (!/^[\w.-]+\.apk$/.test(file)) return reply.code(404).send({ error: 'No encontrado' });
+      return reply.sendFile(file, descargasDir);
+    });
+  }
 
   // ======================================================================
   // AUTH FAMILIA
@@ -797,6 +819,18 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       .all(ctx.senior.id, since);
   });
 
+  // Sus trayectos de los últimos días (src/trips.js), el más reciente primero, cada uno con su camino. De pago, como
+  // el recorrido.
+  app.get('/api/seniors/:id/trips', async (req, reply) => {
+    const ctx = requireSenior(req, reply);
+    if (!ctx) return;
+    if (!planFor(ctx.senior).premium) return [];
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
+    const points = db.prepare(`SELECT lat, lng, accuracy, ts FROM locations WHERE senior_id = ? AND ts >= ? ORDER BY ts ASC`)
+      .all(ctx.senior.id, now() - days * 86400_000);
+    return findTrips(points, cfgOf(ctx.senior).location.zones, now()).reverse();
+  });
+
   app.get('/api/seniors/:id/alerts', async (req, reply) => {
     const ctx = requireSenior(req, reply);
     if (!ctx) return;
@@ -808,6 +842,22 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     if (!ctx) return;
     db.prepare(`UPDATE alerts SET acknowledged = 1 WHERE senior_id = ?`).run(ctx.senior.id);
     return { ok: true };
+  });
+
+  // Borrar avisos (para toda su familia): uno, o todos los ya vistos de una vez (p. ej. los de las pruebas)
+  app.delete('/api/seniors/:id/alerts/:alertId', async (req, reply) => {
+    const ctx = requireSenior(req, reply);
+    if (!ctx) return;
+    const r = db.prepare(`DELETE FROM alerts WHERE id = ? AND senior_id = ?`).run(Number(req.params.alertId), ctx.senior.id);
+    if (!r.changes) return reply.code(404).send({ error: 'Ese aviso ya no está' });
+    return { ok: true };
+  });
+
+  app.post('/api/seniors/:id/alerts/clear', async (req, reply) => {
+    const ctx = requireSenior(req, reply);
+    if (!ctx) return;
+    const r = db.prepare(`DELETE FROM alerts WHERE senior_id = ? AND acknowledged = 1`).run(ctx.senior.id);
+    return { ok: true, deleted: Number(r.changes) };
   });
 
   app.post('/api/seniors/:id/members', async (req, reply) => {

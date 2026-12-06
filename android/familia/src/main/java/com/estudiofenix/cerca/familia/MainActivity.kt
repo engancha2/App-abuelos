@@ -1,5 +1,6 @@
 package com.estudiofenix.cerca.familia
 
+import com.estudiofenix.cerca.update.SelfUpdate
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -35,6 +36,12 @@ class MainActivity : ComponentActivity() {
 
     // Lo que pide un aviso tocado con la app ya abierta
     private val requested = mutableStateOf<Pair<Long, String>?>(null)
+
+    override fun onResume() {
+        super.onResume()
+        // La APK de descargas se actualiza sola; si el móvil pide confirmarlo (Android 11 o anterior), aquí
+        if (BuildConfig.SELF_UPDATE) SelfUpdate.onForeground(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

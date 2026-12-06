@@ -1,5 +1,6 @@
 package com.estudiofenix.cerca.home
 
+import android.os.SystemClock
 import android.content.Context
 import android.Manifest
 import android.text.format.DateFormat
@@ -8,8 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.composed
@@ -149,21 +149,42 @@ private fun clockLabel(ctx: Context, hhmm: String): String {
     return SimpleDateFormat(clockPattern(ctx, locale), locale).format(time)
 }
 
-/** Mantener pulsado [millis] para activar. Evita SOS y menús abiertos sin querer. */
+// SOS mientras se mantiene pulsado: fondo amarillo (letra negra) que se llena de naranja hasta que salta
+private val SOS_HOLD_BG = Color(0xFFFFD600)
+private val SOS_HOLD_FILL = Color(0xFFFF9100)
+
+/**
+ * Mantener pulsado [millis] para activar. Evita SOS y menús abiertos sin querer.
+ * [whileHolding] se hace desde que toca hasta que suelta o se activa (p. ej. pitar y vibrar, para que note que lo
+ * está pulsando).
+ */
 private fun Modifier.holdToTrigger(
     millis: Int,
     progress: Animatable<Float, AnimationVector1D>,
     scope: kotlinx.coroutines.CoroutineScope,
+    whileHolding: (suspend () -> Unit)? = null,
     onTrigger: () -> Unit,
 ) = composed {
     // La lambda cambia en cada recomposición (y la animación recompone): no puede ser la clave de pointerInput,
     // o el gesto se reinicia a mitad de pulsación.
     val trigger by rememberUpdatedState(onTrigger)
+    val holding by rememberUpdatedState(whileHolding)
     pointerInput(Unit) {
     detectTapGestures(onPress = {
         val job = scope.launch {
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(millis, easing = LinearEasing))
+            // Hijo de este trabajo: se para al soltar (se cancela todo) y al activarse
+            val during = holding?.let { launch { it() } }
+            // El tiempo, con el reloj y no con una animación: con las animaciones quitadas o aceleradas en el
+            // móvil (ajustes de desarrollo o de accesibilidad), una animación de 2 s dura 0 s o 1 s y el SOS
+            // saltaba con un solo toque. La barra se llena igual, a cada fotograma.
+            val start = SystemClock.uptimeMillis()
+            while (true) {
+                val elapsed = SystemClock.uptimeMillis() - start
+                progress.snapTo((elapsed.toFloat() / millis).coerceAtMost(1f))
+                if (elapsed >= millis) break
+                withFrameMillis { }
+            }
+            during?.cancel()
             trigger()
         }
         try {
@@ -307,22 +328,32 @@ fun HomeScreen(
         // ---- SOS: mantener pulsado 2 s (la familia puede quitarlo) ----
         // Justo debajo de los contactos, lejos del borde de abajo (donde se apoya la mano) y más bajo que antes:
         // en el borde inferior y tan grande se podía pulsar sin querer
+        // Mientras lo pulsa se pone amarillo y se va llenando de naranja hasta que salta, con un pitido y una
+        // vibración cada medio segundo: que se note que lo está pulsando (el rojo más oscuro de antes casi no se veía)
+        val sosPressing = sosHold.value > 0f
         if (cfg.sos.show) Box(
             // Altura mínima, no fija: con letra grande el texto ocupa dos líneas y antes se cortaba
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(20.dp)).background(Palette.red.copy(alpha = 0.85f))
-                .drawBehind { drawRect(Palette.red, size = size.copy(width = size.width * sosHold.value)) }
-                .holdToTrigger(2000, sosHold, scope) { Tap.strong(ctx); if (!onSos()) sosNotice = true },
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(20.dp))
+                .background(if (sosPressing) SOS_HOLD_BG else Palette.red.copy(alpha = 0.85f))
+                .drawBehind { drawRect(SOS_HOLD_FILL, size = size.copy(width = size.width * sosHold.value)) }
+                .holdToTrigger(2000, sosHold, scope, whileHolding = {
+                    while (true) {
+                        Tap.sosTick(ctx)
+                        delay(500)
+                    }
+                }) { Tap.strong(ctx); if (!onSos()) sosNotice = true },
             contentAlignment = Alignment.Center,
         ) {
             FitText(
-                stringResource(if (sosHold.value > 0f) R.string.home_sos_holding else R.string.home_sos),
+                stringResource(if (sosPressing) R.string.home_sos_holding else R.string.home_sos),
                 24.sp, Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, maxLines = 2,
+                fontWeight = FontWeight.Bold, color = if (sosPressing) Color.Black else Color.White,
+                textAlign = TextAlign.Center, maxLines = 2,
             )
         }
         if (cfg.sos.show) Spacer(Modifier.height(16.dp))
 
-        // ---- Botones fijos, de dos en dos (o uno por fila, si lo elige la familia), los que elija la familia y en su orden ----
+        // ---- Botones fijos: los que elija la familia, en su orden, y cada uno a toda la fila o de dos en dos ----
         // Por defecto: Mensajes (si lo activan) y Aplicaciones arriba; abajo del todo, donde mejor llega el dedo,
         // lo que más se usa: Contactos y Teléfono. También puede ser cualquier app suya (WhatsApp, Telegram…).
         val phoneLabel = stringResource(R.string.home_button_phone)

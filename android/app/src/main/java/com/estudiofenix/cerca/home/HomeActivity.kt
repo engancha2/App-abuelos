@@ -1,5 +1,7 @@
 package com.estudiofenix.cerca.home
 
+import com.estudiofenix.cerca.BuildConfig
+import com.estudiofenix.cerca.update.SelfUpdate
 import android.Manifest
 import android.content.Intent
 import android.os.Bundle
@@ -192,6 +194,8 @@ class HomeActivity : ComponentActivity() {
         askWriteContactsOnce()
         // La familia ha pedido desinstalar alguna app mientras no estaba el inicio delante
         if (Store.isPaired) Uninstaller.showNext(this)
+        // La APK de descargas se actualiza sola; si este móvil pide un toque para instalarla (Android 11), aquí
+        if (BuildConfig.SELF_UPDATE) SelfUpdate.onForeground(this)
         // Volumen, brillo, «No molestar»… por si lo han cambiado mientras estaba en otra app
         if (Store.isPaired) lifecycleScope.launch { DeviceGuard.apply(applicationContext) }
     }
