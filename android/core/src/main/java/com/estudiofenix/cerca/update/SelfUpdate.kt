@@ -73,6 +73,20 @@ object SelfUpdate {
         runCatching { js.schedule(job.build()) }.onFailure { Log.w(TAG, "No se ha podido programar", it) }
     }
 
+    /**
+     * Que siga la comprobación de cada 3 h. Algún móvil la borra sin avisar (un POCO M8 Pro con HyperOS 3 se quedó sin
+     * ella en las dos apps y no se actualizaban) y solo se programaba al arrancar la app: ahora también al verla.
+     */
+    private fun ensureScheduled(ctx: Context) {
+        val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+        if (js.getPendingJob(JOB_PERIODIC) != null) return
+        val p = prefs(ctx)
+        val server = p.getString("server", null) ?: return
+        val key = p.getString("key", null) ?: return
+        Log.w(TAG, "La comprobación de cada 3 h había desaparecido: se vuelve a programar")
+        schedule(ctx, server, key)
+    }
+
     /** Una comprobación aparte, en cuanto haya red (o pasados [delayMs]). */
     private fun runSoon(ctx: Context, delayMs: Long = 0) {
         val js = ctx.getSystemService(JobScheduler::class.java) ?: return
@@ -89,6 +103,7 @@ object SelfUpdate {
      */
     fun onForeground(activity: Activity) {
         val ctx = activity.applicationContext
+        runCatching { ensureScheduled(ctx) }
         val p = prefs(ctx)
         val now = System.currentTimeMillis()
         val pending = p.getString("pending", null)
