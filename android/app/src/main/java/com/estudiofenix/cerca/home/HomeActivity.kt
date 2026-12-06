@@ -4,12 +4,12 @@ import com.estudiofenix.cerca.BuildConfig
 import com.estudiofenix.cerca.update.SelfUpdate
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import com.estudiofenix.cerca.device.DeviceGuard
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.location.LocationRequest
@@ -51,6 +51,7 @@ class HomeActivity : ComponentActivity() {
         private var lastSyncAt = 0L
         private const val ASK_WRITE_CONTACTS = 7
         private const val ASK_LOCATION_ON = 8
+        private const val ASK_SMS = 9
 
         /** Si la pantalla de inicio está delante: solo entonces se abre la pregunta de desinstalar. */
         @Volatile var visible = false
@@ -72,14 +73,6 @@ class HomeActivity : ComponentActivity() {
     private val sosCountdown = mutableStateOf(false)
     // Su familia ha activado lo de sus SMS y falta el permiso: primero para qué es (SmsPermissionAsk), luego Android
     private val smsAsk = mutableStateOf(false)
-    private val smsPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        val granted = result.isNotEmpty() && result.values.all { it } && SmsForward.allowed(this)
-        val canAskAgain = shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS) ||
-            shouldShowRequestPermissionRationale(Manifest.permission.RECEIVE_SMS)
-        SmsForward.onAskResult(applicationContext, granted, canAskAgain)
-        // Que la familia lo vea ya y le lleguen también los de los últimos 7 días
-        if (granted) lifecycleScope.launch { Sync.syncNow(applicationContext) }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -168,7 +161,7 @@ class HomeActivity : ComponentActivity() {
                 if (smsAsk.value) SmsPermissionAsk(
                     onAllow = {
                         smsAsk.value = false
-                        smsPermissions.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS))
+                        requestPermissions(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS), ASK_SMS)
                     },
                     onLater = { smsAsk.value = false },
                 )
@@ -189,6 +182,20 @@ class HomeActivity : ComponentActivity() {
         if (!SmsForward.shouldAsk(this)) return
         SmsForward.markAsked(this)
         smsAsk.value = true
+    }
+
+    // Como el permiso de contactos (askWriteContactsOnce): requestPermissions, sin las ActivityResult (lint las rechaza
+    // por el Fragment viejo que traen los servicios de Google)
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != ASK_SMS) return
+        val granted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED } && SmsForward.allowed(this)
+        val canAskAgain = shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS) ||
+            shouldShowRequestPermissionRationale(Manifest.permission.RECEIVE_SMS)
+        SmsForward.onAskResult(applicationContext, granted, canAskAgain)
+        // Que la familia lo vea ya y le lleguen también los de los últimos 7 días
+        if (granted) lifecycleScope.launch { Sync.syncNow(applicationContext) }
     }
 
     override fun onNewIntent(intent: Intent) {
