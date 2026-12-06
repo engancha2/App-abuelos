@@ -13,6 +13,9 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.LocationSettingsRequest
 import com.google.android.gms.location.Priority
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +62,8 @@ class HomeActivity : ComponentActivity() {
     }
 
     private val screen = mutableStateOf<Screen>(Screen.Home)
+    // SOS que llama a emergencias: primero 5 segundos para cancelarlo (SosCountdown)
+    private val sosCountdown = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +88,7 @@ class HomeActivity : ComponentActivity() {
             }
 
             CercaTheme(highContrast = cfg.ui.highContrast, fontScale = cfg.ui.fontScale) {
+              Box(Modifier.fillMaxSize()) {
                 when (val s = current) {
                     is Screen.Contact -> {
                         val contact = cfg.contacts.firstOrNull { it.id == s.id }
@@ -110,11 +116,11 @@ class HomeActivity : ComponentActivity() {
                     Screen.Admin -> AdminScreen(
                         revision = revision,
                         onBack = { screen.value = Screen.Home },
-                        onSetup = { startActivity(Intent(this, SetupActivity::class.java)) },
+                        onSetup = { startActivity(Intent(this@HomeActivity, SetupActivity::class.java)) },
                         // startFirst: si el sistema no tiene esa pantalla, no se cierra la app
-                        onAndroidSettings = { DeviceChecks.startFirst(this, listOf(Intent(Settings.ACTION_SETTINGS))) },
+                        onAndroidSettings = { DeviceChecks.startFirst(this@HomeActivity, listOf(Intent(Settings.ACTION_SETTINGS))) },
                         onChooseLauncher = {
-                            DeviceChecks.startFirst(this, listOf(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_SETTINGS)))
+                            DeviceChecks.startFirst(this@HomeActivity, listOf(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_SETTINGS)))
                         },
                         onAllApps = { screen.value = Screen.AllApps },
                         onSync = { lifecycleScope.launch { Sync.syncNow(applicationContext, forceConfig = true) } },
@@ -123,20 +129,27 @@ class HomeActivity : ComponentActivity() {
                         cfg = cfg,
                         paired = paired,
                         inCall = calls.primary != null,
-                        onReturnToCall = { startActivity(InCallActivity.intent(this)) },
+                        onReturnToCall = { startActivity(InCallActivity.intent(this@HomeActivity)) },
                         onContact = { screen.value = Screen.Contact(it.id) },
                         onContacts = {
                             phoneBook = PhoneBookState()
                             screen.value = Screen.Contacts
                         },
-                        onDialer = { startActivity(Intent(this, DialerActivity::class.java)) },
-                        onMessages = { CallManager.openSms(this) },
+                        onDialer = { startActivity(Intent(this@HomeActivity, DialerActivity::class.java)) },
+                        onMessages = { CallManager.openSms(this@HomeActivity) },
                         onApps = { screen.value = Screen.Apps },
-                        onSos = { Sos.trigger(this) },
+                        // Emergencias: primero la cuenta atrás; lo demás (su familiar, o solo avisar), al momento
+                        onSos = { if (Sos.action == "emergency") { sosCountdown.value = true; true } else Sos.trigger(this@HomeActivity) },
                         onAdmin = { screen.value = Screen.Admin },
                         onFixProblem = ::fixProblem,
                     )
                 }
+                if (sosCountdown.value) SosCountdown(
+                    number = Sos.emergencyNumber(this@HomeActivity),
+                    onCancel = { sosCountdown.value = false },
+                    onCall = { sosCountdown.value = false; Sos.trigger(this@HomeActivity, "emergency") },
+                )
+              }
             }
         }
     }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -97,7 +98,7 @@ private val FIXED_HINTS = mapOf(
 private val CONTACT_LABELS = listOf(
     "call" to ("Llamar" to "El botón grande y verde."),
     "video" to ("Videollamada" to null),
-    "chat" to ("Chat" to null),
+    "chat" to ("Enviar mensaje" to null),
     "sms" to ("SMS" to "Con la app de mensajes de su móvil."),
     "back" to ("Volver" to "Sin él, para salir tiene que usar el botón o el gesto de «atrás» de su móvil."),
 )
@@ -140,10 +141,18 @@ fun ButtonsPage(vm: SeniorViewModel) {
 
         // ---------------------------------------------------------------- Inicio
         SectionTitle("Pantalla de inicio")
-        Hint("Los botones de abajo, de dos en dos y en este orden. Abajo del todo es donde mejor llega el dedo: pon ahí lo que más usa.")
+        Hint("Los botones de abajo, en este orden. Abajo del todo es donde mejor llega el dedo: pon ahí lo que más usa.")
         Spacer(Modifier.height(12.dp))
         val home = ui.home
-        HomePreview(home.map { buttonLabel(it, byPkg) })
+        // Uno por fila (más grandes y fáciles de leer) o de dos en dos (caben más)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Botones por fila:", style = MaterialTheme.typography.bodyLarge)
+            listOf(1 to "Uno", 2 to "Dos").forEach { (n, text) ->
+                FilterChip(selected = ui.homeColumns == n, onClick = { edit { it.copy(homeColumns = n) } }, label = { Text(text) })
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        HomePreview(home.map { buttonLabel(it, byPkg) }, ui.homeColumns, showSos = vm.draft?.sos?.show != false)
         Spacer(Modifier.height(12.dp))
         SectionCard {
             if (home.isEmpty()) Hint("Ningún botón: solo sus contactos y el SOS.")
@@ -178,6 +187,9 @@ fun ButtonsPage(vm: SeniorViewModel) {
             Spacer(Modifier.height(8.dp))
             Hint("Sin «Aplicaciones» no podrá abrir sus apps desde el inicio (salvo las que pongas como botón). El menú de la familia sigue: mantener pulsada la hora.")
         }
+
+        // ---------------------------------------------------------------- SOS
+        SosSection(vm)
 
         // ---------------------------------------------------------------- Contacto
         SectionTitle("Dentro de un contacto")
@@ -218,7 +230,7 @@ fun ButtonsPage(vm: SeniorViewModel) {
             )
         }
         if ("chat" in contact) {
-            SectionTitle("App para los chats")
+            SectionTitle("App para enviar mensajes")
             MessengerChoice(
                 options = UiConfig.CHAT_APPS, selected = ui.chatApp, apps = apps, byPkg = byPkg,
                 onSelect = { v -> edit { it.copy(chatApp = v) } },
@@ -252,12 +264,19 @@ private fun List<String>.move(i: Int, delta: Int): List<String> {
 
 /** Así quedan en su inicio: de dos en dos y, si son impares, el que sobra solo arriba (como en su móvil). */
 @Composable
-private fun HomePreview(labels: List<String>) {
-    if (labels.isEmpty()) return
-    val rows = if (labels.size % 2 == 1) listOf(labels.take(1)) + labels.drop(1).chunked(2) else labels.chunked(2)
+private fun HomePreview(labels: List<String>, columns: Int, showSos: Boolean) {
+    if (labels.isEmpty() && !showSos) return
+    val rows = when {
+        columns == 1 -> labels.map { listOf(it) }
+        labels.size % 2 == 1 -> listOf(labels.take(1)) + labels.drop(1).chunked(2)
+        else -> labels.chunked(2)
+    }
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Así se ve en su móvil", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (showSos) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth()) {
+                Text("SOS · mantén pulsado", Modifier.padding(10.dp), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onError)
+            }
             rows.forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { label ->
@@ -375,4 +394,69 @@ private fun AppPickerDialog(title: String, apps: List<AppEntry>, onDismiss: () -
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
+}
+
+/**
+ * El botón SOS: si sale en su inicio y qué hace al mantenerlo pulsado 2 segundos. Siempre avisa a la familia con
+ * su ubicación; además llama a emergencias (tras 5 segundos para cancelarlo), a su contacto de emergencia o a nadie.
+ */
+@Composable
+private fun SosSection(vm: SeniorViewModel) {
+    val draft = vm.draft ?: return
+    val sos = draft.sos
+    fun edit(change: (com.estudiofenix.cerca.data.SosConfig) -> com.estudiofenix.cerca.data.SosConfig) = vm.edit { it.copy(sos = change(it.sos)) }
+    SectionTitle("Botón SOS")
+    Hint("Se mantiene pulsado 2 segundos. Siempre os llega un aviso con su ubicación.")
+    outdated(vm, "1.0.8")?.let {
+        Spacer(Modifier.height(6.dp))
+        Hint("Su móvil tiene Grandpa $it: hasta la 1.0.8 el SOS siempre llama a su contacto de emergencia y no se puede quitar.")
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        Row(
+            Modifier.fillMaxWidth().toggleable(sos.show, role = Role.Switch) { v -> edit { it.copy(show = v) } }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("Mostrar el botón SOS", style = MaterialTheme.typography.bodyLarge)
+                Hint("Debajo de sus contactos, en rojo.")
+            }
+            Switch(checked = sos.show, onCheckedChange = null)
+        }
+        if (sos.show) {
+            HorizontalDivider()
+            Text("Al pulsarlo, además de avisaros:", style = MaterialTheme.typography.bodyLarge)
+            val contact = draft.sosContact?.name
+            listOf(
+                Triple("emergency", "Llamar a emergencias", "Antes cuenta 5 segundos con un botón grande de «Cancelar», por si lo ha pulsado sin querer."),
+                Triple("contact", if (contact != null) "Llamar a $contact" else "Llamar a su contacto de emergencia",
+                    "Su contacto de emergencia se elige en Contactos (el del SOS)."),
+                Triple("none", "No llamar a nadie", "Solo os llega el aviso."),
+            ).forEach { (value, title, desc) ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { edit { it.copy(call = value) } }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    RadioButton(selected = sos.call == value, onClick = null)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(title, fontWeight = FontWeight.SemiBold)
+                        Hint(desc)
+                    }
+                }
+            }
+            if (sos.call == "emergency") {
+                OutlinedTextField(
+                    value = sos.number,
+                    onValueChange = { v -> edit { it.copy(number = v.filter(Char::isDigit).take(15)) } },
+                    label = { Text("Número de emergencias") },
+                    placeholder = { Text("El de su país (112, 911…)") },
+                    supportingText = { Text("Déjalo vacío para el de su país: 112 en Europa, 911 en América.") },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
 }

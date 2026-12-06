@@ -162,11 +162,26 @@ export function sanitizeUi(ui) {
     showMenuButton: u.showMenuButton !== false,
     homeButtons,
     contactButtons,
+    homeColumns: u.homeColumns === 1 ? 1 : 2, // botones del inicio por fila
     videoApp: VIDEO_APPS.includes(u.videoApp) || appRef(u.videoApp) ? u.videoApp : 'whatsapp',
     chatApp: CHAT_APPS.includes(u.chatApp) ? u.chatApp : 'whatsapp',
     // Para las versiones de su app de antes de los botones (1.0.5 y anteriores)
     showContacts: homeButtons.includes('contacts'),
     showSms: homeButtons.includes('sms'),
+  };
+}
+
+/**
+ * El botón SOS: si se ve y qué hace al mantenerlo pulsado. Siempre avisa a la familia con su ubicación; además
+ * llama a emergencias (number, o el de su país si está vacío), a su contacto de emergencia o a nadie.
+ */
+export const SOS_CALLS = ['emergency', 'contact', 'none'];
+export function sanitizeSos(sos) {
+  const s = sos ?? {};
+  return {
+    show: s.show !== false,
+    call: SOS_CALLS.includes(s.call) ? s.call : 'emergency',
+    number: String(s.number ?? '').replace(/\D/g, '').slice(0, 15),
   };
 }
 
@@ -280,6 +295,7 @@ export function sanitizeConfig(input, defaults) {
     hiddenContacts: [...new Set((Array.isArray(c.hiddenContacts) ? c.hiddenContacts : [])
       .map((n) => phoneKey(n)).filter(Boolean))].slice(0, 500),
     ui: sanitizeUi(c.ui),
+    sos: sanitizeSos(c.sos),
     pinHash: typeof c.pinHash === 'string' && /^[a-f0-9]{64}$/.test(c.pinHash) ? c.pinHash : null,
     alerts: {
       lowBatteryPercent: clampInt(c.alerts?.lowBatteryPercent, 5, 50, defaults.alerts.lowBatteryPercent),

@@ -37,6 +37,7 @@ data class DeviceStatus(
     val quietActive: Boolean? = null,         // «No molestar» puesto ahora
     val dndAccess: Boolean? = null,           // false: los avisos (WhatsApp…) siguen sonando con «No molestar»
     val secureSettings: Boolean? = null,      // preparado por cable: enciende la ubicación sola
+    val fontScale: Float? = null,             // letra del sistema de su móvil (columnas de sus apps)
     val ts: Long? = null,
 )
 

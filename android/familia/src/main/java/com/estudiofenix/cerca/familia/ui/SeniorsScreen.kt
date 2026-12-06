@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -159,6 +160,12 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
                     contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    // Si cuida de varios: dónde está cada uno, de un vistazo (tocar a uno abre su ficha)
+                    if (list.any { it.lastLocation != null }) item(key = "mapa") {
+                        Text(if (list.size > 1) "Dónde está cada uno" else "Dónde está", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        FamilyMap(list, onOpen = { id -> onOpen(id, "mapa") }, Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(24.dp)))
+                    }
                     items(list, key = { it.id }) { s -> SeniorCard(s) { onOpen(s.id, if (s.paired) "mapa" else "ajustes/emparejar") } }
                     if (error != null) item { Hint(error!!) }
                 }

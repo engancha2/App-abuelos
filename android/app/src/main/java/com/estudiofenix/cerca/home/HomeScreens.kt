@@ -101,6 +101,7 @@ import com.estudiofenix.cerca.calls.Messengers
 import com.estudiofenix.cerca.data.UiConfig
 import com.estudiofenix.cerca.CercaApp
 import com.estudiofenix.cerca.R
+import com.estudiofenix.cerca.data.AppColumns
 import com.estudiofenix.cerca.data.AppLayout
 import com.estudiofenix.cerca.data.AppSlot
 import com.estudiofenix.cerca.data.Apps
@@ -303,10 +304,10 @@ fun HomeScreen(
             }
         }
 
-        // ---- SOS: mantener pulsado 2 s ----
+        // ---- SOS: mantener pulsado 2 s (la familia puede quitarlo) ----
         // Justo debajo de los contactos, lejos del borde de abajo (donde se apoya la mano) y más bajo que antes:
         // en el borde inferior y tan grande se podía pulsar sin querer
-        Box(
+        if (cfg.sos.show) Box(
             // Altura mínima, no fija: con letra grande el texto ocupa dos líneas y antes se cortaba
             Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(20.dp)).background(Palette.red.copy(alpha = 0.85f))
                 .drawBehind { drawRect(Palette.red, size = size.copy(width = size.width * sosHold.value)) }
@@ -319,9 +320,9 @@ fun HomeScreen(
                 fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, maxLines = 2,
             )
         }
-        Spacer(Modifier.height(16.dp))
+        if (cfg.sos.show) Spacer(Modifier.height(16.dp))
 
-        // ---- Botones fijos, de dos en dos, los que elija la familia y en su orden ----
+        // ---- Botones fijos, de dos en dos (o uno por fila, si lo elige la familia), los que elija la familia y en su orden ----
         // Por defecto: Mensajes (si lo activan) y Aplicaciones arriba; abajo del todo, donde mejor llega el dedo,
         // lo que más se usa: Contactos y Teléfono. También puede ser cualquier app suya (WhatsApp, Telegram…).
         val phoneLabel = stringResource(R.string.home_button_phone)
@@ -339,8 +340,12 @@ fun HomeScreen(
                 }
             }
         }
-        // Si son impares, el que sobra va solo arriba: la fila de abajo siempre llena
-        val rows = if (buttons.size % 2 == 1) listOf(buttons.take(1)) + buttons.drop(1).chunked(2) else buttons.chunked(2)
+        // De dos en dos: si son impares, el que sobra va solo arriba (la fila de abajo, siempre llena)
+        val rows = when {
+            cfg.ui.homeColumns == 1 -> buttons.map { listOf(it) }
+            buttons.size % 2 == 1 -> listOf(buttons.take(1)) + buttons.drop(1).chunked(2)
+            else -> buttons.chunked(2)
+        }
         val icons = remember { mutableMapOf<String, ImageBitmap>() }
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -523,7 +528,8 @@ private fun MessageButtons(numbers: List<String>, ui: UiConfig, whatsappMarked: 
     }
     chat?.takeIf { "chat" in buttons && usable(it) }?.let { t ->
         Spacer(Modifier.height(gap))
-        BigButton(t.app.name, Palette.chat, height = height, icon = CercaIcons.Chat) {
+        // «Enviar mensaje» y no el nombre de la app: así lo entiende cualquiera (y la familia lo ve igual en su panel)
+        BigButton(stringResource(R.string.contact_send_message), Palette.chat, height = height, icon = CercaIcons.Chat) {
             if (!Messengers.openChat(ctx, t, number)) Apps.launch(ctx, t.pkg)
         }
     }
@@ -858,7 +864,8 @@ fun AppsScreen(
     // Pocas apps: iconos grandes de dos en dos; muchas: de tres en tres para no tener que bajar tanto.
     // Con letra grande, de dos en dos aunque sean muchas: en tres columnas los nombres no caben
     val big = !showAll && count <= 12
-    val twoColumns = big || (!showAll && LocalDensity.current.fontScale >= 1.3f)
+    // La misma regla que ve la familia al ordenarlas (AppColumns)
+    val twoColumns = big || (!showAll && AppColumns.of(count, LocalDensity.current.fontScale) == 2)
     val iconSize = when { big -> 88.dp; showAll -> 56.dp; else -> 64.dp }
     val labelSize = when { big -> 22.sp; showAll -> 14.sp; twoColumns -> 18.sp; else -> 16.sp }
     val title = when {

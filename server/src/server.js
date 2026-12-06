@@ -17,8 +17,10 @@ import { RINGTONES, ringtoneWav } from './ringtones.js';
 import { createPages, pageVars, missingVars } from './pages.js';
 import {
   now, sha256, randomToken, hashPassword, verifyPassword, parseCookies, haversineMeters, sanitizeConfig, phoneKey,
-  sanitizePhoneBook, versionAtLeast, sanitizeNumbers,
+  sanitizePhoneBook, versionAtLeast, sanitizeNumbers, sanitizeUi, sanitizeSos,
 } from './util.js';
+
+import { createIcons } from './icons.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -42,6 +44,7 @@ const PAIR_CODE_MINUTES = 30;
 
 export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = null, play = null, billing = env.billing } = {}) {
   const db = openDb(dataDir);
+  const icons = createIcons(db); // los iconos de sus apps (src/icons.js)
   const uploadsDir = path.join(dataDir, 'uploads');
   fs.mkdirSync(uploadsDir, { recursive: true });
 
@@ -81,7 +84,11 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     touch: db.prepare(`UPDATE seniors SET last_seen = ?, offline_alerted = 0 WHERE id = ?`),
   };
 
-  const cfgOf = (senior) => mergeConfig(DEFAULT_CONFIG, JSON.parse(senior.config_json));
+  // Con los botones y el SOS completos aunque se guardaran antes de existir (sanitizeUi y sanitizeSos ponen lo de siempre)
+  const cfgOf = (senior) => {
+    const cfg = mergeConfig(DEFAULT_CONFIG, JSON.parse(senior.config_json));
+    return { ...cfg, ui: sanitizeUi(cfg.ui), sos: sanitizeSos(cfg.sos) };
+  };
   const optBool = (v) => (typeof v === 'boolean' ? v : null);
 
   // ---------- Mes gratis y suscripción (src/billing.js) ----------
@@ -416,7 +423,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       ...seniorSummary(senior),
       config: { ...cfg, pinHash: undefined, hasPin: Boolean(cfg.pinHash) },
       configVersion: senior.config_version,
-      apps: senior.apps_json ? JSON.parse(senior.apps_json) : [],
+      // Con el hash de su icono (null si aún no ha llegado), para ordenarlas viéndolas como en su móvil
+      apps: icons.withIcons(senior.id, senior.apps_json ? JSON.parse(senior.apps_json) : []),
       // La agenda de su móvil (null = aún no ha llegado) y cuándo llegó, con la foto que le haya puesto
       // la familia a cada contacto
       phoneBook: senior.phonebook_json
@@ -483,10 +491,12 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const stored = JSON.parse(ctx.senior.config_json ?? '{}').ui ?? {};
       if (body.ui && typeof body.ui === 'object') {
-        for (const k of ['homeButtons', 'contactButtons', 'videoApp', 'chatApp']) {
+        for (const k of ['homeButtons', 'contactButtons', 'videoApp', 'chatApp', 'homeColumns']) {
           if (body.ui[k] === undefined && stored[k] !== undefined) body.ui[k] = stored[k];
         }
       }
+      // Ni el SOS: se queda el que había
+      if (body.sos === undefined) body.sos = JSON.parse(ctx.senior.config_json ?? '{}').sos;
       cfg = sanitizeConfig(body, DEFAULT_CONFIG);
     } catch (err) {
       return reply.code(400).send({ error: err.message });
@@ -635,6 +645,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     db.prepare(`UPDATE seniors SET device_token_hash = NULL, device_info = NULL, fcm_token = NULL,
       apps_json = NULL, phonebook_json = NULL, phonebook_at = NULL, book_photos_json = NULL,
       pending_commands = NULL WHERE id = ?`).run(ctx.senior.id);
+    icons.clear(ctx.senior.id);
     return { ok: true };
   });
 
@@ -712,6 +723,17 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
    * Desinstalar una app de su móvil. Android no deja hacerlo sin confirmar: en su móvil sale la pregunta de
    * Android y alguien tiene que tocar "Aceptar". Las de fábrica no se pueden desinstalar (se bloquean).
    */
+  // El icono de una de sus apps. La familia lo pide con ?v=<hash>: si cambia, cambia la URL, así que se guarda en caché
+  app.get('/api/seniors/:id/apps/:pkg/icon', async (req, reply) => {
+    const ctx = requireSenior(req, reply);
+    if (!ctx) return;
+    const icon = icons.get(ctx.senior.id, String(req.params.pkg));
+    if (!icon) return reply.code(404).send({ error: 'Sin icono' });
+    reply.header('Cache-Control', 'private, max-age=604800').header('ETag', `"${icon.hash}"`);
+    if (req.headers['if-none-match'] === `"${icon.hash}"`) return reply.code(304).send();
+    return reply.type('image/png').send(icon.png);
+  });
+
   app.post('/api/seniors/:id/uninstall', async (req, reply) => {
     const ctx = requireSenior(req, reply);
     if (!ctx) return;
@@ -899,6 +921,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       last_seen = ?, apps_json = NULL, phonebook_json = NULL, phonebook_at = NULL, book_photos_json = NULL,
       pending_commands = NULL WHERE id = ?`)
       .run(sha256(token), JSON.stringify(device), now(), senior.id);
+    icons.clear(senior.id);
     startTrial(senior, deviceId);
     return { token, seniorId: senior.id, name: senior.name };
   });
@@ -984,6 +1007,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       nfcEnabled: optBool(b.nfcEnabled),
       quietActive: optBool(b.quietActive),     // «No molestar» puesto ahora
       dndAccess: optBool(b.dndAccess),         // tiene «Acceso a No molestar» (para silenciar también los avisos)
+      fontScale: Number.isFinite(b.fontScale) ? Math.round(b.fontScale * 100) / 100 : null, // letra del sistema (columnas de sus apps)
       secureSettings: optBool(b.secureSettings), // preparado por cable: enciende la ubicación solo y simplifica los accesos rápidos
       ts: now(),
     };
@@ -996,6 +1020,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
         removable: typeof a.removable === 'boolean' ? a.removable : null,
       }));
       db.prepare(`UPDATE seniors SET apps_json = ? WHERE id = ?`).run(JSON.stringify(apps), senior.id);
+      icons.prune(senior.id, apps.map((a) => a.pkg)); // fuera los iconos de las que ya no tiene
     }
     const book = sanitizePhoneBook(b.phoneBook);
     if (book) db.prepare(`UPDATE seniors SET phonebook_json = ?, phonebook_at = ? WHERE id = ?`).run(JSON.stringify(book), now(), senior.id);
@@ -1035,6 +1060,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       needPhoneBook: !senior.phonebook_json && !book && status.contactsAllowed !== false,
       // Órdenes de la familia: desinstalar apps, borrar contactos
       commands: takeCommands(senior.id, status.appVersion),
+      // Los iconos de sus apps que faltan (Grandpa 1.0.8+ los manda; las de antes no lo leen)
+      missingIcons: icons.missing(senior.id, Array.isArray(b.apps) ? b.apps : JSON.parse(senior.apps_json ?? '[]')),
     };
   });
 
@@ -1056,6 +1083,13 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
 
   // Registro de llamadas: las manda al acabar cada una (y las que no pudo mandar, después)
   const CALL_RESULTS = ['answered', 'missed', 'rejected', 'silenced', 'blocked'];
+  // Los iconos de sus apps, de 20 en 20 (PNG pequeños en base64): pueden pasar del límite normal de 1 MB
+  app.post('/api/device/app-icons', { bodyLimit: 3 * 1024 * 1024 }, async (req, reply) => {
+    const senior = requireDevice(req, reply);
+    if (!senior) return;
+    return { ok: true, stored: icons.save(senior.id, req.body, now()) };
+  });
+
   app.post('/api/device/calls', async (req, reply) => {
     const senior = requireDevice(req, reply);
     if (!senior) return;
@@ -1084,7 +1118,14 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
 
     let message;
     switch (type) {
-      case 'sos': message = `${senior.name} ha pulsado el botón SOS.`; break;
+      case 'sos': {
+        // Grandpa 1.0.8+ dice a quién está llamando
+        const n = String(req.body?.number ?? '').replace(/\D/g, '').slice(0, 15);
+        const calling = req.body?.call === 'emergency' ? ` y su móvil está llamando a emergencias${n ? ` (${n})` : ''}`
+          : req.body?.call === 'contact' ? ' y su móvil está llamando a su contacto de emergencia' : '';
+        message = `${senior.name} ha pulsado el botón SOS${calling}.`;
+        break;
+      }
       case 'zone_exit': message = `${senior.name} ha salido de "${String(zoneName ?? 'la zona').slice(0, 40)}".`; break;
       case 'zone_enter': message = `${senior.name} ha vuelto a "${String(zoneName ?? 'la zona').slice(0, 40)}".`; break;
       case 'auto_answer':

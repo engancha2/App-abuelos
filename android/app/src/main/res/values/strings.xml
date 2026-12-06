@@ -43,6 +43,7 @@
 
     <!-- Ficha de un contacto -->
     <string name="contact_video_call">Video call</string>
+    <string name="contact_send_message">Send a message</string>
     <string name="contact_sms">SMS</string>
 
     <!-- Agenda -->
@@ -200,4 +201,7 @@
 
     <!-- Solo en la versión de pruebas (debug/TestCalls.kt) -->
     <string name="debug_test_calls">Test calls</string>
+    <string name="sos_countdown_title">Calling emergency services (%1$s)</string>
+    <string name="sos_countdown_family">and letting your family know where you are</string>
+    <string name="sos_countdown_cancel">Cancel</string>
 </resources>

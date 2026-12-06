@@ -55,6 +55,9 @@ object Sync {
                 }
             }
             if (forceConfig || hb.configVersion != Store.configVersion) pullConfig(ctx)
+            // Los iconos de sus apps que aún no tiene la familia (para ordenarlas como en su móvil)
+            runCatching { withContext(Dispatchers.IO) { AppIcons.upload(ctx, hb.missingIcons) } }
+                .onFailure { Log.w(TAG, "Iconos no enviados: ${it.message}") }
             if (hb.locate) Locator.locateAndSend(ctx, "request")
             flushLocations()
             CallHistory.flush()
@@ -124,6 +127,7 @@ object Sync {
             locationPermission = DeviceChecks.locationPermission(ctx),
             locationEnabled = DeviceChecks.locationEnabled(ctx),
             appVersion = BuildConfig.VERSION_NAME,
+            fontScale = ctx.resources.configuration.fontScale,
             apps = if (appsHash != null) apps else null,
             ringtoneAllowed = Ringer.allowed(ctx),
             contactsAllowed = contactsAllowed,

@@ -1,79 +1,122 @@
 package com.estudiofenix.cerca.familia.ui.tabs
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.estudiofenix.cerca.data.AppEntry
+import com.estudiofenix.cerca.data.AppColumns
 import com.estudiofenix.cerca.data.AppFolder
 import com.estudiofenix.cerca.data.AppLayout
 import com.estudiofenix.cerca.data.AppSlot
 import com.estudiofenix.cerca.data.Config
 import com.estudiofenix.cerca.familia.data.FamilyApi
+import com.estudiofenix.cerca.familia.data.Session
 import com.estudiofenix.cerca.familia.ui.EmptyState
 import com.estudiofenix.cerca.familia.ui.Hint
 import com.estudiofenix.cerca.familia.ui.SectionCard
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
 import com.estudiofenix.cerca.familia.ui.spanish
+import kotlinx.coroutines.delay
 import java.text.Normalizer
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
-private const val APPS_HINT = "Así salen en «Aplicaciones» de su móvil, en este orden. Muévelas con ↑ ↓, agrúpalas " +
-    "en carpetas con ⋮ y bloquea las que no use. Las que instale más adelante saldrán al final."
+private const val APPS_HINT = "Así salen en «Aplicaciones» de su móvil. Mantén pulsada una app y arrástrala para " +
+    "cambiarla de sitio, o suéltala encima de una carpeta para meterla. Tócala para ocultarla, cambiarla de carpeta " +
+    "o desinstalarla. Las que instale más adelante saldrán al final."
+/** Las de buscar y las ocultas (no imitan su móvil). */
+private const val LIST_COLUMNS = 4
 
 /** Nombre de una carpeta nueva o que se renombra. [id] null = nueva; [thenPut]: la app que se mete en ella. */
 private data class FolderNaming(val id: String?, val name: String, val thenPut: String? = null)
 
 /**
- * Pestaña «Apps», como tabApps del panel: qué aplicaciones de su móvil se ven en «Aplicaciones», en qué orden
- * y en qué carpetas (AppLayout, igual que en su móvil), y desinstalar las que no hacen falta.
+ * Pestaña «Apps», como tabApps del panel: sus aplicaciones con sus iconos, como en «Aplicaciones» de su móvil
+ * (AppLayout), para ordenarlas arrastrándolas, meterlas en carpetas, ocultarlas y desinstalar las que sobran.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppsTab(vm: SeniorViewModel) {
     val draft = vm.draft ?: return
@@ -81,18 +124,19 @@ fun AppsTab(vm: SeniorViewModel) {
     val byPkg = remember(apps) { apps.associateBy { it.pkg } }
     val blocked = remember(draft.blockedApps) { draft.blockedApps.toSet() }
     var query by rememberSaveable { mutableStateOf("") }
-    var expanded by remember { mutableStateOf(emptySet<String>()) }
-    var moving by remember { mutableStateOf<String?>(null) }          // app a la que se le elige carpeta
+    var openFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    var options by remember { mutableStateOf<String?>(null) }         // la app cuyas opciones se ven
     var naming by remember { mutableStateOf<FolderNaming?>(null) }
     var deletingFolder by remember { mutableStateOf<AppFolder?>(null) }
     var uninstalling by remember { mutableStateOf<AppEntry?>(null) }
     val focus = LocalFocusManager.current
+    val scroll = rememberScrollState()
 
     if (apps.isEmpty()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Hint(APPS_HINT)
             SectionCard {
-                EmptyState("Todavía sin aplicaciones","El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.")
+                EmptyState("Todavía sin aplicaciones", "El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.")
             }
         }
         return
@@ -108,170 +152,169 @@ fun AppsTab(vm: SeniorViewModel) {
     val slots = remember(draft, apps) { AppLayout.build(draft, visible, keepEmptyFolders = true) }
     val hidden = apps.filter { it.pkg in blocked }
     val folders = slots.filterIsInstance<AppSlot.Folder>()
+    val open = folders.firstOrNull { it.folder.id == openFolder }
     fun label(pkg: String) = byPkg[pkg]?.label ?: pkg
+    // Las mismas columnas que en su móvil: depende de cuántas haya y de su letra (la del sistema × la de la familia)
+    val scale = (vm.detail?.status?.fontScale ?: 1f) * draft.ui.fontScale
+    val columns = AppColumns.of(slots.count { it !is AppSlot.Folder || it.apps.isNotEmpty() }, scale)
     fun edit(change: (Config, List<String>) -> Config) = vm.edit { change(it, visible) }
 
-    val shown = remember(apps, query) {
-        val q = fold(query)
-        if (q.isEmpty()) apps else apps.filter { fold(it.label).contains(q) || it.pkg.contains(q, ignoreCase = true) }
-    }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { naming = FolderNaming(null, "") }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.CreateNewFolder, null)
+                Spacer(Modifier.width(6.dp))
+                Text("Carpeta")
+            }
+            OutlinedButton(onClick = { setBlocked(emptySet()) }, enabled = blocked.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                Text("Mostrar todas")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Buscar una app") },
+            singleLine = true,
+            trailingIcon = if (query.isNotEmpty()) {
+                { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Borrar la búsqueda") } }
+            } else null,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        Hint(
+            if (query.isBlank()) APPS_HINT
+            else "${visible.size} de ${apps.size} visibles" + if (folders.isNotEmpty()) " · ${folders.size} carpetas" else "",
+        )
+        if (apps.none { it.icon != null }) {
+            Spacer(Modifier.height(6.dp))
+            Hint("Los iconos llegan con la versión 1.0.8 de Grandpa en su móvil. Mientras, sale la inicial de cada una.")
+        }
+        Spacer(Modifier.height(12.dp))
 
-    Column(Modifier.fillMaxSize()) {
-        // Arriba, fijos: la lista puede tener más de 60 apps
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { setBlocked(emptySet()) }, enabled = blocked.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                    Text("Mostrar todas")
-                }
-                OutlinedButton(onClick = { naming = FolderNaming(null, "") }, modifier = Modifier.weight(1f)) {
-                    Text("＋ Carpeta")
+        if (query.isNotBlank()) {
+            // Buscando: solo las que coinciden, para tocarlas (sin arrastrar)
+            val q = fold(query)
+            val found = apps.filter { fold(it.label).contains(q) || it.pkg.contains(q, ignoreCase = true) }
+            SectionCard {
+                if (found.isEmpty()) Hint("Ninguna aplicación coincide con «${query.trim()}».")
+                else StaticGrid(found.map { it.pkg }) { pkg ->
+                    AppTile(vm, byPkg[pkg], label(pkg), dimmed = pkg in blocked) { options = pkg }
                 }
             }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Buscar por nombre") },
-                singleLine = true,
-                trailingIcon = if (query.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { query = "" }, modifier = Modifier.semantics { contentDescription = "Borrar la búsqueda" }) {
-                            Text("✕")
-                        }
-                    }
-                } else null,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                "${visible.size} de ${apps.size} visibles" + if (folders.isNotEmpty()) " · ${folders.size} carpetas" else "",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            return@Column
         }
 
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
-            if (query.isNotBlank()) {
-                // Buscando: lista simple, solo para ver o bloquear
-                if (shown.isEmpty()) item { Hint("Ninguna aplicación coincide con «${query.trim()}».") }
-                itemsIndexed(shown, key = { _, app -> "q:" + app.pkg }) { i, app ->
-                    AppRow(app, visible = app.pkg !in blocked, shape = groupShape(i, shown.size), divider = i > 0) { v ->
-                        setBlocked(if (v) blocked - app.pkg else blocked + app.pkg)
-                    }
-                }
-                return@LazyColumn
-            }
-
-            item {
-                Hint(APPS_HINT)
-                Spacer(Modifier.height(12.dp))
-            }
-            if (slots.isEmpty()) item { Hint("Todas están bloqueadas: en su móvil, «Aplicaciones» sale vacía.") }
-            itemsIndexed(slots, key = { _, s -> s.key }) { i, slot ->
-                val shape = groupShape(i, slots.size)
+        SectionCard {
+            if (slots.isEmpty()) Hint("Todas están ocultas: en su móvil, «Aplicaciones» sale vacía.")
+            else DraggableGrid(
+                keys = slots.map { it.key },
+                columns = columns,
+                scroll = scroll,
+                canDropInto = { dragged, target -> !dragged.startsWith(AppLayout.FOLDER) && target.startsWith(AppLayout.FOLDER) },
+                onTap = { key ->
+                    if (key.startsWith(AppLayout.FOLDER)) {
+                        val id = key.removePrefix(AppLayout.FOLDER)
+                        openFolder = if (openFolder == id) null else id
+                    } else options = key
+                },
+                onReorder = { keys -> vm.edit { it.copy(appOrder = keys) } },
+                onDropInto = { pkg, folderKey -> edit { c, v -> putInFolder(c, v, pkg, folderKey.removePrefix(AppLayout.FOLDER)) } },
+            ) { key, highlight ->
+                val slot = slots.first { it.key == key }
                 when (slot) {
-                    is AppSlot.App -> OrderRow(
-                        title = label(slot.pkg), shape = shape, divider = i > 0,
-                        canUp = i > 0, canDown = i < slots.lastIndex,
-                        onUp = { edit { c, v -> moveSlot(c, v, slot.key, -1) } },
-                        onDown = { edit { c, v -> moveSlot(c, v, slot.key, +1) } },
-                        menu = appMenu(
-                            byPkg[slot.pkg], inFolder = false,
-                            onFolder = { moving = slot.pkg },
-                            onBlock = { setBlocked(blocked + slot.pkg) },
-                            onUninstall = { uninstalling = it },
-                        ),
-                    )
-                    is AppSlot.Folder -> {
-                        val open = slot.folder.id in expanded
-                        Surface(color = MaterialTheme.colorScheme.surface, shape = shape) {
-                            Column {
-                                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                                OrderRow(
-                                    title = "📁 ${slot.folder.name}",
-                                    subtitle = when (slot.apps.size) {
-                                        0 -> "Vacía: en su móvil no sale"
-                                        1 -> "1 aplicación"
-                                        else -> "${slot.apps.size} aplicaciones"
-                                    } + if (open) " · tocar para cerrar" else " · tocar para abrir",
-                                    shape = RectangleShape, divider = false, bold = true,
-                                    canUp = i > 0, canDown = i < slots.lastIndex,
-                                    onClick = { expanded = if (open) expanded - slot.folder.id else expanded + slot.folder.id },
-                                    onUp = { edit { c, v -> moveSlot(c, v, slot.key, -1) } },
-                                    onDown = { edit { c, v -> moveSlot(c, v, slot.key, +1) } },
-                                    menu = listOf(
-                                        "Cambiar el nombre" to { naming = FolderNaming(slot.folder.id, slot.folder.name) },
-                                        "Borrar la carpeta" to { deletingFolder = slot.folder },
-                                    ),
-                                )
-                                if (open) {
-                                    if (slot.apps.isEmpty()) Hint(
-                                        "Mete aplicaciones con ⋮ → «Meter en una carpeta».",
-                                        Modifier.padding(start = 32.dp, end = 16.dp, bottom = 12.dp),
-                                    )
-                                    slot.apps.forEachIndexed { j, pkg ->
-                                        OrderRow(
-                                            title = label(pkg), shape = RectangleShape, divider = true, indent = true,
-                                            canUp = j > 0, canDown = j < slot.apps.lastIndex,
-                                            onUp = { edit { c, v -> moveInFolder(c, v, slot.folder.id, pkg, -1) } },
-                                            onDown = { edit { c, v -> moveInFolder(c, v, slot.folder.id, pkg, +1) } },
-                                            menu = appMenu(
-                                                byPkg[pkg], inFolder = true,
-                                                onFolder = { moving = pkg },
-                                                onOut = { edit { c, v -> putInFolder(c, v, pkg, null) } },
-                                                onBlock = { setBlocked(blocked + pkg) },
-                                                onUninstall = { uninstalling = it },
-                                            ),
-                                        )
-                                    }
-                                }
-                            }
+                    is AppSlot.App -> AppTile(vm, byPkg[slot.pkg], label(slot.pkg), big = columns == 2)
+                    is AppSlot.Folder -> FolderTile(vm, slot, byPkg, open = slot.folder.id == openFolder || highlight, big = columns == 2)
+                }
+            }
+        }
+
+        // La carpeta abierta: sus apps, que también se ordenan arrastrando
+        if (open != null) {
+            Spacer(Modifier.height(12.dp))
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(open.folder.name, fontWeight = FontWeight.Bold)
+                        Hint(if (open.apps.isEmpty()) "Vacía: en su móvil no sale" else "${open.apps.size} aplicaciones")
+                    }
+                    IconButton(onClick = { naming = FolderNaming(open.folder.id, open.folder.name) }) {
+                        Icon(Icons.Outlined.DriveFileRenameOutline, "Cambiar el nombre")
+                    }
+                    IconButton(onClick = { deletingFolder = open.folder }) {
+                        Icon(Icons.Outlined.DeleteOutline, "Borrar la carpeta", tint = MaterialTheme.colorScheme.error)
+                    }
+                    IconButton(onClick = { openFolder = null }) { Icon(Icons.Filled.Close, "Cerrar la carpeta") }
+                }
+                if (open.apps.isEmpty()) Hint("Arrastra aplicaciones encima de la carpeta para meterlas.")
+                else DraggableGrid(
+                    keys = open.apps,
+                    columns = AppColumns.of(open.apps.size, scale),
+                    scroll = scroll,
+                    onTap = { options = it },
+                    onReorder = { keys ->
+                        vm.edit { c ->
+                            c.copy(appFolders = c.appFolders.map { f -> if (f.id == open.folder.id) f.copy(apps = keys + f.apps.filter { it !in keys }) else f })
+                        }
+                    },
+                ) { pkg, _ -> AppTile(vm, byPkg[pkg], label(pkg), big = AppColumns.of(open.apps.size, scale) == 2) }
+            }
+        }
+
+        if (hidden.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            Text("Ocultas (${hidden.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Hint("No salen en su móvil. Toca una para que vuelva a salir.")
+            Spacer(Modifier.height(8.dp))
+            SectionCard {
+                StaticGrid(hidden.map { it.pkg }) { pkg ->
+                    AppTile(vm, byPkg[pkg], label(pkg), dimmed = true) { setBlocked(blocked - pkg) }
+                }
+            }
+        }
+    }
+
+    // ---- Opciones de una app (al tocarla)
+    options?.let { pkg ->
+        val app = byPkg[pkg]
+        val current = folders.firstOrNull { pkg in it.apps }?.folder
+        ModalBottomSheet(onDismissRequest = { options = null }) {
+            Column(Modifier.padding(bottom = 24.dp)) {
+                Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(vm, app, label(pkg), size = 48)
+                    Spacer(Modifier.width(16.dp))
+                    Text(label(pkg), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(8.dp))
+                if (pkg in blocked) {
+                    SheetRow(Icons.Outlined.VisibilityOff, "Volver a mostrar en su móvil") { options = null; setBlocked(blocked - pkg) }
+                } else {
+                    folders.filter { it.folder.id != current?.id }.forEach { f ->
+                        SheetRow(Icons.Outlined.Folder, "Meter en «${f.folder.name}»") {
+                            options = null
+                            edit { c, v -> putInFolder(c, v, pkg, f.folder.id) }
                         }
                     }
-                }
-            }
-
-            if (hidden.isNotEmpty()) {
-                item {
-                    Spacer(Modifier.height(20.dp))
-                    Text("Bloqueadas (${hidden.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Hint("No salen en su móvil. Márcalas para que vuelvan a salir.")
-                    Spacer(Modifier.height(8.dp))
-                }
-                itemsIndexed(hidden, key = { _, app -> "b:" + app.pkg }) { i, app ->
-                    AppRow(app, visible = false, shape = groupShape(i, hidden.size), divider = i > 0) { v ->
-                        if (v) setBlocked(blocked - app.pkg)
+                    SheetRow(Icons.Outlined.CreateNewFolder, "Meter en una carpeta nueva…") { options = null; naming = FolderNaming(null, "", thenPut = pkg) }
+                    if (current != null) SheetRow(Icons.Outlined.FolderOff, "Sacar de «${current.name}»") {
+                        options = null
+                        edit { c, v -> putInFolder(c, v, pkg, null) }
                     }
+                    SheetRow(Icons.Outlined.VisibilityOff, "Ocultar en su móvil") { options = null; setBlocked(blocked + pkg) }
+                }
+                if (app?.removable == true) {
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    SheetRow(Icons.Outlined.DeleteOutline, "Desinstalar de su móvil…", danger = true) { options = null; uninstalling = app }
                 }
             }
         }
     }
 
     // ---- Diálogos
-    moving?.let { pkg ->
-        val current = folders.firstOrNull { pkg in it.apps }?.folder
-        AlertDialog(
-            onDismissRequest = { moving = null },
-            title = { Text("¿En qué carpeta va «${label(pkg)}»?") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    folders.filter { it.folder.id != current?.id }.forEach { f ->
-                        TextButton(onClick = { moving = null; edit { c, v -> putInFolder(c, v, pkg, f.folder.id) } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("📁 ${f.folder.name}", modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                    TextButton(onClick = { moving = null; naming = FolderNaming(null, "", thenPut = pkg) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("＋ Carpeta nueva…", modifier = Modifier.fillMaxWidth())
-                    }
-                    if (current != null) TextButton(onClick = { moving = null; edit { c, v -> putInFolder(c, v, pkg, null) } }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Sacarla de «${current.name}»", modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { moving = null }) { Text("Cancelar") } },
-        )
-    }
-
     naming?.let { n ->
         AlertDialog(
             onDismissRequest = { naming = null },
@@ -294,7 +337,7 @@ fun AppsTab(vm: SeniorViewModel) {
                         val (withFolder, id) = addFolder(c, v, n.name)
                         if (n.thenPut != null) putInFolder(withFolder, v, n.thenPut, id) else withFolder
                     }
-                    if (n.id == null) vm.toast("Carpeta creada. Mete aplicaciones con ⋮ y pulsa «Guardar y enviar».")
+                    if (n.id == null && n.thenPut == null) vm.toast("Carpeta creada. Arrastra aplicaciones encima y pulsa «Guardar y enviar».")
                 }) { Text(if (n.id == null) "Crear" else "Guardar") }
             },
             dismissButton = { TextButton(onClick = { naming = null }) { Text("Cancelar") } },
@@ -308,7 +351,7 @@ fun AppsTab(vm: SeniorViewModel) {
             text = { Text("Las aplicaciones de dentro no se borran: vuelven a la lista, donde estaba la carpeta.") },
             confirmButton = {
                 TextButton(
-                    onClick = { deletingFolder = null; edit { c, v -> deleteFolder(c, v, f.id) } },
+                    onClick = { deletingFolder = null; openFolder = null; edit { c, v -> deleteFolder(c, v, f.id) } },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text("Borrar carpeta") }
             },
@@ -350,122 +393,251 @@ fun AppsTab(vm: SeniorViewModel) {
     }
 }
 
-/** Las opciones del ⋮ de una app. Desinstalar, solo si no es de fábrica. */
-private fun appMenu(
-    app: AppEntry?,
-    inFolder: Boolean,
-    onFolder: () -> Unit,
-    onBlock: () -> Unit,
-    onUninstall: (AppEntry) -> Unit,
-    onOut: (() -> Unit)? = null,
-): List<Pair<String, () -> Unit>> = buildList {
-    add((if (inFolder) "Cambiar de carpeta" else "Meter en una carpeta") to onFolder)
-    if (inFolder && onOut != null) add("Sacar de la carpeta" to onOut)
-    add("Bloquear (que no salga)" to onBlock)
-    if (app != null && app.removable == true) add("Desinstalar de su móvil…" to { onUninstall(app) })
-}
+// ====================================================================== Cuadrícula que se ordena arrastrando
 
-/** Una fila de la lista ordenada: nombre, ↑ ↓ y el menú ⋮. */
+/**
+ * Cuadrícula de [columns] columnas (las de su móvil) que se ordena como en un móvil: mantener pulsado, arrastrar y soltar. Mientras
+ * se arrastra, las demás se apartan; cerca del borde de arriba o de abajo, la pantalla se desplaza sola.
+ * Si [canDropInto] lo permite y se suelta en el centro de otra (una carpeta), se llama a [onDropInto].
+ * El gesto lo lleva la cuadrícula entera (no cada icono), para que no se corte al moverse los iconos.
+ */
 @Composable
-private fun OrderRow(
-    title: String,
-    shape: Shape,
-    divider: Boolean,
-    canUp: Boolean,
-    canDown: Boolean,
-    onUp: () -> Unit,
-    onDown: () -> Unit,
-    menu: List<Pair<String, () -> Unit>>,
-    subtitle: String? = null,
-    bold: Boolean = false,
-    indent: Boolean = false,
-    onClick: (() -> Unit)? = null,
+private fun DraggableGrid(
+    keys: List<String>,
+    columns: Int,
+    scroll: ScrollState,
+    onTap: (String) -> Unit,
+    onReorder: (List<String>) -> Unit,
+    canDropInto: (dragged: String, target: String) -> Boolean = { _, _ -> false },
+    onDropInto: (dragged: String, target: String) -> Unit = { _, _ -> },
+    tile: @Composable (key: String, highlight: Boolean) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    Surface(color = MaterialTheme.colorScheme.surface, shape = shape) {
-        Column {
-            if (divider) HorizontalDivider(Modifier.padding(start = if (indent) 32.dp else 16.dp, end = 16.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-            Row(
-                Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                    .padding(start = if (indent) 32.dp else 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        title, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = onUp, enabled = canUp, modifier = Modifier.semantics { contentDescription = "Subir $title" }) {
-                    Text("↑", style = MaterialTheme.typography.titleLarge)
-                }
-                IconButton(onClick = onDown, enabled = canDown, modifier = Modifier.semantics { contentDescription = "Bajar $title" }) {
-                    Text("↓", style = MaterialTheme.typography.titleLarge)
-                }
-                Column {
-                    IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Más opciones de $title" }) {
-                        Text("⋮", style = MaterialTheme.typography.titleLarge)
+    val haptic = LocalHapticFeedback.current
+    val order = remember { mutableStateListOf<String>() }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dropTarget by remember { mutableStateOf<String?>(null) }
+    var pointer by remember { mutableStateOf(Offset.Zero) }      // dónde está el dedo, en la cuadrícula
+    var grab by remember { mutableStateOf(Offset.Zero) }         // dónde se cogió el icono, dentro de él
+    var grid by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val cells = remember { mutableStateMapOf<String, LayoutCoordinates>() }
+    var viewport by remember { mutableStateOf(Rect.Zero) }       // la parte de la cuadrícula que se ve
+    // Fuera de un arrastre, el orden es el que llega
+    if (dragging == null && order.toList() != keys) { order.clear(); order.addAll(keys) }
+
+    fun rectOf(key: String): Rect? {
+        val g = grid ?: return null
+        val c = cells[key]?.takeIf { it.isAttached } ?: return null
+        return g.localBoundingBoxOf(c)
+    }
+    fun keyAt(p: Offset): String? = order.firstOrNull { rectOf(it)?.contains(p) == true }
+
+    fun follow() {
+        val dragged = dragging ?: return
+        val over = keyAt(pointer)
+        dropTarget = null
+        if (over == null || over == dragged) return
+        val r = rectOf(over) ?: return
+        val center = abs(pointer.x - r.center.x) < r.width / 4 && abs(pointer.y - r.center.y) < r.height / 4
+        if (center && canDropInto(dragged, over)) { dropTarget = over; return }
+        val from = order.indexOf(dragged)
+        val to = order.indexOf(over)
+        if (from >= 0 && to >= 0) order.add(to, order.removeAt(from))
+    }
+
+    // Arrastrando cerca de un borde de lo que se ve: se desplaza la página (y el dedo «avanza» por la cuadrícula)
+    LaunchedEffect(dragging) {
+        while (dragging != null) {
+            val edge = 96f
+            val speed = when {
+                pointer.y < viewport.top + edge -> -18f
+                pointer.y > viewport.bottom - edge -> 18f
+                else -> 0f
+            }
+            if (speed != 0f) {
+                val moved = scroll.scrollBy(speed)
+                if (moved != 0f) { pointer = pointer.copy(y = pointer.y + moved); follow() }
+            }
+            delay(16)
+        }
+    }
+
+    Box(
+        Modifier.fillMaxWidth()
+            .onGloballyPositioned { c ->
+                grid = c
+                // Lo que se ve de la cuadrícula: su parte dentro de la ventana con scroll
+                val parent = c.parentLayoutCoordinates?.parentLayoutCoordinates
+                viewport = parent?.let { p ->
+                    val bounds = c.localBoundingBoxOf(p, clipBounds = false)
+                    Rect(0f, maxOf(0f, bounds.top), c.size.width.toFloat(), bounds.bottom)
+                } ?: Rect(0f, 0f, c.size.width.toFloat(), c.size.height.toFloat())
+            }
+            .pointerInput(Unit) { detectTapGestures(onTap = { p -> keyAt(p)?.let(onTap) }) }
+            .pointerInput(Unit) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { p ->
+                        val key = keyAt(p) ?: return@detectDragGesturesAfterLongPress
+                        val r = rectOf(key) ?: return@detectDragGesturesAfterLongPress
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        dragging = key
+                        pointer = p
+                        grab = p - r.topLeft
+                    },
+                    onDrag = { change, amount ->
+                        if (dragging == null) return@detectDragGesturesAfterLongPress
+                        change.consume()
+                        pointer += amount
+                        follow()
+                    },
+                    onDragEnd = {
+                        val dragged = dragging
+                        val target = dropTarget
+                        dragging = null
+                        dropTarget = null
+                        if (dragged == null) return@detectDragGesturesAfterLongPress
+                        if (target != null) onDropInto(dragged, target)
+                        else if (order.toList() != keys) onReorder(order.toList())
+                    },
+                    onDragCancel = { dragging = null; dropTarget = null; order.clear(); order.addAll(keys) },
+                )
+            },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            order.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { key ->
+                        Box(
+                            Modifier.weight(1f)
+                                .onGloballyPositioned { cells[key] = it }
+                                .alpha(if (key == dragging) 0.25f else 1f),
+                        ) { tile(key, key == dropTarget) }
                     }
-                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        menu.forEach { (text, action) ->
-                            DropdownMenuItem(text = { Text(text) }, onClick = { open = false; action() })
-                        }
-                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
+            }
+        }
+        // El icono que se arrastra, siguiendo al dedo
+        dragging?.let { key ->
+            val r = rectOf(key)
+            if (r != null) Box(
+                Modifier.zIndex(1f)
+                    .offset { IntOffset((pointer.x - grab.x).roundToInt(), (pointer.y - grab.y).roundToInt()) }
+                    .width(with(androidx.compose.ui.platform.LocalDensity.current) { r.width.toDp() })
+                    .shadow(10.dp, RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)),
+            ) { tile(key, false) }
+        }
+    }
+}
+
+/** La misma cuadrícula, quieta (para buscar y para las ocultas). */
+@Composable
+private fun StaticGrid(keys: List<String>, tile: @Composable (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        keys.chunked(LIST_COLUMNS).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { key -> Box(Modifier.weight(1f)) { tile(key) } }
+                repeat(LIST_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
-/** Una app con su casilla "visible"; toda la fila se puede tocar. */
+// ====================================================================== Iconos
+
+/** Su icono (lo manda su móvil desde Grandpa 1.0.8) o, mientras no llega, su inicial en un cuadrado. */
 @Composable
-private fun AppRow(app: AppEntry, visible: Boolean, shape: Shape, divider: Boolean, onChange: (Boolean) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = shape, tonalElevation = 0.dp, shadowElevation = 0.dp) {
-        Column {
-            if (divider) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-            Row(
-                Modifier.fillMaxWidth()
-                    .toggleable(visible, role = Role.Checkbox, onValueChange = onChange)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(checked = visible, onCheckedChange = null)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            app.label, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (!visible) BlockedTag()
-                    }
-                    Text(
-                        app.pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+private fun AppIcon(vm: SeniorViewModel, app: AppEntry?, label: String, size: Int = 52, dimmed: Boolean = false) {
+    val shape = RoundedCornerShape((size * 0.27f).dp)
+    val icon = app?.icon
+    if (app != null && icon != null) {
+        val ctx = LocalContext.current
+        val request = remember(app.pkg, icon) {
+            ImageRequest.Builder(ctx)
+                .data(FamilyApi.photoUrl("/api/seniors/${vm.seniorId}/apps/${app.pkg}/icon?v=$icon"))
+                .apply { Session.token?.let { addHeader("Authorization", "Bearer $it") } }
+                .crossfade(true)
+                .build()
+        }
+        AsyncImage(
+            model = request, contentDescription = null,
+            modifier = Modifier.size(size.dp).clip(shape),
+            colorFilter = if (dimmed) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
+        )
+    } else {
+        Box(
+            Modifier.size(size.dp).clip(shape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label.trim().take(1).uppercase().ifEmpty { "?" }, fontWeight = FontWeight.Bold,
+                fontSize = (size * 0.42f).sp, color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         }
     }
 }
 
 @Composable
-private fun BlockedTag() {
-    Surface(color = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError, shape = RoundedCornerShape(50)) {
-        Text("Bloqueada", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+private fun AppTile(vm: SeniorViewModel, app: AppEntry?, label: String, dimmed: Boolean = false, big: Boolean = false, onClick: (() -> Unit)? = null) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .alpha(if (dimmed) 0.55f else 1f)
+            .padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AppIcon(vm, app, label, size = if (big) 72 else 52, dimmed = dimmed)
+        Spacer(Modifier.height(6.dp))
+        TileLabel(label, big)
     }
 }
 
-/** Las filas forman una sola tarjeta: esquinas redondeadas solo arriba del todo y abajo del todo. */
-private fun groupShape(index: Int, count: Int): Shape {
-    val r = 12.dp
-    return when {
-        count == 1 -> RoundedCornerShape(r)
-        index == 0 -> RoundedCornerShape(topStart = r, topEnd = r)
-        index == count - 1 -> RoundedCornerShape(bottomStart = r, bottomEnd = r)
-        else -> RectangleShape
+@Composable
+private fun FolderTile(vm: SeniorViewModel, slot: AppSlot.Folder, byPkg: Map<String, AppEntry>, open: Boolean, big: Boolean = false) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .then(
+                if (open) Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                else Modifier,
+            )
+            .padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Los iconos de sus 4 primeras apps, en pequeño, como las carpetas de su móvil
+        Box(
+            Modifier.size(if (big) 72.dp else 52.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(5.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                slot.apps.take(4).chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        pair.forEach { pkg -> AppIcon(vm, byPkg[pkg], byPkg[pkg]?.label ?: pkg, size = if (big) 28 else 19) }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        TileLabel(slot.folder.name, big)
     }
+}
+
+@Composable
+private fun TileLabel(text: String, big: Boolean = false) {
+    Text(
+        text, style = if (big) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 2,
+        overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface, lineHeight = if (big) 20.sp else 15.sp,
+    )
+}
+
+@Composable
+private fun SheetRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, danger: Boolean = false, onClick: () -> Unit) {
+    val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    ListItem(
+        headlineContent = { Text(text, color = color) },
+        leadingContent = { Icon(icon, null, tint = color) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp),
+    )
 }
 
 private val MARKS = Regex("\\p{Mn}+")
@@ -473,29 +645,8 @@ private val MARKS = Regex("\\p{Mn}+")
 /** Para buscar sin tildes ni mayúsculas: "cámara" encuentra "Camara" y al revés. */
 private fun fold(s: String): String = Normalizer.normalize(s.trim(), Normalizer.Form.NFD).replace(MARKS, "").lowercase(spanish)
 
-// ---------------------------------------------------------------- Cambios de orden y carpetas
+// ---------------------------------------------------------------- Cambios de carpetas
 // Todos parten de lo que se ve ahora (AppLayout) y guardan el orden completo: así las apps nuevas van al final.
-
-private fun moveSlot(cfg: Config, visible: List<String>, key: String, delta: Int): Config {
-    val order = AppLayout.build(cfg, visible, keepEmptyFolders = true).map { it.key }.toMutableList()
-    val from = order.indexOf(key)
-    val to = from + delta
-    if (from < 0 || to !in order.indices) return cfg
-    order[from] = order[to].also { order[to] = order[from] }
-    return cfg.copy(appOrder = order)
-}
-
-private fun moveInFolder(cfg: Config, visible: List<String>, folderId: String, pkg: String, delta: Int): Config {
-    val slot = AppLayout.build(cfg, visible, keepEmptyFolders = true)
-        .filterIsInstance<AppSlot.Folder>().firstOrNull { it.folder.id == folderId } ?: return cfg
-    val shown = slot.apps.toMutableList()
-    val from = shown.indexOf(pkg)
-    val to = from + delta
-    if (from < 0 || to !in shown.indices) return cfg
-    shown[from] = shown[to].also { shown[to] = shown[from] }
-    // Las bloqueadas o desinstaladas que hubiera dentro se quedan, al final
-    return cfg.copy(appFolders = cfg.appFolders.map { f -> if (f.id == folderId) f.copy(apps = shown + f.apps.filter { it !in shown }) else f })
-}
 
 /** Mete [pkg] al final de la carpeta [folderId], o la saca de su carpeta (null): queda justo detrás de ella. */
 private fun putInFolder(cfg: Config, visible: List<String>, pkg: String, folderId: String?): Config {

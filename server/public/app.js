@@ -166,6 +166,8 @@ async function renderHome() {
   const seniors = await api('GET', '/api/seniors');
   view.innerHTML = `
     ${seniors.length ? '' : `<div class="empty"><p style="font-size:2.5rem;margin:0">👵👴</p><p>Añade a tu familiar para empezar.</p></div>`}
+    ${seniors.some((s) => s.lastLocation) ? `<h2>${seniors.length > 1 ? 'Dónde está cada uno' : 'Dónde está'}</h2>
+    <div class="card" style="padding:0;overflow:hidden"><div id="familymap" style="height:300px"></div></div>` : ''}
     ${seniors.map((s) => {
       const st = s.status;
       return `
@@ -189,6 +191,27 @@ async function renderHome() {
     <div id="pushbox"></div>
     <p class="hint" style="text-align:center;margin-top:32px"><a href="/privacidad">Privacidad</a> · <a href="/borrar-cuenta">Borrar mi cuenta</a></p>`;
   view.querySelectorAll('[data-id]').forEach((el) => (el.onclick = () => (location.hash = `#/s/${el.dataset.id}`)));
+  // Vista general: cada uno con su inicial y su nombre (verde si está conectado); tocar a uno abre su ficha
+  const placed = seniors.filter((s) => s.lastLocation);
+  if (placed.length && $('#familymap')) {
+    const map = newMap($('#familymap'));
+    const points = placed.map((s) => {
+      const p = [s.lastLocation.lat, s.lastLocation.lng];
+      L.marker(p, {
+        icon: L.divIcon({
+          className: 'familypin',
+          html: `<span class="familypin-dot ${s.online ? 'on' : ''}">${esc(s.name.trim().charAt(0).toUpperCase())}</span><span class="familypin-name">${esc(s.name)}</span>`,
+          iconSize: [120, 64], iconAnchor: [60, 20],
+        }),
+        title: s.name,
+      }).on('click', () => (location.hash = `#/s/${s.id}`))
+        .bindTooltip(`${esc(s.name)} · ${ago(s.lastLocation.ts)}`, { direction: 'top', offset: [0, -20] })
+        .addTo(map);
+      return p;
+    });
+    if (points.length === 1) map.setView(points[0], 15);
+    else map.fitBounds(points, { padding: [48, 48], maxZoom: 16 });
+  }
   $('#addform').onsubmit = async (e) => {
     e.preventDefault();
     try {
@@ -1004,7 +1027,113 @@ function appLayout(cfg, visible, keepEmpty = false) {
   return keepEmpty ? out : out.filter((s) => !s.folder || s.apps.length);
 }
 
+// ---- Apps como en su móvil: cuadrícula con sus iconos que se ordena arrastrando (ratón) o manteniendo pulsado (dedo)
+let openFolderId = null; // la carpeta abierta debajo de la cuadrícula
+
+const appIconUrl = (s, a) => (a?.icon ? `/api/seniors/${s.id}/apps/${encodeURIComponent(a.pkg)}/icon?v=${a.icon}` : null);
+
+/** Su icono (lo manda su móvil desde Grandpa 1.0.8) o, mientras no llega, la inicial en un cuadrado. */
+function appIconHtml(s, a, name) {
+  const url = appIconUrl(s, a);
+  return url ? `<img class="appicon" src="${url}" alt="" loading="lazy" draggable="false">`
+    : `<span class="appicon letter">${esc((name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
+}
+
+// Mientras se arrastra con el dedo, que la página no se desplace
+let draggingApp = false;
+document.addEventListener('touchmove', (e) => { if (draggingApp) e.preventDefault(); }, { passive: false });
+
+/**
+ * Ordenar una cuadrícula arrastrando, como en su móvil: con ratón, al mover; con el dedo, tras mantener pulsado
+ * medio segundo (si se mueve antes, es que quiere desplazar la página). [onTap] con un toque; [onDrop] al soltar,
+ * con las claves en el nuevo orden y, si se ha soltado una app encima de una carpeta, esa carpeta.
+ */
+let gridListeners = new AbortController();
+
+function sortableGrid(grid, { onTap, onDrop, intoFolders = false }) {
+  const { signal } = gridListeners;
+  let start = null;   // { tile, x, y, type }
+  let drag = null;    // { tile, ghost, dx, dy, into }
+  let timer = null;
+
+  const begin = (x, y) => {
+    clearTimeout(timer);
+    const tile = start.tile;
+    const r = tile.getBoundingClientRect();
+    const ghost = tile.cloneNode(true);
+    ghost.classList.add('ghost');
+    Object.assign(ghost.style, { width: `${r.width}px`, left: `${r.left}px`, top: `${r.top}px` });
+    document.body.appendChild(ghost);
+    tile.classList.add('placeholder');
+    document.body.classList.add('dragging-app');
+    drag = { tile, ghost, dx: x - r.left, dy: y - r.top, into: null };
+    draggingApp = true;
+    navigator.vibrate?.(15);
+  };
+
+  const move = (e) => {
+    if (!start) return;
+    const { clientX: x, clientY: y } = e;
+    if (!drag) {
+      const far = Math.hypot(x - start.x, y - start.y);
+      if (start.type === 'mouse' && far > 6) begin(x, y);
+      else if (start.type !== 'mouse' && far > 10) { clearTimeout(timer); start = null; } // desplaza la página
+      if (!drag) return;
+    }
+    e.preventDefault();
+    drag.ghost.style.left = `${x - drag.dx}px`;
+    drag.ghost.style.top = `${y - drag.dy}px`;
+    const target = document.elementFromPoint(x, y)?.closest('.apptile');
+    drag.into?.classList.remove('droptarget');
+    drag.into = null;
+    if (!target || target === drag.tile || !grid.contains(target)) return;
+    const r = target.getBoundingClientRect();
+    // Una app soltada en el centro de una carpeta, entra en ella
+    const center = Math.abs(x - (r.left + r.width / 2)) < r.width / 4 && Math.abs(y - (r.top + r.height / 2)) < r.height / 4;
+    if (intoFolders && target.dataset.folder && drag.tile.dataset.pkg && center) {
+      target.classList.add('droptarget');
+      drag.into = target;
+      return;
+    }
+    grid.insertBefore(drag.tile, x < r.left + r.width / 2 ? target : target.nextSibling);
+  };
+
+  const end = (cancelled) => {
+    clearTimeout(timer);
+    if (drag) {
+      drag.ghost.remove();
+      drag.tile.classList.remove('placeholder');
+      drag.into?.classList.remove('droptarget');
+      document.body.classList.remove('dragging-app');
+      draggingApp = false;
+      const keys = [...grid.querySelectorAll('.apptile')].map((t) => t.dataset.key);
+      const { tile, into } = drag;
+      drag = null;
+      start = null;
+      if (!cancelled) onDrop(keys, tile.dataset.key, into?.dataset.folder ?? null);
+      return;
+    }
+    if (start && !cancelled) onTap(start.tile);
+    start = null;
+  };
+
+  grid.addEventListener('pointerdown', (e) => {
+    const tile = e.target.closest('.apptile');
+    if (!tile || e.button > 0) return;
+    start = { tile, x: e.clientX, y: e.clientY, type: e.pointerType };
+    if (e.pointerType !== 'mouse') timer = setTimeout(() => start && begin(start.x, start.y), 450);
+  });
+  window.addEventListener('pointermove', move, { passive: false, signal });
+  window.addEventListener('pointerup', () => end(false), { signal });
+  window.addEventListener('pointercancel', () => end(true), { signal });
+  grid.addEventListener('contextmenu', (e) => { if (e.target.closest('.apptile')) e.preventDefault(); });
+  // Con el teclado (Intro sobre una app) también se abre
+  grid.addEventListener('click', (e) => { const t = e.target.closest('.apptile'); if (t && e.detail === 0) onTap(t); });
+}
+
 function tabApps(el) {
+  gridListeners.abort();
+  gridListeners = new AbortController();
   const s = state.senior;
   const apps = s.apps;
   const byPkg = new Map(apps.map((a) => [a.pkg, a]));
@@ -1014,22 +1143,16 @@ function tabApps(el) {
   const slots = appLayout(state.draft, visible, true);
   const folders = slots.filter((x) => x.folder);
   const hidden = apps.filter((a) => blocked.has(a.pkg));
+  if (openFolderId && !folders.some((x) => x.folder.id === openFolderId)) openFolderId = null;
+  const open = folders.find((x) => x.folder.id === openFolderId);
+  // Las mismas columnas que en su móvil (AppColumns en Android): pocas o con letra grande, de dos en dos; si no, de tres
+  const scale = (s.status?.fontScale ?? 1) * (state.draft.ui?.fontScale ?? 1);
+  const columnsFor = (count) => (count <= 12 || Math.min(scale, 2) >= 1.3 ? 2 : 3);
+  const phoneGrid = (count) => { const n = columnsFor(count); return `appgrid phone${n === 2 ? ' two' : ''}" style="--cols:${n}`; };
 
   // Todos los cambios parten de lo que se ve ahora y guardan el orden completo: así las apps nuevas van al final
   const now = () => appLayout(state.draft, visible, true);
-  const swap = (list, i, j) => { if (i < 0 || j < 0 || j >= list.length) return false; [list[i], list[j]] = [list[j], list[i]]; return true; };
   const ensure = (d) => { d.appFolders ??= []; d.appOrder ??= []; };
-  const moveSlot = (key, delta) => {
-    const order = now().map((x) => x.key);
-    const i = order.indexOf(key);
-    if (swap(order, i, i + delta)) change((d) => { ensure(d); d.appOrder = order; });
-  };
-  const moveInFolder = (id, pkg, delta) => {
-    const shown = [...(now().find((x) => x.folder?.id === id)?.apps ?? [])];
-    const i = shown.indexOf(pkg);
-    if (!swap(shown, i, i + delta)) return;
-    change((d) => { ensure(d); const f = d.appFolders.find((x) => x.id === id); f.apps = [...shown, ...f.apps.filter((p) => !shown.includes(p))]; });
-  };
   // Mete la app al final de la carpeta [id], o la saca de la suya (id vacío): queda justo detrás de la carpeta
   const putInFolder = (pkg, id) => {
     const layout = now();
@@ -1050,112 +1173,141 @@ function tabApps(el) {
     const order = [...now().map((x) => x.key), FOLDER + id];
     change((d) => { ensure(d); d.appFolders.push({ id, name, apps: [] }); d.appOrder = order; });
     if (thenPut) putInFolder(thenPut, id);
-    else toast('Carpeta creada: mete aplicaciones con «Carpeta…» y guarda los cambios');
+    else toast('Carpeta creada: arrastra aplicaciones encima para meterlas y guarda los cambios');
     return id;
   };
-
-  const appRow = (pkg, i, count, folderId = null) => {
-    const a = byPkg.get(pkg);
-    const ctrl = folderId ? `data-fid="${esc(folderId)}"` : '';
-    return `
-      <div class="approw${folderId ? ' infolder' : ''}">
-        <span class="grow">${esc(label(pkg))}</span>
-        <button class="btn small" data-up="${esc(pkg)}" ${ctrl} ${i === 0 ? 'disabled' : ''} title="Subir">↑</button>
-        <button class="btn small" data-down="${esc(pkg)}" ${ctrl} ${i === count - 1 ? 'disabled' : ''} title="Bajar">↓</button>
-        <select data-move="${esc(pkg)}" title="Carpeta">
-          <option value="" ${folderId ? '' : 'selected'}>${folderId ? 'Sacar de la carpeta' : 'Carpeta…'}</option>
-          ${folders.map((f) => `<option value="${esc(f.folder.id)}" ${f.folder.id === folderId ? 'selected' : ''}>📁 ${esc(f.folder.name)}</option>`).join('')}
-          <option value="__new">＋ Carpeta nueva…</option>
-        </select>
-        <button class="btn small" data-block="${esc(pkg)}">Bloquear</button>
-        ${a?.removable === true ? `<button class="btn small danger" data-uninstall="${esc(pkg)}">Desinstalar</button>` : ''}
-      </div>`;
+  const renameFolder = (id) => {
+    const f = state.draft.appFolders.find((x) => x.id === id);
+    const name = prompt('Nombre de la carpeta', f.name)?.trim().slice(0, 30);
+    if (name) change(() => { f.name = name; });
   };
+  const deleteFolder = (id) => {
+    const f = folders.find((x) => x.folder.id === id);
+    if (!confirm(`¿Borrar la carpeta «${f.folder.name}»? Las aplicaciones de dentro no se borran: vuelven a la lista.`)) return false;
+    const order = now().flatMap((x) => (x.folder?.id === id ? x.apps : [x.key]));
+    change((d) => { d.appFolders = d.appFolders.filter((x) => x.id !== id); d.appOrder = order; });
+    return true;
+  };
+  const uninstall = async (pkg) => {
+    if (!confirm(`¿Desinstalar «${label(pkg)}» de su móvil?\n\nAndroid no deja hacerlo sin preguntar: en su móvil saldrá «¿Quieres desinstalar esta aplicación?» y alguien tiene que tocar «Aceptar» (puedes llamarla y decírselo).`)) return;
+    try {
+      const r = await api('POST', `/api/seniors/${s.id}/uninstall`, { pkg });
+      toast(r.needsUpdate ? 'Le saldrá la pregunta cuando su móvil tenga la versión nueva de Grandpa'
+        : r.live ? 'En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar»' : 'Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte');
+    } catch (err) { toast(err.message, true); }
+  };
+
+  const appTile = (pkg) => `<button type="button" class="apptile" data-key="${esc(pkg)}" data-pkg="${esc(pkg)}" title="${esc(label(pkg))}">
+      ${appIconHtml(s, byPkg.get(pkg), label(pkg))}<span class="applabel">${esc(label(pkg))}</span></button>`;
+  const folderTile = (x) => `<button type="button" class="apptile folder${x.folder.id === openFolderId ? ' open' : ''}" data-key="${esc(x.key)}" data-folder="${esc(x.folder.id)}" title="Carpeta ${esc(x.folder.name)}">
+      <span class="appicon foldericon">${x.apps.slice(0, 4).map((p) => appIconHtml(s, byPkg.get(p), label(p))).join('')}</span>
+      <span class="applabel">${esc(x.folder.name)}</span></button>`;
+  const withoutIcons = apps.length && apps.every((a) => !a.icon);
 
   // Hasta la 1.0.3 su móvil no conoce el orden ni las carpetas (ni desinstalar), y la 1.0.1 a veces no mandaba la lista
   const old = outdatedPhone('1.0.3');
   el.innerHTML = `
-    <p class="hint">Así salen en «Aplicaciones» de su móvil, en este orden. Muévelas con ↑ ↓, agrúpalas en carpetas y bloquea las que no use. Las que instale más adelante saldrán al final.</p>
+    <p class="hint">Así salen en «Aplicaciones» de su móvil. <b>Arrastra</b> una para cambiarla de sitio (desde el móvil, mantenla pulsada)
+      o suéltala encima de una carpeta para meterla. <b>Tócala</b> para ocultarla, sacarla de una carpeta o desinstalarla. Las que instale más adelante saldrán al final.</p>
     ${old ? `<div class="card"><p class="warn" style="margin:0">${apps.length
       ? 'Lo que ordenes y las carpetas se guardan, pero su móvil no los enseñará (ni podrá desinstalar) hasta que tenga la versión 1.0.3.'
       : 'Su móvil aún no ha mandado su lista de aplicaciones: la versión que tiene a veces no la manda.'} ${updatePhoneHint(old)}</p></div>` : ''}
     ${apps.length ? `
     <div class="row" style="margin-bottom:12px">
-      <button class="btn small" id="appsall" ${blocked.size ? '' : 'disabled'}>Mostrar todas</button>
       <button class="btn small" id="newfolder">＋ Carpeta</button>
+      <button class="btn small" id="appsall" ${blocked.size ? '' : 'disabled'}>Mostrar todas</button>
       <span class="muted grow" style="text-align:right">${visible.length} de ${apps.length} visibles${folders.length ? ` · ${folders.length} carpetas` : ''}</span>
     </div>
-    <div class="card" id="applist">
-      ${slots.length ? '' : '<p class="hint">Todas están bloqueadas: en su móvil, «Aplicaciones» sale vacía.</p>'}
-      ${slots.map((x, i) => x.pkg ? appRow(x.pkg, i, slots.length) : `
-        <div class="approw folder">
-          <b class="grow">📁 ${esc(x.folder.name)} <small class="muted">${x.apps.length ? `${x.apps.length} apps` : 'vacía: en su móvil no sale'}</small></b>
-          <button class="btn small" data-up="${esc(x.key)}" ${i === 0 ? 'disabled' : ''} title="Subir">↑</button>
-          <button class="btn small" data-down="${esc(x.key)}" ${i === slots.length - 1 ? 'disabled' : ''} title="Bajar">↓</button>
-          <button class="btn small" data-rename="${esc(x.folder.id)}">Nombre</button>
-          <button class="btn small danger" data-delfolder="${esc(x.folder.id)}">Borrar carpeta</button>
-        </div>
-        ${x.apps.map((p, j) => appRow(p, j, x.apps.length, x.folder.id)).join('')}`).join('')}
+    ${withoutIcons ? `<p class="hint">Los iconos de sus apps llegan con la versión 1.0.8 de Grandpa. ${outdatedPhone('1.0.8') ? updatePhoneHint(outdatedPhone('1.0.8')) : 'Saldrán en cuanto su móvil se conecte.'}</p>` : ''}
+    <div class="card">
+      ${slots.length ? `<div class="${phoneGrid(slots.filter((x) => !x.folder || x.apps.length).length)}" id="appgrid">${slots.map((x) => (x.pkg ? appTile(x.pkg) : folderTile(x))).join('')}</div>`
+        : '<p class="hint">Todas están ocultas: en su móvil, «Aplicaciones» sale vacía.</p>'}
     </div>
+    ${open ? `
+    <div class="card" id="folderbox">
+      <div class="row" style="gap:6px;margin-bottom:8px">
+        <b class="grow">📁 ${esc(open.folder.name)} <small class="muted">${open.apps.length ? `${open.apps.length} apps` : 'vacía: en su móvil no sale'}</small></b>
+        <button class="btn small" id="renamefolder">Nombre</button>
+        <button class="btn small danger" id="delfolder">Borrar carpeta</button>
+        <button class="btn small" id="closefolder">Cerrar</button>
+      </div>
+      ${open.apps.length ? `<div class="${phoneGrid(open.apps.length)}" id="foldergrid">${open.apps.map(appTile).join('')}</div>`
+        : '<p class="hint">Arrastra aplicaciones encima de la carpeta para meterlas.</p>'}
+    </div>` : ''}
     ${hidden.length ? `
     <div class="card">
-      <h2>Bloqueadas (${hidden.length})</h2>
-      <p class="hint">No salen en su móvil. Márcalas para que vuelvan a salir.</p>
-      ${hidden.map((a) => `
-        <label class="check"><input type="checkbox" data-show="${esc(a.pkg)}">
-          <span>${esc(a.label)}<small>${esc(a.pkg)}</small></span></label>`).join('')}
-    </div>` : ''}` : old ? '' : '<div class="card empty">El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.</div>'}`;
+      <h2>Ocultas (${hidden.length})</h2>
+      <p class="hint">No salen en su móvil. Toca una para que vuelva a salir.</p>
+      <div class="appgrid hiddenapps">${hidden.map((a) => `<button type="button" class="apptile" data-show="${esc(a.pkg)}" title="Volver a mostrar">
+        ${appIconHtml(s, a, a.label)}<span class="applabel">${esc(a.label)}</span></button>`).join('')}</div>
+    </div>` : ''}
+    <dialog class="appsheet" id="appsheet"></dialog>` : old ? '' : '<div class="card empty">El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.</div>'}`;
 
-  const list = $('#applist', el);
-  if (list) {
-    list.onclick = async (ev) => {
-      const b = ev.target.closest('button');
-      if (!b) return;
-      const fid = b.dataset.fid;
-      if (b.dataset.up) fid ? moveInFolder(fid, b.dataset.up, -1) : moveSlot(b.dataset.up, -1);
-      else if (b.dataset.down) fid ? moveInFolder(fid, b.dataset.down, +1) : moveSlot(b.dataset.down, +1);
-      else if (b.dataset.block) change((d) => { d.blockedApps = [...new Set([...(d.blockedApps ?? []), b.dataset.block])]; });
-      else if (b.dataset.rename) {
-        const f = state.draft.appFolders.find((x) => x.id === b.dataset.rename);
-        const name = prompt('Nombre de la carpeta', f.name)?.trim().slice(0, 30);
-        if (!name) return;
-        change(() => { f.name = name; });
-      } else if (b.dataset.delfolder) {
-        const f = slots.find((x) => x.folder?.id === b.dataset.delfolder);
-        if (!confirm(`¿Borrar la carpeta «${f.folder.name}»? Las aplicaciones de dentro no se borran: vuelven a la lista.`)) return;
-        const order = now().flatMap((x) => (x.folder?.id === f.folder.id ? x.apps : [x.key]));
-        change((d) => { d.appFolders = d.appFolders.filter((x) => x.id !== f.folder.id); d.appOrder = order; });
-      } else if (b.dataset.uninstall) {
-        const name = label(b.dataset.uninstall);
-        if (!confirm(`¿Desinstalar «${name}» de su móvil?\n\nAndroid no deja hacerlo sin preguntar: en su móvil saldrá «¿Quieres desinstalar esta aplicación?» y alguien tiene que tocar «Aceptar» (puedes llamarla y decírselo).`)) return;
-        try {
-          const r = await api('POST', `/api/seniors/${s.id}/uninstall`, { pkg: b.dataset.uninstall });
-          toast(r.needsUpdate ? 'Le saldrá la pregunta cuando su móvil tenga la versión nueva de Grandpa'
-            : r.live ? 'En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar»' : 'Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte');
-        } catch (err) { toast(err.message, true); }
-        return;
-      } else return;
-      tabApps(el);
+  // Lo que se puede hacer con una app: ocultarla, cambiarla de carpeta, desinstalarla
+  const sheet = (pkg) => {
+    const d = $('#appsheet', el);
+    const a = byPkg.get(pkg);
+    const inFolder = folders.find((x) => x.apps.includes(pkg))?.folder.id ?? '';
+    d.innerHTML = `
+      <div class="row" style="gap:12px;margin-bottom:12px">${appIconHtml(s, a, label(pkg))}<b class="grow">${esc(label(pkg))}</b></div>
+      <label class="field"><span>Carpeta</span><select id="sheetfolder">
+        <option value="" ${inFolder ? '' : 'selected'}>Sin carpeta</option>
+        ${folders.map((x) => `<option value="${esc(x.folder.id)}" ${x.folder.id === inFolder ? 'selected' : ''}>📁 ${esc(x.folder.name)}</option>`).join('')}
+        <option value="__new">＋ Carpeta nueva…</option>
+      </select></label>
+      <button type="button" class="btn" id="sheethide">Ocultar en su móvil</button>
+      ${a?.removable === true ? '<button type="button" class="btn danger" id="sheetuninstall">Desinstalar…</button>' : ''}
+      <button type="button" class="btn" id="sheetclose">Cerrar</button>`;
+    d.showModal();
+    const done = () => { d.close(); tabApps(el); };
+    $('#sheetfolder', d).onchange = (e) => {
+      if (e.target.value === '__new') addFolder(pkg); else putInFolder(pkg, e.target.value);
+      done();
     };
-    list.onchange = (ev) => {
-      const sel = ev.target.closest('select[data-move]');
-      if (!sel) return;
-      if (sel.value === '__new') addFolder(sel.dataset.move);
-      else putInFolder(sel.dataset.move, sel.value);
+    $('#sheethide', d).onclick = () => { change((x) => { x.blockedApps = [...new Set([...(x.blockedApps ?? []), pkg])]; }); done(); };
+    const un = $('#sheetuninstall', d);
+    if (un) un.onclick = () => { d.close(); uninstall(pkg); };
+    $('#sheetclose', d).onclick = () => d.close();
+    d.onclick = (e) => { if (e.target === d) d.close(); }; // tocar fuera la cierra
+  };
+
+  const grid = $('#appgrid', el);
+  if (grid) sortableGrid(grid, {
+    intoFolders: true,
+    onTap: (t) => {
+      if (t.dataset.folder) { openFolderId = openFolderId === t.dataset.folder ? null : t.dataset.folder; tabApps(el); }
+      else sheet(t.dataset.pkg);
+    },
+    onDrop: (keys, key, folderId) => {
+      if (folderId) putInFolder(key, folderId);
+      else change((d) => { ensure(d); d.appOrder = keys; });
       tabApps(el);
-    };
-  }
-  el.querySelectorAll('[data-show]').forEach((cb) => (cb.onchange = () => {
-    change((d) => { d.blockedApps = (d.blockedApps ?? []).filter((p) => p !== cb.dataset.show); });
+    },
+  });
+  const fgrid = $('#foldergrid', el);
+  if (fgrid) sortableGrid(fgrid, {
+    onTap: (t) => sheet(t.dataset.pkg),
+    onDrop: (keys) => {
+      change((d) => { ensure(d); const f = d.appFolders.find((x) => x.id === openFolderId); f.apps = [...keys, ...f.apps.filter((p) => !keys.includes(p))]; });
+      tabApps(el);
+    },
+  });
+  el.querySelectorAll('[data-show]').forEach((b) => (b.onclick = () => {
+    change((d) => { d.blockedApps = (d.blockedApps ?? []).filter((p) => p !== b.dataset.show); });
     tabApps(el);
   }));
   const all = $('#appsall', el);
   if (all) all.onclick = () => { change((d) => (d.blockedApps = [])); tabApps(el); };
   const nf = $('#newfolder', el);
   if (nf) nf.onclick = () => { if (addFolder()) tabApps(el); };
+  const rn = $('#renamefolder', el);
+  if (rn) rn.onclick = () => { renameFolder(openFolderId); tabApps(el); };
+  const df = $('#delfolder', el);
+  if (df) df.onclick = () => { if (deleteFolder(openFolderId)) { openFolderId = null; tabApps(el); } };
+  const cf = $('#closefolder', el);
+  if (cf) cf.onclick = () => { openFolderId = null; tabApps(el); };
 }
 
-// ---- Ajustes
 // ---- Botones de su móvil: los del inicio (cuáles y en qué orden, también cualquier app suya) y los de dentro de un
 // contacto, con qué app se hacen las videollamadas y los chats. Como ButtonsPage.kt de la app de la familia.
 const HOME_FIXED = {
@@ -1175,7 +1327,7 @@ const CHAT_APPS = ['whatsapp', 'telegram', 'signal', 'viber'];
 const CONTACT_BUTTONS = [
   ['call', 'Llamar', 'El botón grande y verde.'],
   ['video', 'Videollamada', null],
-  ['chat', 'Chat', null],
+  ['chat', 'Enviar mensaje', null],
   ['sms', 'SMS', 'Con la app de mensajes de su móvil.'],
   ['back', 'Volver', 'Sin él, para salir tiene que usar el botón o el gesto de «atrás» de su móvil.'],
 ];
@@ -1196,8 +1348,12 @@ function renderButtons() {
   const contact = contactButtonsOf(ui);
   const missing = (k) => apps.length && !(MESSENGER_PACKAGES[k] ?? [k.slice(4)]).some((p) => byPkg[p]);
   const old = outdatedPhone('1.0.6');
-  // Así se ven en su móvil: de dos en dos y, si son impares, el que sobra solo arriba
-  const rows = home.length % 2 ? [home.slice(0, 1), ...chunk(home.slice(1), 2)] : chunk(home, 2);
+  // Así se ven en su móvil: uno por fila, o de dos en dos y, si son impares, el que sobra solo arriba
+  const perRow = ui.homeColumns === 1 ? 1 : 2;
+  const rows = perRow === 1 ? home.map((k) => [k]) : home.length % 2 ? [home.slice(0, 1), ...chunk(home.slice(1), 2)] : chunk(home, 2);
+  const sos = { show: true, call: 'emergency', number: '', ...(state.draft.sos ?? {}) };
+  const sosName = (state.draft.contacts ?? []).find((c) => c.id === state.draft.sosContactId)?.name ?? state.draft.contacts?.[0]?.name;
+  const oldSos = outdatedPhone('1.0.8');
   const sortedApps = [...apps].sort((a, b) => a.label.localeCompare(b.label, 'es'));
   const appOptions = (taken) => sortedApps.filter((a) => !taken.includes(`app:${a.pkg}`))
     .map((a) => `<option value="app:${esc(a.pkg)}">${esc(a.label)}</option>`).join('');
@@ -1209,7 +1365,11 @@ function renderButtons() {
   box.innerHTML = `
     ${old ? `<p class="hint warn">Estos botones le llegan desde la versión 1.0.6. ${updatePhoneHint(old)} Hasta entonces, «Mensajes» y «Contactos» sí le cambian.</p>` : ''}
     <b>Pantalla de inicio</b>
-    ${home.length ? `<div class="btnpreview">${rows.map((r) => `<div>${r.map((k) => `<span>${esc(label(k))}</span>`).join('')}</div>`).join('')}</div>`
+    <div class="row" style="gap:6px;margin:8px 0">Botones por fila:
+      <button type="button" class="btn small ${perRow === 1 ? 'primary' : ''}" data-cols="1">Uno</button>
+      <button type="button" class="btn small ${perRow === 2 ? 'primary' : ''}" data-cols="2">Dos</button></div>
+    ${sos.show ? '<div class="btnpreview" style="margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0"><div><span class="sospreview">SOS · mantén pulsado</span></div></div>' : ''}
+    ${home.length ? `<div class="btnpreview" ${sos.show ? 'style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0"' : ''}>${rows.map((r) => `<div>${r.map((k) => `<span>${esc(label(k))}</span>`).join('')}</div>`).join('')}</div>`
       : '<p class="hint">Ningún botón: solo sus contactos y el SOS.</p>'}
     ${home.map((k, i) => `<div class="row" style="justify-content:space-between;gap:8px;margin:6px 0">
         <span><b>${esc(label(k))}</b> <small class="muted">${k.startsWith('app:') && missing(k) ? 'Ya no está en su móvil: no sale' : esc(HOME_FIXED[k]?.[1] ?? 'Abre la app')}</small></span>
@@ -1225,17 +1385,33 @@ function renderButtons() {
       </select>` : `<p class="hint">Como mucho ${MAX_HOME_BUTTONS} botones, para que quepan grandes.</p>`}
     ${home.includes('apps') ? '' : '<p class="hint">Sin «Aplicaciones» no podrá abrir sus apps desde el inicio (salvo las que pongas como botón). El menú de la familia sigue: mantener pulsada la hora.</p>'}
 
+    <b style="display:block;margin-top:16px">Botón SOS</b>
+    <p class="hint" style="margin:4px 0">Se mantiene pulsado 2 segundos. Siempre os llega un aviso con su ubicación.${oldSos ? ` Su móvil tiene una versión anterior a la 1.0.8: hasta entonces el SOS siempre llama a su contacto de emergencia y no se puede quitar. ${updatePhoneHint(oldSos)}` : ''}</p>
+    <label class="check"><input type="checkbox" id="sosshow" ${sos.show ? 'checked' : ''}><span>Mostrar el botón SOS<small>Debajo de sus contactos, en rojo.</small></span></label>
+    ${sos.show ? `
+      <label class="check"><input type="radio" name="soscall" value="emergency" ${sos.call === 'emergency' ? 'checked' : ''}><span>Llamar a emergencias<small>Antes cuenta 5 segundos con un botón grande de «Cancelar», por si lo ha pulsado sin querer.</small></span></label>
+      <label class="check"><input type="radio" name="soscall" value="contact" ${sos.call === 'contact' ? 'checked' : ''}><span>${sosName ? `Llamar a ${esc(sosName)}` : 'Llamar a su contacto de emergencia'}<small>Su contacto de emergencia se elige en Contactos (el del SOS).</small></span></label>
+      <label class="check"><input type="radio" name="soscall" value="none" ${sos.call === 'none' ? 'checked' : ''}><span>No llamar a nadie<small>Solo os llega el aviso.</small></span></label>
+      ${sos.call === 'emergency' ? `<label class="field"><span>Número de emergencias (vacío = el de su país: 112 en Europa, 911 en América)</span>
+        <input id="sosnumber" inputmode="tel" value="${esc(sos.number)}" placeholder="112"></label>` : ''}` : ''}
+
     <b style="display:block;margin-top:16px">Dentro de un contacto</b>
     <p class="hint" style="margin:4px 0">Lo que sale al tocar a alguien del inicio o de su agenda.</p>
     ${CONTACT_BUTTONS.map(([k, name, hint]) => `<label class="check"><input type="checkbox" data-cb="${k}" ${contact.includes(k) ? 'checked' : ''}><span>${name}<small>${
       k === 'video' ? `Con ${esc(appName(ui.videoApp ?? 'whatsapp'))}.` : k === 'chat' ? `Abre su chat de ${esc(appName(ui.chatApp ?? 'whatsapp'))} para escribirle.` : hint}</small></span></label>`).join('')}
     ${contact.includes('video') ? `<label class="field"><span>App para las videollamadas</span>${messengerSelect('videoapp', VIDEO_APPS, ui.videoApp ?? 'whatsapp', true)}</label>
       ${missing(ui.videoApp ?? 'whatsapp') ? '<p class="hint warn">No está instalada en su móvil: hasta que la instales, este botón no sale.</p>' : ''}` : ''}
-    ${contact.includes('chat') ? `<label class="field"><span>App para los chats</span>${messengerSelect('chatapp', CHAT_APPS, ui.chatApp ?? 'whatsapp', false)}</label>
+    ${contact.includes('chat') ? `<label class="field"><span>App para enviar mensajes</span>${messengerSelect('chatapp', CHAT_APPS, ui.chatApp ?? 'whatsapp', false)}</label>
       ${missing(ui.chatApp ?? 'whatsapp') ? '<p class="hint warn">No está instalada en su móvil: hasta que la instales, este botón no sale.</p>' : ''}` : ''}
     <p class="hint">Con WhatsApp, los botones solo salen en quien lo tenga (lo dice su agenda o lo marcas en Contactos). Para que la videollamada empiece directamente, la persona tiene que estar guardada en la agenda de su móvil; si no, se abre su chat y se pulsa la cámara.</p>`;
 
   const setHome = (list) => { change((x) => (x.ui.homeButtons = list)); renderButtons(); };
+  const setSos = (patch) => { change((x) => (x.sos = { ...sos, ...patch })); renderButtons(); };
+  box.querySelectorAll('[data-cols]').forEach((b) => (b.onclick = () => { change((x) => (x.ui.homeColumns = Number(b.dataset.cols))); renderButtons(); }));
+  $('#sosshow').onchange = (e) => setSos({ show: e.target.checked });
+  box.querySelectorAll('[name=soscall]').forEach((r) => (r.onchange = () => setSos({ call: r.value })));
+  const sn = $('#sosnumber');
+  if (sn) sn.onchange = () => setSos({ number: sn.value.replace(/\D/g, '').slice(0, 15) });
   box.querySelectorAll('[data-move]').forEach((b) => (b.onclick = () => {
     const i = Number(b.dataset.move), j = i + Number(b.dataset.d), list = [...home];
     [list[i], list[j]] = [list[j], list[i]];

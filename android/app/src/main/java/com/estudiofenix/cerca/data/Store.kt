@@ -107,6 +107,14 @@ object Store {
         get() = prefs.getInt("lastAppsHash", 0)
         set(v) = prefs.edit().putInt("lastAppsHash", v).apply()
 
+    // ---- Iconos de las apps enviados a la familia (AppIcons): qué se intentó por última vez y cuándo ----
+    var lastIconsKey: Int
+        get() = prefs.getInt("lastIconsKey", 0)
+        set(v) = prefs.edit().putInt("lastIconsKey", v).apply()
+    var lastIconsAt: Long
+        get() = prefs.getLong("lastIconsAt", 0)
+        set(v) = prefs.edit().putLong("lastIconsAt", v).apply()
+
     /** Ya se ha pedido el permiso de modificar contactos (HomeActivity): no se vuelve a pedir. */
     var askedWriteContacts: Boolean
         get() = prefs.getBoolean("askedWriteContacts", false)

@@ -64,3 +64,27 @@ test('botones: se eligen, se validan y llegan a su móvil', async (t) => {
   assert.equal((await call('PUT', `/api/seniors/${id}/config`, { ui: { ...kept, videoApp: 'app:jp.naver.line.android' } })).status, 200);
   assert.equal((await call('GET', `/api/seniors/${id}`)).json.config.ui.videoApp, 'app:jp.naver.line.android');
 });
+
+test('inicio y SOS: botones por fila, quitar el SOS y a quién llama', async (t) => {
+  const { call, id, dev } = await setup(t);
+  // Por defecto: de dos en dos, con SOS y llamando a emergencias (número del país)
+  const def = (await call('GET', '/api/device/config', null, dev)).json.config;
+  assert.equal(def.ui.homeColumns, 2);
+  assert.deepEqual(def.sos, { show: true, call: 'emergency', number: '' });
+
+  assert.equal((await call('PUT', `/api/seniors/${id}/config`, { ui: { homeColumns: 1 }, sos: { show: false, call: 'raro', number: '1-1-2 ' } })).status, 200);
+  const cfg = (await call('GET', '/api/device/config', null, dev)).json.config;
+  assert.equal(cfg.ui.homeColumns, 1);
+  assert.deepEqual(cfg.sos, { show: false, call: 'emergency', number: '112' });
+
+  // Una app de la familia sin estas opciones no las borra
+  assert.equal((await call('PUT', `/api/seniors/${id}/config`, { ui: { fontScale: 1.2 } })).status, 200);
+  const kept = (await call('GET', `/api/seniors/${id}`)).json.config;
+  assert.equal(kept.ui.homeColumns, 1);
+  assert.equal(kept.sos.show, false);
+
+  // El aviso dice a quién está llamando su móvil
+  await call('POST', '/api/device/alert', { type: 'sos', call: 'emergency', number: '112' }, dev);
+  const alerts = (await call('GET', `/api/seniors/${id}/alerts`)).json;
+  assert.match(alerts[0].message, /SOS y su móvil está llamando a emergencias \(112\)/);
+});

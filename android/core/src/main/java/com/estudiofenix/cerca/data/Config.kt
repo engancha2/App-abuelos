@@ -23,6 +23,7 @@ data class Config(
     val alerts: AlertsConfig = AlertsConfig(),
     val device: DeviceConfig = DeviceConfig(),
     val quiet: QuietConfig = QuietConfig(),
+    val sos: SosConfig = SosConfig(),
 ) {
     val sosContact: Contact? get() = contacts.firstOrNull { it.id == sosContactId } ?: contacts.firstOrNull()
 
@@ -149,6 +150,7 @@ data class UiConfig(
     val homeButtons: List<String>? = null,
     // Botones dentro de un contacto: call | video | chat | sms | back. null = sin elegir
     val contactButtons: List<String>? = null,
+    val homeColumns: Int = 2,            // botones del inicio por fila: 1 (uno debajo de otro) o 2 (de dos en dos)
     val videoApp: String = "whatsapp",    // whatsapp | meet | telegram | signal | viber | app:<paquete>
     val chatApp: String = "whatsapp",     // whatsapp | telegram | signal | viber
 ) {
@@ -175,6 +177,17 @@ data class UiConfig(
     }
 }
 
+/**
+ * El botón SOS: si se ve y qué hace al mantenerlo pulsado. Siempre avisa a la familia con su ubicación; además
+ * llama a emergencias ([number], o el de su país si está vacío: 112, 911…), a su contacto de emergencia o a nadie.
+ */
+@Serializable
+data class SosConfig(
+    val show: Boolean = true,
+    val call: String = "emergency",      // emergency | contact | none
+    val number: String = "",             // número de emergencias; vacío = el de su país
+)
+
 @Serializable
 data class AlertsConfig(
     val lowBatteryPercent: Int = 15,
@@ -200,7 +213,20 @@ data class HeartbeatResponse(
     val needApps: Boolean = false,
     val needPhoneBook: Boolean = false,
     val commands: List<WsMessage> = emptyList(), // órdenes de la familia: desinstalar una app, borrar un contacto
+    val missingIcons: List<String> = emptyList(), // apps de su lista cuyo icono aún no tiene el servidor
 )
+
+/**
+ * Columnas de «Aplicaciones» en su móvil (y en la familia, para ordenarlas viéndolas igual): pocas (12 o menos)
+ * o con letra grande, de dos en dos; si no, de tres en tres. [scale] = letra del sistema × la de la familia.
+ */
+object AppColumns {
+    fun of(count: Int, scale: Float): Int = if (count <= 12 || scale.coerceAtMost(2f) >= 1.3f) 2 else 3
+}
+
+/** El icono de una app para la familia (para ordenarlas viéndolas como en su móvil): PNG en base64. */
+@Serializable
+data class AppIconUpload(val pkg: String, val png: String)
 
 /**
  * Un contacto de la agenda de Android de su móvil. Se manda a la familia para que vea a quién tiene
@@ -230,10 +256,12 @@ data class AppEntry(
     val pkg: String,
     val label: String,
     val removable: Boolean? = null, // false = de fábrica (no se puede desinstalar); null = no se sabe (versiones viejas)
+    val icon: String? = null,       // solo para la familia: hash de su icono en el servidor (null = aún no ha llegado)
 )
 
 @Serializable
 data class Heartbeat(
+    val fontScale: Float? = null,          // letra del sistema de su móvil (para que la familia vea sus apps en las mismas columnas)
     val battery: Int?,
     val charging: Boolean,
     val isDefaultHome: Boolean,
@@ -274,6 +302,8 @@ data class AlertRequest(
     val lng: Double? = null,
     val zoneName: String? = null,
     val contactName: String? = null,   // auto_answer: quién llamaba
+    val call: String? = null,          // sos: a quién está llamando su móvil (emergency | contact)
+    val number: String? = null,        // sos: el número de emergencias al que llama
 )
 
 @Serializable
