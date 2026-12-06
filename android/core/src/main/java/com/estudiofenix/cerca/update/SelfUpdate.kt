@@ -160,7 +160,34 @@ object SelfUpdate {
         if (!force && p.getString("failedSha", null) == sha) return // esa misma ya falló: no insistir hasta que haya otra
         Log.i(TAG, "Hay una versión nueva: ${latest.optString("versionName")} ($code)" + if (force) ", pedida por la familia" else "")
         val apk = download(ctx, server + latest.getString("url"), sha, "$key-$code.apk") ?: return
+        // Ya se sabe que este móvil no la deja instalar sin preguntar: se espera al toque (o se pide ya, si es la familia)
+        if (p.getString("pendingSha", null) == sha) {
+            if (force) needsTap(ctx, sha)
+            return
+        }
         install(ctx, apk, sha, interactive = false, force = force)
+    }
+
+    /**
+     * El móvil no la deja instalar sin preguntar (los Xiaomi con HyperOS): se pide el toque de Android, «¿Actualizar esta
+     * aplicación?». Ya, si se está viendo la app (y no se ha pedido en las últimas 6 h, ni hay llamada); si no, la próxima
+     * vez que se vea ([onForeground]). «Actualizar ahora» de la familia ([updateNow]) se salta las 6 h.
+     */
+    internal fun needsTap(ctx: Context, sha: String) {
+        markPending(ctx, sha)
+        if (!inForeground()) return
+        val p = prefs(ctx)
+        val apk = p.getString("pending", null)?.let(::File)?.takeIf { it.exists() } ?: return
+        val now = System.currentTimeMillis()
+        if (now - p.getLong("promptedAt", 0) < PROMPT_EVERY_MS || inCall(ctx)) return
+        p.edit().putLong("promptedAt", now).apply()
+        Thread { runCatching { install(ctx, apk, sha, interactive = true) }.onFailure { Log.w(TAG, "Instalar", it) } }.start()
+    }
+
+    /** Se está viendo alguna pantalla de la app. */
+    private fun inForeground(): Boolean {
+        val me = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
+        return me.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     private fun install(ctx: Context, apk: File, sha: String, interactive: Boolean, force: Boolean = false) {

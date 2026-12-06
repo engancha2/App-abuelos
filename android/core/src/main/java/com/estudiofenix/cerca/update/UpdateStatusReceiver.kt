@@ -27,7 +27,15 @@ class UpdateStatusReceiver : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> SelfUpdate.clearPending(ctx)
-            PackageInstaller.STATUS_FAILURE_ABORTED -> Log.i(TAG, "No la ha querido instalar: se volverá a pedir")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> if (!interactive && sha != null) {
+                // Sin preguntar no ha dejado: los Xiaomi con HyperOS cortan que una app se instale su propia versión
+                // nueva («MIUILOG- assertCallerAndPackage … Permission denied»), aunque Android 12+ lo permita.
+                // Queda el toque de Android: ya, si se está viendo la app, o la próxima vez que se vea
+                Log.i(TAG, "Este móvil no deja instalarla sin preguntar: se pedirá el toque")
+                SelfUpdate.needsTap(ctx, sha)
+            } else {
+                Log.i(TAG, "No la ha querido instalar: se volverá a pedir")
+            }
             else -> {
                 Log.w(TAG, "No se ha podido instalar ($status): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
                 SelfUpdate.failed(ctx, sha)
