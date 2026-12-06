@@ -19,8 +19,8 @@ android {
         applicationId = "com.estudiofenix.cerca"
         minSdk = 29          // Android 10: RoleManager (inicio + teléfono) y filtrado de llamadas
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0.9"
+        versionCode = 11
+        versionName = "1.0.10"
         val serverUrl = (project.findProperty("cerca.serverUrl") as String?) ?: "https://cerca.tudominio.com"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }
@@ -49,11 +49,11 @@ android {
     productFlavors {
         create("directa") {
             dimension = "canal"
-            buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("boolean", "DIRECTA", "true")
         }
         create("play") {
             dimension = "canal"
-            buildConfigField("boolean", "SELF_UPDATE", "false")
+            buildConfigField("boolean", "DIRECTA", "false")
         }
     }
     compileOptions {

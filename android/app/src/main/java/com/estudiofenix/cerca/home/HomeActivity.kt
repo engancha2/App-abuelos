@@ -195,7 +195,7 @@ class HomeActivity : ComponentActivity() {
         // La familia ha pedido desinstalar alguna app mientras no estaba el inicio delante
         if (Store.isPaired) Uninstaller.showNext(this)
         // La APK de descargas se actualiza sola; si este móvil pide un toque para instalarla (Android 11), aquí
-        if (BuildConfig.SELF_UPDATE) SelfUpdate.onForeground(this)
+        if (BuildConfig.DIRECTA) SelfUpdate.onForeground(this)
         // Volumen, brillo, «No molestar»… por si lo han cambiado mientras estaba en otra app
         if (Store.isPaired) lifecycleScope.launch { DeviceGuard.apply(applicationContext) }
     }

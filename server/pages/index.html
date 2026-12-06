@@ -3,14 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Grandpa · El móvil fácil para tus mayores</title>
-  <meta name="description" content="Grandpa convierte cualquier Android en un móvil fácil para personas mayores: botones grandes, llamadas sencillas, SOS y ubicación para que la familia esté tranquila. Un mes gratis, sin tarjeta.">
-  <meta name="theme-color" content="#1f6f5c">
+  <title>¿Dónde está mi abuelo? · El móvil fácil para tus mayores, tranquilidad para ti</title>
+  <meta name="description" content="Grandpa convierte cualquier Android en un móvil fácil para personas mayores: botones grandes con fotos, llamadas sencillas, SOS y filtro de estafas. Y con Find My Grandpa sabes dónde están y lo configuras todo desde tu móvil. Un mes gratis, sin tarjeta.">
+  <meta name="theme-color" content="#0b7a71">
+  <meta property="og:title" content="¿Dónde está mi abuelo? · El móvil fácil para tus mayores">
+  <meta property="og:description" content="Botones grandes, llamadas sencillas, SOS, y su familia siempre cerca: dónde está, sus avisos y su móvil, desde el tuyo.">
+  <meta property="og:image" content="https://dondeestamiabuelo.com/img/app/grandpa-inicio.jpg">
   <link rel="icon" href="/icon-web-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/icon-web-apple.png">
   <link rel="alternate" hreflang="es" href="https://dondeestamiabuelo.com/">
   <link rel="alternate" hreflang="en" href="https://findmygrandpa.com/">
   <link rel="stylesheet" href="/site.css">
+  <script src="/theme.js"></script>
 </head>
 <body>
   <header class="site-head">
@@ -18,7 +22,9 @@
       <a class="brand" href="/"><img class="brand-logo" src="/logo-web-es.png" alt="¿Dónde está mi Abuelo?"></a>
       <nav>
         <a class="hide-sm" href="#como-funciona">Cómo funciona</a>
+        <a class="hide-sm" href="#funciones">Funciones</a>
         <a class="hide-sm" href="#precio">Precio</a>
+        <button class="theme-toggle" type="button" aria-label="Modo oscuro">🌙</button>
         <a class="cta" href="/panel">Entrar</a>
       </nav>
     </div>
@@ -29,31 +35,106 @@
       <div class="wrap">
         <div>
           <span class="badge-free">🎁 1 mes gratis · sin tarjeta</span>
-          <h1>El móvil fácil para tus mayores. Tranquilidad para ti.</h1>
-          <p class="lead">Grandpa convierte cualquier móvil Android en un teléfono sencillo, con botones grandes y sus contactos con foto. Y tú, desde tu móvil, lo configuras todo y sabes que está bien.</p>
+          <h1>El móvil fácil para tus mayores. <em>Tranquilidad para ti.</em></h1>
+          <p class="lead">Grandpa convierte cualquier Android en un teléfono sencillo, con las caras de su familia en botones enormes. Y desde tu móvil, con Find My Grandpa, sabes dónde está, te avisa si pasa algo y le cambias lo que haga falta sin ir a su casa.</p>
           <div class="actions">
-            <a class="btn primary" href="https://play.google.com/store/apps/details?id={{SENIOR_PACKAGE}}" rel="noopener">
-              <span class="stack">Grandpa<small>Para su móvil · Google Play</small></span>
-            </a>
-            <a class="btn accent" href="https://play.google.com/store/apps/details?id={{FAMILY_PACKAGE}}" rel="noopener">
-              <span class="stack">Find My Grandpa<small>Para el tuyo · Google Play</small></span>
-            </a>
+            <a class="btn primary" href="/descargas"><img src="/icon-grandpa-192.png" alt=""><span class="stack">Descargar Grandpa<small>Para su móvil</small></span></a>
+            <a class="btn ghost" href="/descargas"><img src="/icon-hijos-192.png" alt=""><span class="stack">Find My Grandpa<small>Para el tuyo</small></span></a>
+          </div>
+          <div class="trust"><span>✓ Android 10 o posterior</span><span>✓ Probado en Xiaomi y Redmi</span><span>✓ Listo en 10 minutos</span></div>
+        </div>
+        <div class="hero-shots" aria-hidden="true">
+          <div class="shot back"><img src="/img/app/familia-mapa.jpg" alt=""></div>
+          <div class="shot front"><img src="/img/app/grandpa-inicio.jpg" alt=""></div>
+          <div class="notif n1"><img src="/icon-hijos-192.png" alt=""><div><b>🏠 Ha vuelto a la zona · Abuela Carmen</b><span>Abuela Carmen ha vuelto a «Casa».</span></div></div>
+          <div class="notif n2"><img src="/icon-hijos-192.png" alt=""><div><b>📞 Llamada contestada sola</b><span>No contestaba: la llamada de Marta se ha contestado en manos libres.</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block alt" id="como-funciona">
+      <div class="wrap">
+        <div class="center">
+          <span class="eyebrow">Dos apps que trabajan juntas</span>
+          <h2>Una en su móvil, otra en el tuyo</h2>
+          <p class="sub">Se conectan con un código de 6 números. A partir de ahí, todo lo que cambias en la tuya le llega a su móvil en segundos.</p>
+        </div>
+        <div class="two">
+          <div class="card app-card">
+            <div class="head"><img src="/icon-grandpa-192.png" alt=""><div><h3>Grandpa</h3><span class="muted">En su móvil</span></div></div>
+            <ul>
+              <li>La hora, el día y la temperatura en grande.</li>
+              <li>Las caras de su familia: un toque y llama.</li>
+              <li>Contestar con un botón enorme, sin deslizar.</li>
+              <li>SOS que avisa a la familia con su ubicación.</li>
+              <li>Adiós a las llamadas de estafas.</li>
+            </ul>
+          </div>
+          <div class="card app-card">
+            <div class="head"><img src="/icon-hijos-192.png" alt=""><div><h3>Find My Grandpa</h3><span class="muted">En el tuyo (y en el ordenador)</span></div></div>
+            <ul>
+              <li>Dónde está ahora y por dónde ha ido.</li>
+              <li>Avisos: SOS, si sale de casa, batería baja…</li>
+              <li>Cambias sus contactos, fotos y apps a distancia.</li>
+              <li>Ves quién le llama y bloqueas el spam.</li>
+              <li>Toda la familia, cada uno con su cuenta.</li>
+            </ul>
           </div>
         </div>
-        <div aria-hidden="true">
-          <div class="phone">
-            <div class="screen">
-              <div class="clock">10:24</div>
-              <div class="date">martes, 12 de noviembre</div>
-              <div class="tiles">
-                <div class="tile"><span class="face">👩</span>Marta</div>
-                <div class="tile"><span class="face">👨</span>Xavi</div>
-                <div class="tile"><span class="face">👧</span>Lucía</div>
-                <div class="tile"><span class="face">👩‍⚕️</span>Médico</div>
-              </div>
-              <div class="row2"><div>📞 Teléfono</div><div>👥 Contactos</div></div>
-              <div class="sos">SOS</div>
-            </div>
+        <div class="steps" style="margin-top:28px">
+          <div class="card"><h3>Instala Find My Grandpa</h3><p>En tu móvil. Crea tu cuenta y añade a tu familiar.</p></div>
+          <div class="card"><h3>Instala Grandpa en su móvil</h3><p>El asistente te guía: pantalla de inicio, teléfono y permisos. También en Xiaomi.</p></div>
+          <div class="card"><h3>Conéctalos con el código</h3><p>Tu app te da 6 números. Los escribes en su móvil y listo.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="funciones">
+      <div class="wrap">
+        <div class="center">
+          <span class="eyebrow">Para ellos</span>
+          <h2>Un móvil que entienden a la primera</h2>
+          <p class="sub">Grandpa sustituye la pantalla de inicio y la app de teléfono de su móvil por algo que se usa sin pensar: botones grandes, fotos, letra clara y nada que se pueda romper sin querer.</p>
+        </div>
+
+        <div class="feature">
+          <div class="pic"><div class="shot"><img src="/img/app/grandpa-inicio.jpg" alt="Pantalla de inicio de Grandpa: la hora, la fecha con la temperatura y cuatro contactos con foto" loading="lazy"></div></div>
+          <div>
+            <span class="tag">Grandpa</span>
+            <h3>Llamar es tan fácil como tocar una cara</h3>
+            <p>Su familia, su médico o su vecina, con foto y en botones enormes. Toca una cara y aparece «Llamar»; si usa WhatsApp, también la videollamada y los mensajes. Arriba, la hora, el día y la temperatura que hace donde está.</p>
+            <ul class="check-list">
+              <li>Hasta 12 contactos con foto, en el orden que quieras</li>
+              <li>Videollamada con WhatsApp, Meet, Telegram, Signal, Viber, WeChat, LINE…</li>
+              <li>Letra grande y alto contraste si lo necesita</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature flip">
+          <div class="pic"><div class="shot"><img src="/img/app/grandpa-llamada.jpg" alt="Llamada entrante en Grandpa: la foto de Marta y los botones Contestar y Colgar" loading="lazy"></div></div>
+          <div>
+            <span class="tag">Grandpa</span>
+            <h3>Contestar sin deslizar nada</h3>
+            <p>Cuando le llaman ve la cara de quien es y dos botones que no tienen pérdida: <b>Contestar</b> y <b>Colgar</b>. Y si no llega al teléfono y tú insistes, la llamada se contesta sola en manos libres para que podáis hablar.</p>
+            <ul class="check-list">
+              <li>Contestar sola si un familiar insiste (tú eliges cuántas veces)</li>
+              <li>Timbres que se oyen bien, siempre a todo volumen</li>
+              <li>«No molestar» con horario: de noche solo suena su familia</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature">
+          <div class="pic"><div class="shot"><img src="/img/app/grandpa-sos.jpg" alt="Botón SOS de Grandpa mientras se mantiene pulsado: amarillo y llenándose" loading="lazy"></div></div>
+          <div>
+            <span class="tag">Grandpa</span>
+            <h3>Un SOS que se nota y no se pulsa sin querer</h3>
+            <p>Hay que mantenerlo pulsado 2 segundos: se pone amarillo, pita y vibra para que sepa que lo está pulsando. Después llama a emergencias (o a su familiar, como prefieras), con 5 segundos para cancelar, y os avisa a todos con su ubicación.</p>
+            <ul class="check-list">
+              <li>Aviso a toda la familia con dónde está</li>
+              <li>Llama al 112, a su contacto de emergencia o a nadie: tú decides</li>
+            </ul>
           </div>
         </div>
       </div>
@@ -61,74 +142,139 @@
 
     <section class="block alt">
       <div class="wrap">
-        <h2>Dos apps que trabajan juntas</h2>
-        <p class="sub">Una en el móvil de tu padre o tu madre, y otra en el tuyo. Se conectan con un código de 6 números.</p>
-        <div class="two">
-          <div class="card app-card">
-            <div class="head"><img src="/icon-grandpa-192.png" alt=""><div><h3>Grandpa</h3><p>En su móvil</p></div></div>
-            <ul>
-              <li>Pantalla de inicio con la hora en grande y sus contactos con foto.</li>
-              <li>Llamar y contestar con botones enormes, sin deslizar.</li>
-              <li>Filtro de llamadas: adiós a las llamadas de estafas.</li>
-              <li>Botón SOS: avisa a la familia con su ubicación.</li>
-              <li>WhatsApp, videollamada y mensajes desde la ficha de cada contacto.</li>
-              <li>Letra grande, alto contraste y timbres que se oyen bien.</li>
+        <div class="center">
+          <span class="eyebrow">Para ti</span>
+          <h2>Todo lo importante, en tu móvil</h2>
+          <p class="sub">Find My Grandpa es tu mando a distancia: sabes cómo está, te enteras de lo que pasa y le arreglas el móvil sin coger el coche.</p>
+        </div>
+
+        <div class="feature flip">
+          <div class="pic"><div class="shot"><img src="/img/app/familia-mapa.jpg" alt="Mapa de Find My Grandpa con un trayecto en rojo del Eixample al parque de la Ciutadella" loading="lazy"></div></div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>Dónde está ahora y por dónde ha ido</h3>
+            <p>Su posición en el mapa al momento, con un botón para pedirla otra vez y otro para que Google Maps te lleve hasta allí. Y sus trayectos del último mes, día a día: toca uno y lo ves en rojo en el mapa.</p>
+            <ul class="check-list">
+              <li>Zonas seguras: aviso si sale de casa o del barrio (y cuando vuelve)</li>
+              <li>Trayectos de 30 días, con hora, distancia y de dónde a dónde</li>
+              <li>«Llévame hasta allí», con la ruta desde donde estés</li>
             </ul>
           </div>
-          <div class="card app-card">
-            <div class="head"><img src="/icon-hijos-192.png" alt=""><div><h3>Find My Grandpa</h3><p>En el tuyo</p></div></div>
-            <ul>
-              <li>Mapa con dónde está y «¿Dónde está ahora?» al momento.</li>
-              <li>Zonas seguras: aviso si sale de casa o del barrio.</li>
-              <li>Avisos de SOS, batería baja o móvil apagado.</li>
-              <li>Cambia sus contactos, apps y ajustes sin tocar su móvil.</li>
-              <li>Toda la familia: hermanos y nietos con su propia cuenta.</li>
-              <li>También desde el ordenador, en el <a href="/panel">panel web</a>.</li>
+        </div>
+
+        <div class="feature">
+          <div class="pic"><div class="shot"><img src="/img/app/familia-avisos.jpg" alt="Avisos de Find My Grandpa: llamada contestada sola, ha vuelto a casa, ha salido de casa" loading="lazy"></div></div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>Te enteras de lo que pasa, al momento</h3>
+            <p>Una notificación en tu móvil cuando pulsa el SOS, sale de casa o vuelve, se le acaba la batería, lleva horas sin conexión o una llamada tuya se contesta sola. Sin tener que estar mirando.</p>
+            <ul class="check-list">
+              <li>El SOS suena aunque tengas el móvil en silencio</li>
+              <li>Avisos si algo de su móvil se ha desconfigurado</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature flip">
+          <div class="pic"><div class="shot"><img src="/img/app/familia-llamadas.jpg" alt="Registro de llamadas en Find My Grandpa con una llamada bloqueada y botones de bloquear y permitir" loading="lazy"></div></div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>Adiós a las llamadas de estafas</h3>
+            <p>Los desconocidos no le suenan (o le suenan en silencio), salvo que insistan, por si es una urgencia. Tú ves en su registro quién le ha llamado, cuáles no ha cogido y cuáles parecen spam, y con un toque las bloqueas para siempre.</p>
+            <ul class="check-list">
+              <li>Bloquear o permitir siempre cualquier número</li>
+              <li>«¿Quién es?»: busca el número para saber si es de fiar</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature">
+          <div class="pic">
+            <div class="sms-demo" aria-hidden="true">
+              <div class="notif"><img src="/icon-hijos-192.png" alt=""><div><b>✉️ SMS de BBVA · Abuela Carmen</b><span><span class="code">482913</span> es tu código para confirmar la operación.</span></div></div>
+              <div class="notif"><img src="/icon-hijos-192.png" alt=""><div><b>✉️ SMS de CAP Eixample · Abuela Carmen</b><span>Recordatorio: cita con su médico el martes 9 a las 10:30.</span></div></div>
+            </div>
+          </div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>Sus SMS, en tu móvil (si le gestionas los trámites)</h3>
+            <p>Si le llevas el banco, el médico o la compañía de teléfono, ya no hace falta que te lea el código por teléfono: sus SMS te llegan al momento, con un botón para copiar el código. Solo los ves tú, con su permiso, y se borran solos a los 7 días.</p>
+            <ul class="check-list">
+              <li>Códigos del banco, citas del médico, avisos de la compañía</li>
+              <li>Se activa y se quita cuando quieras</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature flip">
+          <div class="pic"><div class="shot"><img src="/img/app/familia-todos.jpg" alt="Find My Grandpa: mapa con la Abuela Carmen y el Abuelo Antonio" loading="lazy"></div></div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>Toda la familia, todos los abuelos</h3>
+            <p>Los abuelos en un mismo mapa, y hermanos, hijos y nietos con su propia cuenta, recibiendo los mismos avisos. Y si prefieres el ordenador o tienes iPhone, todo lo mismo en el panel web.</p>
+            <ul class="check-list">
+              <li>Varios mayores en la misma cuenta</li>
+              <li>Panel web con avisos en el navegador (también en iPhone)</li>
             </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="block" id="como-funciona">
+    <section class="block">
       <div class="wrap">
-        <h2>Listo en 10 minutos</h2>
-        <p class="sub">Hazlo tú con su móvil en la mano. El asistente te guía paso a paso, también en los Xiaomi.</p>
-        <div class="steps">
-          <div class="card"><h3>Instala Find My Grandpa</h3><p>En tu móvil. Crea tu cuenta y añade a tu familiar.</p></div>
-          <div class="card"><h3>Instala Grandpa en su móvil</h3><p>Ábrela y sigue el asistente: pantalla de inicio, teléfono y permisos.</p></div>
-          <div class="card"><h3>Conéctalos con el código</h3><p>Tu app te da un código de 6 números. Escríbelo en su móvil y listo.</p></div>
+        <div class="center">
+          <span class="eyebrow">Y además</span>
+          <h2>Todo lo que hace por vosotros</h2>
+          <p class="sub">Pensado con familias que viven lejos de sus mayores, para que el móvil sea una ayuda y no un problema.</p>
+        </div>
+        <div class="benefits">
+          <div class="card"><span class="ico">🖼️</span><h4>Fotos de sus contactos, desde tu móvil</h4><p>Ves su agenda y le pones la foto a cada uno sin tocar su móvil.</p></div>
+          <div class="card"><span class="ico">🧹</span><h4>Una agenda sin ruido</h4><p>Ocultas los números de la operadora y borras los que sobran.</p></div>
+          <div class="card"><span class="ico">📁</span><h4>Sus apps, ordenadas</h4><p>Las ordenas arrastrando, en carpetas, ocultas las que no usa y desinstalas a distancia.</p></div>
+          <div class="card"><span class="ico">🔘</span><h4>Botones a su medida</h4><p>Eliges qué botones salen en su inicio, en qué orden y de qué tamaño.</p></div>
+          <div class="card"><span class="ico">📶</span><h4>Su móvil, siempre a punto</h4><p>Volumen, brillo y ubicación como deben estar, y aviso si se queda sin Wi-Fi ni datos.</p></div>
+          <div class="card"><span class="ico">🌙</span><h4>No molestar</h4><p>Con horario o a mano: de noche solo le suena su familia.</p></div>
+          <div class="card"><span class="ico">🔔</span><h4>Hacer sonar su móvil</h4><p>¿No lo encuentra? Lo haces sonar desde el tuyo, aunque esté en silencio.</p></div>
+          <div class="card"><span class="ico">🔄</span><h4>Siempre al día</h4><p>Las apps se actualizan solas: las mejoras le llegan sin que nadie tenga que ir.</p></div>
+          <div class="card"><span class="ico">🌍</span><h4>En español e inglés</h4><p>Grandpa habla el idioma de su móvil.</p></div>
+          <div class="card"><span class="ico">🔒</span><h4>Su privacidad, cuidada</h4><p>Solo su familia ve dónde está. Sin publicidad ni venta de datos.</p></div>
         </div>
       </div>
     </section>
 
     <section class="block alt" id="precio">
       <div class="wrap">
-        <h2>Pruébala un mes gratis</h2>
-        <p class="sub">Sin tarjeta. Al acabar el mes decides si te suscribes desde la app de la familia.</p>
+        <div class="center">
+          <span class="eyebrow">Precio</span>
+          <h2>Pruébalo un mes gratis</h2>
+          <p class="sub">Sin tarjeta. Al acabar el mes decides si te suscribes desde tu app. Lo esencial es gratis para siempre.</p>
+        </div>
         <div class="price">
           <div class="card">
             <h3>Siempre gratis</h3>
             <div class="big">0 €</div>
-            <p>Lo esencial, para siempre:</p>
+            <div class="per">Para siempre</div>
             <ul class="check-list">
               <li>Pantalla de inicio fácil y contactos con foto</li>
               <li>Llamadas sencillas y filtro de estafas</li>
               <li>Botón SOS con ubicación</li>
               <li>«¿Dónde está ahora?» y su última posición</li>
+              <li>Avisos y cambios a distancia</li>
             </ul>
           </div>
           <div class="card featured">
-            <h3>Suscripción</h3>
-            <div class="big">Mensual o anual</div>
-            <p>Todo lo anterior, y además:</p>
+            <h3>Suscripción anual</h3>
+            <div class="big">Menos de 20 €</div>
+            <div class="per">Un solo pago al año · para toda la familia</div>
             <ul class="check-list">
-              <li>Zonas seguras con aviso al salir</li>
-              <li>Historial de recorridos</li>
+              <li>Todo lo gratis, y además:</li>
+              <li>Zonas seguras con aviso al salir y al volver</li>
+              <li>Trayectos del último mes</li>
               <li>Contestar sola si no llega al teléfono</li>
               <li>Timbres fuertes, siempre a todo volumen</li>
             </ul>
-            <p style="margin-top:12px">Una suscripción vale para toda la familia. Se paga y se cancela en Google Play.</p>
+            <p class="muted" style="margin-top:14px">Se paga desde la app de la familia. Una suscripción vale para todos los que cuidáis de él.</p>
           </div>
         </div>
       </div>
@@ -136,12 +282,23 @@
 
     <section class="block">
       <div class="wrap narrow">
-        <h2>Preguntas frecuentes</h2>
-        <details><summary>¿En qué móviles funciona?</summary><p>Grandpa funciona en móviles Android 10 o posterior con Google Play. Está probada especialmente en Xiaomi y Redmi. La app de la familia funciona en cualquier Android 8 o posterior.</p></details>
-        <details><summary>Tengo iPhone. ¿Puedo usarla?</summary><p>Sí: entra en el <a href="/panel">panel web</a> desde el navegador y añádelo a la pantalla de inicio. Recibirás los avisos igual. El móvil de tu familiar sí tiene que ser Android.</p></details>
-        <details><summary>¿Qué pasa si no me suscribo al acabar el mes?</summary><p>Su móvil sigue funcionando igual para llamar, sus contactos, el SOS y «¿dónde está ahora?». Solo se desactivan las zonas seguras, el historial, contestar sola y los timbres fuertes. Si te suscribes más adelante, vuelve todo tal y como lo tenías.</p></details>
-        <details><summary>¿Y su privacidad?</summary><p>La ubicación solo la ve su familia. El historial se borra solo pasados los días que elijáis (30 por defecto). Instálala con su permiso o el de su representante legal. Lo explicamos todo en la <a href="/privacidad">política de privacidad</a>.</p></details>
+        <h2 class="center">Preguntas frecuentes</h2>
+        <details><summary>¿En qué móviles funciona?</summary><p>Grandpa funciona en móviles Android 10 o posterior. Está probada sobre todo en Xiaomi y Redmi, y el asistente te guía en los ajustes que estos móviles esconden. Find My Grandpa funciona en cualquier Android 8 o posterior.</p></details>
+        <details><summary>Tengo iPhone. ¿Puedo usarla?</summary><p>Sí: entra en el <a href="/panel">panel web</a> desde el navegador y añádelo a la pantalla de inicio. Tendrás lo mismo que en la app, con los avisos. El móvil de tu familiar sí tiene que ser Android.</p></details>
         <details><summary>¿Y si se deja el móvil en casa?</summary><p>Entonces la ubicación no sirve: el móvil sabe dónde está él, no la persona. Para personas con demencia avanzada conviene complementarlo con un localizador de muñeca.</p></details>
+        <details><summary>¿Qué pasa si no me suscribo al acabar el mes?</summary><p>Su móvil sigue funcionando igual para llamar, sus contactos, el SOS y «¿dónde está ahora?». Solo se desactivan las zonas seguras, los trayectos, contestar sola y los timbres fuertes. Si te suscribes más adelante, vuelve todo tal y como lo tenías.</p></details>
+        <details><summary>¿Y su privacidad?</summary><p>Su ubicación solo la ve su familia, y sus trayectos se borran solos pasados los días que elijáis (30 por defecto). No hay publicidad ni vendemos datos. Instálala con su permiso o el de su representante legal. Lo explicamos todo en la <a href="/privacidad">política de privacidad</a>.</p></details>
+        <details><summary>¿Tengo que ir a su casa para cambiarle algo?</summary><p>Solo para instalarla la primera vez. Después, contactos, fotos, botones, apps, timbre, «No molestar» y casi todo lo demás se cambia desde tu móvil, y las actualizaciones le llegan solas.</p></details>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <div class="cta-band">
+          <h2>Ponle hoy un móvil a su medida</h2>
+          <p>Las dos apps, gratis el primer mes y sin tarjeta.</p>
+          <a class="btn" href="/descargas">Descargar las apps</a>
+        </div>
       </div>
     </section>
   </main>

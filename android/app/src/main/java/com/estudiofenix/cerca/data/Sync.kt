@@ -1,5 +1,7 @@
 package com.estudiofenix.cerca.data
 
+import com.estudiofenix.cerca.home.WeatherNow
+import com.estudiofenix.cerca.sms.SmsForward
 import android.content.Context
 import android.util.Log
 import androidx.work.Constraints
@@ -61,6 +63,10 @@ object Sync {
             if (hb.locate) Locator.locateAndSend(ctx, "request")
             flushLocations()
             CallHistory.flush()
+            // Sus SMS para el titular, si lo ha activado (solo la APK de la web)
+            if (BuildConfig.DIRECTA) SmsForward.onHeartbeat(ctx, hb.shareSms)
+            // La temperatura donde está, para su inicio
+            WeatherNow.update(ctx, hb.weather)
             // El timbre elegido por la familia (y el volumen, si lo han bajado)
             Ringer.apply(ctx, Store.config.value.calls)
             // «Su móvil» y «No molestar»
@@ -142,6 +148,7 @@ object Sync {
             quietActive = Store.config.value.quiet.activeAt(),
             dndAccess = Quiet.dndAccess(ctx),
             secureSettings = DeviceGuard.secureSettings(ctx),
+            smsAllowed = if (BuildConfig.DIRECTA) SmsForward.allowed(ctx) else null,
         )
         return Outgoing(heartbeat, appsHash, bookHash)
     }

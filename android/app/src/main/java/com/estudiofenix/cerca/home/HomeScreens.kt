@@ -58,6 +58,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -217,6 +218,9 @@ fun HomeScreen(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var now by remember { mutableStateOf(Date()) }
+    // La temperatura donde está (llega en el latido): la guardada, nada más encender
+    remember { WeatherNow.load(ctx) }
+    val weather by WeatherNow.state.collectAsState()
     var battery by remember { mutableStateOf(DeviceChecks.battery(ctx)) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -262,12 +266,21 @@ fun HomeScreen(
                 fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onBackground,
             )
             if (cfg.ui.showDate) {
-                Text(
-                    // «Domingo, 6 de diciembre» / «Sunday, December 6»: el orden y las palabras, los de su idioma
-                    SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now)
-                        .replaceFirstChar { it.titlecase(locale) },
-                    fontSize = 24.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground,
-                )
+                // «Domingo, 6 de diciembre» / «Sunday, December 6»: el orden y las palabras, los de su idioma
+                val date = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now)
+                    .replaceFirstChar { it.titlecase(locale) }
+                // … y tras ella la temperatura donde está («· ☀️ 14°»), si la hay y es de las últimas horas
+                val temperature = WeatherNow.label(weather, now.time)
+                if (temperature == null) {
+                    Text(date, fontSize = 24.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
+                } else {
+                    // Con la temperatura, siempre en una línea: si no cabe, la letra encoge un poco en vez de bajar a
+                    // otra línea, para que el inicio no crezca y los contactos no pierdan sitio
+                    FitText(
+                        date + temperature, 24.sp, maxLines = 1,
+                        textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
             }
             // La batería ya sale en la barra de arriba del móvil: aquí solo se avisa cuando queda poca,
             // que es cuando importa (y el iconito de arriba no se ve bien). Así hay más sitio para los contactos

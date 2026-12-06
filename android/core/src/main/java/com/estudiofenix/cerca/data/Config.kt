@@ -239,7 +239,13 @@ data class HeartbeatResponse(
     val needPhoneBook: Boolean = false,
     val commands: List<WsMessage> = emptyList(), // órdenes de la familia: desinstalar una app, borrar un contacto
     val missingIcons: List<String> = emptyList(), // apps de su lista cuyo icono aún no tiene el servidor
+    val shareSms: Boolean = false,                // que mande sus SMS al titular (solo la APK de la web: sms/SmsForward.kt)
+    val weather: Weather? = null,                 // la temperatura donde está, para su inicio (server/src/weather.js)
 )
+
+/** La temperatura donde está su móvil: [code], el tiempo (códigos WMO de Open-Meteo); [day], de día; [ts], cuándo. */
+@Serializable
+data class Weather(val temp: Int, val code: Int = 0, val day: Boolean = true, val ts: Long = 0)
 
 /**
  * Columnas de «Aplicaciones» en su móvil (y en la familia, para ordenarlas viéndolas igual): pocas (12 o menos)
@@ -307,6 +313,7 @@ data class Heartbeat(
     val quietActive: Boolean? = null,     // «No molestar» puesto ahora
     val dndAccess: Boolean? = null,       // tiene «Acceso a No molestar»: también silencia los avisos
     val secureSettings: Boolean? = null,  // preparado por cable: enciende la ubicación sola y simplifica los accesos rápidos
+    val smsAllowed: Boolean? = null,      // la APK de la web con permiso de SMS (para mandar sus SMS al titular); null: no lo hace
 )
 
 /** Una llamada de su registro: la manda al acabar (o, sin conexión, más tarde). */

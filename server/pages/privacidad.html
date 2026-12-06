@@ -8,12 +8,13 @@
   <link rel="icon" href="/icon-web-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/icon-web-apple.png">
   <link rel="stylesheet" href="/site.css">
+  <script src="/theme.js"></script>
 </head>
 <body>
   <header class="site-head">
     <div class="wrap">
       <a class="brand" href="/"><img class="brand-logo" src="/logo-web-es.png" alt="¿Dónde está mi Abuelo?"></a>
-      <nav><a class="cta" href="/panel">Entrar</a></nav>
+      <nav><button class="theme-toggle" type="button" aria-label="Modo oscuro">🌙</button><a class="cta" href="/panel">Entrar</a></nav>
     </div>
   </header>
 
@@ -36,13 +37,14 @@
       <tr><td><b>La agenda de su móvil</b>: el nombre y los números de teléfono de los contactos guardados en él (sin fotos ni otros datos).</td><td>Que la familia vea a quién tiene guardado y pueda ponerlo como contacto grande del inicio, con foto. Se borra al desconectar su móvil del servicio.</td></tr>
       <tr><td><b>Ubicación de su móvil</b>: posición, precisión y hora, según el modo que elija la familia (también en segundo plano, con la app cerrada), y la posición al pulsar SOS.</td><td>Que la familia sepa dónde está, reciba avisos al salir de una zona segura y pueda ayudar en una emergencia.</td></tr>
       <tr><td><b>Estado de su móvil</b>: batería, modelo, versión de Android y de la app, permisos activados y la lista de apps instaladas.</td><td>Avisar de batería baja o de que algo se ha desconfigurado, y que la familia elija qué apps ve.</td></tr>
+      <tr><td><b>Sus SMS</b>, solo si quien lo dio de alta lo activa y solo con la app descargada de nuestra web (no la de Google Play): remitente, texto y hora de los SMS que le llegan.</td><td>Que quien le gestiona sus trámites (banco, médico, compañía de teléfono) vea al momento sus códigos y avisos. Solo los ve quien lo dio de alta.</td></tr>
       <tr><td><b>Avisos</b>: SOS, salidas y vueltas a zonas, llamadas contestadas solas, batería baja, móvil sin conexión.</td><td>Enviarlos a la familia por notificación y guardarlos en el historial de avisos.</td></tr>
       <tr><td><b>Identificador del móvil</b> (resumido de forma que no se puede revertir).</td><td>Que el mes gratis sea uno por móvil.</td></tr>
       <tr><td><b>Suscripción</b>: estado, plan y fecha de renovación que nos da Google Play. <b>No vemos ni guardamos datos de tu tarjeta</b>: el pago lo gestiona Google.</td><td>Saber si la suscripción está activa.</td></tr>
       <tr><td><b>Notificaciones</b>: identificador de notificaciones de tu móvil o navegador.</td><td>Enviarte los avisos.</td></tr>
     </table>
     </div>
-    <p>Las llamadas y sus mensajes <b>no salen del móvil</b>: la app los usa allí mismo (por ejemplo, para el filtro de llamadas). De la agenda solo se envían el nombre y los números de cada contacto.</p>
+    <p>Las llamadas <b>no salen del móvil</b>: la app las usa allí mismo (por ejemplo, para el filtro de llamadas). Los SMS tampoco, salvo que se active «Sus SMS» como se explica arriba. De la agenda solo se envían el nombre y los números de cada contacto.</p>
     <p>No vendemos datos, no los usamos para publicidad y no hacemos perfiles.</p>
 
     <h2>3. Por qué podemos tratarlos (base legal)</h2>
@@ -56,6 +58,7 @@
     <h2>4. Cuánto tiempo los guardamos</h2>
     <ul>
       <li><b>Historial de ubicaciones</b>: los días que elija la familia (30 por defecto, 90 como mucho). Después se borra solo.</li>
+      <li><b>Sus SMS</b>: 7 días. Al desactivarlo se borran todos.</li>
       <li><b>Avisos</b>: 90 días.</li>
       <li><b>Cuenta y configuración</b>: mientras exista la cuenta. Al borrarla se borra todo, salvo los datos de la suscripción sin datos personales que la ley nos obligue a conservar.</li>
     </ul>
@@ -66,6 +69,7 @@
       <li><b>{{HOSTING}}</b>: el servidor donde se guardan los datos.</li>
       <li><b>Google</b> (Firebase Cloud Messaging, Google Play y los servicios de ubicación de Google Play): enviar notificaciones, cobrar la suscripción y obtener la ubicación en el móvil. Google puede tratar datos fuera de la UE con las garantías del Marco de Privacidad de Datos UE-EE. UU. y las cláusulas contractuales tipo.</li>
       <li><b>OpenStreetMap</b>: los mapas de la app y del panel se descargan de sus servidores, que reciben la dirección IP de quien mira el mapa.</li>
+      <li><b>Open-Meteo</b>: la temperatura que sale en su pantalla de inicio. Nuestro servidor le pide el tiempo de su zona con su posición redondeada a 1 km, sin ningún otro dato.</li>
       <li><b>El servicio de notificaciones de tu navegador</b> (Google, Mozilla o Apple), si activas los avisos en el panel web.</li>
     </ul>
 

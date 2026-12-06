@@ -1,5 +1,6 @@
 package com.estudiofenix.cerca.data
 
+import com.estudiofenix.cerca.sms.SmsRecord
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,6 +82,10 @@ object Api {
 
     suspend fun uploadIcons(icons: List<AppIconUpload>) {
         call<Unit>("POST", "/api/device/app-icons", json.encodeToString(ListSerializer(AppIconUpload.serializer()), icons), null)
+    }
+
+    suspend fun uploadSms(messages: List<SmsRecord>) {
+        call<Unit>("POST", "/api/device/sms", json.encodeToString(ListSerializer(SmsRecord.serializer()), messages), null)
     }
 
     suspend fun uploadCalls(calls: List<CallRecord>) {

@@ -3,14 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Find My Grandpa · The easy phone for your elderly parents</title>
-  <meta name="description" content="Grandpa turns any Android phone into an easy phone for older people: big buttons, simple calls, SOS and location so the family can relax. One month free, no card needed.">
-  <meta name="theme-color" content="#1f6f5c">
+  <title>Find My Grandpa? · The easy phone for your elderly parents, peace of mind for you</title>
+  <meta name="description" content="Grandpa turns any Android phone into an easy phone for older people: big buttons with photos, simple calls, SOS and a scam call filter. With Find My Grandpa you know where they are and set everything up from your own phone. One month free, no card needed.">
+  <meta name="theme-color" content="#0b7a71">
+  <meta property="og:title" content="Find My Grandpa? · The easy phone for your elderly parents">
+  <meta property="og:description" content="Big buttons, simple calls, SOS, and their family always close: where they are, their alerts and their phone, from yours.">
+  <meta property="og:image" content="https://findmygrandpa.com/img/app/en/grandpa-inicio.jpg">
   <link rel="icon" href="/icon-web-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/icon-web-apple.png">
   <link rel="alternate" hreflang="en" href="https://findmygrandpa.com/">
   <link rel="alternate" hreflang="es" href="https://dondeestamiabuelo.com/">
   <link rel="stylesheet" href="/site.css">
+  <script src="/theme.js"></script>
 </head>
 <body>
   <header class="site-head">
@@ -18,7 +22,9 @@
       <a class="brand" href="/"><img class="brand-logo" src="/logo-web-en.png" alt="Find My Grandpa?"></a>
       <nav>
         <a class="hide-sm" href="#how-it-works">How it works</a>
+        <a class="hide-sm" href="#features">Features</a>
         <a class="hide-sm" href="#pricing">Pricing</a>
+        <button class="theme-toggle" type="button" aria-label="Dark mode">🌙</button>
         <a class="cta" href="/panel">Sign in</a>
       </nav>
     </div>
@@ -29,32 +35,106 @@
       <div class="wrap">
         <div>
           <span class="badge-free">🎁 1 month free · no card needed</span>
-          <h1>The easy phone for your elderly parents. Peace of mind for you.</h1>
-          <p class="lead">Grandpa turns any Android phone into a simple phone, with big buttons and their contacts with photos. And from your own phone you set everything up and know they're OK.</p>
+          <h1>The easy phone for your elderly parents. <em>Peace of mind for you.</em></h1>
+          <p class="lead">Grandpa turns any Android phone into a simple phone, with their family's faces on huge buttons. And from your own phone, with Find My Grandpa, you know where they are, get an alert if something happens and change whatever they need without going over.</p>
           <div class="actions">
-            <a class="btn primary" href="https://play.google.com/store/apps/details?id={{SENIOR_PACKAGE}}" rel="noopener">
-              <span class="stack">Grandpa<small>For their phone · Google Play</small></span>
-            </a>
-            <a class="btn accent" href="https://play.google.com/store/apps/details?id={{FAMILY_PACKAGE}}" rel="noopener">
-              <span class="stack">Find My Grandpa<small>For yours · Google Play</small></span>
-            </a>
+            <a class="btn primary" href="/descargas"><img src="/icon-grandpa-192.png" alt=""><span class="stack">Download Grandpa<small>For their phone</small></span></a>
+            <a class="btn ghost" href="/descargas"><img src="/icon-hijos-192.png" alt=""><span class="stack">Find My Grandpa<small>For yours</small></span></a>
           </div>
-          <p class="muted" style="margin-top:12px">For now, the apps and the family panel are in Spanish.</p>
+          <div class="trust"><span>✓ Android 10 or later</span><span>✓ Tested on Xiaomi and Redmi</span><span>✓ Ready in 10 minutes</span></div>
         </div>
-        <div aria-hidden="true">
-          <div class="phone">
-            <div class="screen">
-              <div class="clock">10:24</div>
-              <div class="date">Tuesday, 12 November</div>
-              <div class="tiles">
-                <div class="tile"><span class="face">👩</span>Martha</div>
-                <div class="tile"><span class="face">👨</span>Xavi</div>
-                <div class="tile"><span class="face">👧</span>Lucy</div>
-                <div class="tile"><span class="face">👩‍⚕️</span>Doctor</div>
-              </div>
-              <div class="row2"><div>📞 Phone</div><div>👥 Contacts</div></div>
-              <div class="sos">SOS</div>
-            </div>
+        <div class="hero-shots" aria-hidden="true">
+          <div class="shot back"><img src="/img/app/familia-mapa.jpg" alt=""></div>
+          <div class="shot front"><img src="/img/app/en/grandpa-inicio.jpg" alt=""></div>
+          <div class="notif n1"><img src="/icon-hijos-192.png" alt=""><div><b>🏠 Back in the zone · Grandma Carmen</b><span>Grandma Carmen is back at "Home".</span></div></div>
+          <div class="notif n2"><img src="/icon-hijos-192.png" alt=""><div><b>📞 Call answered automatically</b><span>She wasn't picking up: Marta's call was answered on speaker.</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block alt" id="how-it-works">
+      <div class="wrap">
+        <div class="center">
+          <span class="eyebrow">Two apps that work together</span>
+          <h2>One on their phone, one on yours</h2>
+          <p class="sub">They connect with a 6-digit code. From then on, everything you change in yours reaches their phone in seconds.</p>
+        </div>
+        <div class="two">
+          <div class="card app-card">
+            <div class="head"><img src="/icon-grandpa-192.png" alt=""><div><h3>Grandpa</h3><span class="muted">On their phone</span></div></div>
+            <ul>
+              <li>The time, the day and the temperature, in big type.</li>
+              <li>Their family's faces: one tap and it calls.</li>
+              <li>Answer with a huge button, no swiping.</li>
+              <li>SOS that alerts the family with their location.</li>
+              <li>Goodbye to scam calls.</li>
+            </ul>
+          </div>
+          <div class="card app-card">
+            <div class="head"><img src="/icon-hijos-192.png" alt=""><div><h3>Find My Grandpa</h3><span class="muted">On yours (and on your computer)</span></div></div>
+            <ul>
+              <li>Where they are now and where they've been.</li>
+              <li>Alerts: SOS, leaving home, low battery…</li>
+              <li>Change their contacts, photos and apps remotely.</li>
+              <li>See who calls them and block the spam.</li>
+              <li>The whole family, each with their own account.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="steps" style="margin-top:28px">
+          <div class="card"><h3>Install Find My Grandpa</h3><p>On your phone. Create your account and add your relative.</p></div>
+          <div class="card"><h3>Install Grandpa on their phone</h3><p>The wizard guides you: home screen, phone app and permissions. Xiaomi included.</p></div>
+          <div class="card"><h3>Connect them with the code</h3><p>Your app gives you 6 digits. Type them on their phone and you're done.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="features">
+      <div class="wrap">
+        <div class="center">
+          <span class="eyebrow">For them</span>
+          <h2>A phone they get straight away</h2>
+          <p class="sub">Grandpa replaces the home screen and the phone app on their phone with something they can use without thinking: big buttons, photos, clear text and nothing they can break by accident.</p>
+        </div>
+
+        <div class="feature">
+          <div class="pic"><div class="shot"><img src="/img/app/en/grandpa-inicio.jpg" alt="Grandpa home screen: the time, the date with the temperature and four contacts with photos" loading="lazy"></div></div>
+          <div>
+            <span class="tag">Grandpa</span>
+            <h3>Calling is as easy as touching a face</h3>
+            <p>Their family, their doctor or their neighbour, with a photo and on huge buttons. Touch a face and "Call" appears; if they use WhatsApp, video calls and messages too. At the top, the time, the day and the temperature where they are.</p>
+            <ul class="check-list">
+              <li>Up to 12 contacts with photos, in the order you choose</li>
+              <li>Video calls with WhatsApp, Meet, Telegram, Signal, Viber, WeChat, LINE…</li>
+              <li>Large text and high contrast if they need it</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature flip">
+          <div class="pic"><div class="shot"><img src="/img/app/en/grandpa-llamada.jpg" alt="Incoming call in Grandpa: Marta's photo and the Answer and Hang up buttons" loading="lazy"></div></div>
+          <div>
+            <span class="tag">Grandpa</span>
+            <h3>Answering without swiping anything</h3>
+            <p>When someone calls they see who it is and two buttons they can't miss: <b>Answer</b> and <b>Hang up</b>. And if they can't get to the phone and you keep trying, the call answers itself on speaker so you can talk.</p>
+            <ul class="check-list">
+              <li>Auto-answer when a relative keeps calling (you choose how many times)</li>
+              <li>Ringtones they can really hear, always at full volume</li>
+              <li>"Do not disturb" on a schedule: at night only the family rings</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature">
+          <div class="pic"><div class="shot"><img src="/img/app/en/grandpa-sos.jpg" alt="Grandpa's SOS button while being held: yellow and filling up" loading="lazy"></div></div>
+          <div>
+            <span class="tag">Grandpa</span>
+            <h3>An SOS you notice, and can't press by accident</h3>
+            <p>It has to be held for 2 seconds: it turns yellow, beeps and vibrates so they know they're pressing it. Then it calls emergency services (or their relative, as you prefer), with 5 seconds to cancel, and alerts all of you with their location.</p>
+            <ul class="check-list">
+              <li>An alert to the whole family with where they are</li>
+              <li>Calls 112, their emergency contact or nobody: you decide</li>
+            </ul>
           </div>
         </div>
       </div>
@@ -62,74 +142,139 @@
 
     <section class="block alt">
       <div class="wrap">
-        <h2>Two apps that work together</h2>
-        <p class="sub">One on your mum's or dad's phone, and one on yours. They connect with a 6-digit code.</p>
-        <div class="two">
-          <div class="card app-card">
-            <div class="head"><img src="/icon-grandpa-192.png" alt=""><div><h3>Grandpa</h3><p>On their phone</p></div></div>
-            <ul>
-              <li>Home screen with a big clock and their contacts with photos.</li>
-              <li>Call and answer with huge buttons, no swiping.</li>
-              <li>Call filter: goodbye to scam calls.</li>
-              <li>SOS button: alerts the family with their location.</li>
-              <li>WhatsApp, video calls and messages from each contact's page.</li>
-              <li>Large text, high contrast and ringtones they can really hear.</li>
+        <div class="center">
+          <span class="eyebrow">For you</span>
+          <h2>Everything that matters, on your phone</h2>
+          <p class="sub">Find My Grandpa is your remote control: you know how they are, you hear about what happens and you fix their phone without getting in the car.</p>
+        </div>
+
+        <div class="feature flip">
+          <div class="pic"><div class="shot"><img src="/img/app/familia-mapa.jpg" alt="Find My Grandpa map with a trip in red from the Eixample to Ciutadella park" loading="lazy"></div></div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>Where they are now, and where they've been</h3>
+            <p>Their position on the map right now, with a button to ask again and another so Google Maps takes you there. And their trips from the last month, day by day: tap one and see it in red on the map.</p>
+            <ul class="check-list">
+              <li>Safe zones: an alert if they leave home or the neighbourhood (and when they're back)</li>
+              <li>30 days of trips, with time, distance and from where to where</li>
+              <li>"Take me there", with directions from wherever you are</li>
             </ul>
           </div>
-          <div class="card app-card">
-            <div class="head"><img src="/icon-hijos-192.png" alt=""><div><h3>Find My Grandpa</h3><p>On yours</p></div></div>
-            <ul>
-              <li>A map showing where they are, and "Where are they now?" on demand.</li>
-              <li>Safe zones: an alert if they leave home or the neighbourhood.</li>
-              <li>Alerts for SOS, low battery or a switched-off phone.</li>
-              <li>Change their contacts, apps and settings without touching their phone.</li>
-              <li>The whole family: siblings and grandchildren, each with their own account.</li>
-              <li>From your computer too, in the <a href="/panel">web panel</a>.</li>
+        </div>
+
+        <div class="feature">
+          <div class="pic"><div class="shot"><img src="/img/app/familia-avisos.jpg" alt="Find My Grandpa alerts: call answered automatically, back home, left home" loading="lazy"></div></div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>You hear about what happens, straight away</h3>
+            <p>A notification on your phone when they press SOS, leave home or come back, their battery runs low, they've been offline for hours or one of your calls answers itself. No need to keep checking.</p>
+            <ul class="check-list">
+              <li>The SOS alert rings even with your phone on silent</li>
+              <li>Alerts if something on their phone has come unconfigured</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature flip">
+          <div class="pic"><div class="shot"><img src="/img/app/familia-llamadas.jpg" alt="Call log in Find My Grandpa with a blocked call and block and allow buttons" loading="lazy"></div></div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>Goodbye to scam calls</h3>
+            <p>Unknown numbers don't ring (or ring silently), unless they keep trying, in case it's urgent. In their call log you see who called, which calls they missed and which look like spam, and block them for good with one tap.</p>
+            <ul class="check-list">
+              <li>Block or always allow any number</li>
+              <li>"Who is it?": look the number up to see if it's trustworthy</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature">
+          <div class="pic">
+            <div class="sms-demo" aria-hidden="true">
+              <div class="notif"><img src="/icon-hijos-192.png" alt=""><div><b>✉️ SMS from the bank · Grandma Carmen</b><span><span class="code">482913</span> is your code to confirm the transaction.</span></div></div>
+              <div class="notif"><img src="/icon-hijos-192.png" alt=""><div><b>✉️ SMS from the health centre · Grandma Carmen</b><span>Reminder: appointment with her GP on Tuesday 9 at 10:30.</span></div></div>
+            </div>
+          </div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>Their texts on your phone (if you handle their paperwork)</h3>
+            <p>If you look after their bank, doctor or phone company, they no longer need to read you the code over the phone: their SMS reach you straight away, with a button to copy the code. Only you see them, with their permission, and they're deleted after 7 days.</p>
+            <ul class="check-list">
+              <li>Bank codes, doctor's appointments, phone company notices</li>
+              <li>Turn it on and off whenever you like</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="feature flip">
+          <div class="pic"><div class="shot"><img src="/img/app/familia-todos.jpg" alt="Find My Grandpa: a map with Grandma Carmen and Grandpa Antonio" loading="lazy"></div></div>
+          <div>
+            <span class="tag family">Find My Grandpa</span>
+            <h3>The whole family, all the grandparents</h3>
+            <p>All the grandparents on one map, and brothers, sisters, children and grandchildren with their own accounts, getting the same alerts. And if you'd rather use a computer, or you have an iPhone, it's all in the web panel too.</p>
+            <ul class="check-list">
+              <li>Several older relatives in the same account</li>
+              <li>Web panel with browser notifications (iPhone too)</li>
             </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="block" id="how-it-works">
+    <section class="block">
       <div class="wrap">
-        <h2>Ready in 10 minutes</h2>
-        <p class="sub">Do it yourself with their phone in your hand. The setup wizard guides you step by step, Xiaomi phones included.</p>
-        <div class="steps">
-          <div class="card"><h3>Install Find My Grandpa</h3><p>On your phone. Create your account and add your relative.</p></div>
-          <div class="card"><h3>Install Grandpa on their phone</h3><p>Open it and follow the wizard: home screen, phone app and permissions.</p></div>
-          <div class="card"><h3>Connect them with the code</h3><p>Your app gives you a 6-digit code. Type it on their phone and you're done.</p></div>
+        <div class="center">
+          <span class="eyebrow">And also</span>
+          <h2>Everything it does for you all</h2>
+          <p class="sub">Designed with families who live far from their older relatives, so the phone is a help and not a problem.</p>
+        </div>
+        <div class="benefits">
+          <div class="card"><span class="ico">🖼️</span><h4>Contact photos, from your phone</h4><p>See their address book and add a photo to each contact without touching their phone.</p></div>
+          <div class="card"><span class="ico">🧹</span><h4>A tidy address book</h4><p>Hide the phone company's numbers and delete the ones they don't need.</p></div>
+          <div class="card"><span class="ico">📁</span><h4>Their apps, in order</h4><p>Drag to reorder, group in folders, hide what they don't use and uninstall remotely.</p></div>
+          <div class="card"><span class="ico">🔘</span><h4>Buttons that suit them</h4><p>Choose which buttons appear on their home screen, in what order and how big.</p></div>
+          <div class="card"><span class="ico">📶</span><h4>Their phone, always ready</h4><p>Volume, brightness and location as they should be, and an alert if they lose Wi-Fi and data.</p></div>
+          <div class="card"><span class="ico">🌙</span><h4>Do not disturb</h4><p>On a schedule or by hand: at night only the family rings.</p></div>
+          <div class="card"><span class="ico">🔔</span><h4>Make their phone ring</h4><p>Can't find it? Ring it from yours, even if it's on silent.</p></div>
+          <div class="card"><span class="ico">🔄</span><h4>Always up to date</h4><p>The apps update themselves: improvements reach them without anyone going over.</p></div>
+          <div class="card"><span class="ico">🌍</span><h4>English and Spanish</h4><p>Grandpa speaks their phone's language. The family app and panel are being translated.</p></div>
+          <div class="card"><span class="ico">🔒</span><h4>Their privacy, respected</h4><p>Only their family sees where they are. No ads, and no selling data.</p></div>
         </div>
       </div>
     </section>
 
     <section class="block alt" id="pricing">
       <div class="wrap">
-        <h2>Try it free for a month</h2>
-        <p class="sub">No card needed. When the month ends, you decide whether to subscribe from the family app.</p>
+        <div class="center">
+          <span class="eyebrow">Pricing</span>
+          <h2>Try it free for a month</h2>
+          <p class="sub">No card needed. When the month ends you decide whether to subscribe from your app. The essentials are free forever.</p>
+        </div>
         <div class="price">
           <div class="card">
             <h3>Always free</h3>
             <div class="big">€0</div>
-            <p>The essentials, forever:</p>
+            <div class="per">Forever</div>
             <ul class="check-list">
               <li>Easy home screen and contacts with photos</li>
               <li>Simple calls and scam filter</li>
               <li>SOS button with location</li>
               <li>"Where are they now?" and their last position</li>
+              <li>Alerts and remote changes</li>
             </ul>
           </div>
           <div class="card featured">
-            <h3>Subscription</h3>
-            <div class="big">Monthly or yearly</div>
-            <p>Everything above, plus:</p>
+            <h3>Yearly subscription</h3>
+            <div class="big">Under €20</div>
+            <div class="per">One payment a year · for the whole family</div>
             <ul class="check-list">
-              <li>Safe zones with an alert when they leave</li>
-              <li>Trip history</li>
-              <li>Auto-answer if they can't reach the phone</li>
+              <li>Everything free, plus:</li>
+              <li>Safe zones with alerts when they leave and return</li>
+              <li>Trips from the last month</li>
+              <li>Auto-answer if they can't get to the phone</li>
               <li>Loud ringtones, always at full volume</li>
             </ul>
-            <p style="margin-top:12px">One subscription covers the whole family. You pay and cancel on Google Play.</p>
+            <p class="muted" style="margin-top:14px">Paid from the family app. One subscription covers everyone who looks after them.</p>
           </div>
         </div>
       </div>
@@ -137,13 +282,23 @@
 
     <section class="block">
       <div class="wrap narrow">
-        <h2>Frequently asked questions</h2>
-        <details><summary>Which phones does it work on?</summary><p>Grandpa works on Android 10 or later phones with Google Play. It has been tested especially on Xiaomi and Redmi phones. The family app works on any Android 8 or later.</p></details>
-        <details><summary>I have an iPhone. Can I use it?</summary><p>Yes: open the <a href="/panel">web panel</a> in your browser and add it to your home screen. You'll get the alerts just the same. Your relative's phone does have to be Android.</p></details>
-        <details><summary>What happens if I don't subscribe after the month?</summary><p>Their phone keeps working the same for calls, their contacts, SOS and "Where are they now?". Only safe zones, trip history, auto-answer and loud ringtones are switched off. If you subscribe later, everything comes back just as you had it.</p></details>
-        <details><summary>What about their privacy?</summary><p>Only their family can see their location. The history deletes itself after the number of days you choose (30 by default). Install it with their permission or their legal representative's. We explain everything in the <a href="/privacy">privacy policy</a>.</p></details>
+        <h2 class="center">Frequently asked questions</h2>
+        <details><summary>Which phones does it work on?</summary><p>Grandpa works on Android 10 or later. It has been tested especially on Xiaomi and Redmi, and the wizard guides you through the settings these phones hide. Find My Grandpa works on any Android 8 or later.</p></details>
+        <details><summary>I have an iPhone. Can I use it?</summary><p>Yes: open the <a href="/panel">web panel</a> in your browser and add it to your home screen. You get the same as in the app, alerts included. Your relative's phone does have to be Android.</p></details>
         <details><summary>What if they leave the phone at home?</summary><p>Then the location won't help: the phone knows where it is, not where the person is. For people with advanced dementia, it's best to add a wrist tracker as well.</p></details>
-        <details><summary>Are the apps in English?</summary><p>Not yet: for now the apps and the family panel are in Spanish.</p></details>
+        <details><summary>What happens if I don't subscribe after the month?</summary><p>Their phone keeps working the same for calls, their contacts, SOS and "Where are they now?". Only safe zones, trips, auto-answer and loud ringtones are switched off. If you subscribe later, everything comes back as you had it.</p></details>
+        <details><summary>What about their privacy?</summary><p>Only their family sees their location, and their trips are deleted automatically after the number of days you choose (30 by default). No ads, and we don't sell data. Install it with their permission or their legal representative's. We explain everything in the <a href="/privacy">privacy policy</a>.</p></details>
+        <details><summary>Do I have to go to their home to change anything?</summary><p>Only to install it the first time. After that, contacts, photos, buttons, apps, ringtone, "Do not disturb" and almost everything else is changed from your phone, and updates reach them on their own.</p></details>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <div class="cta-band">
+          <h2>Give them a phone that fits them, today</h2>
+          <p>Both apps, free for the first month, no card needed.</p>
+          <a class="btn" href="/descargas">Download the apps</a>
+        </div>
       </div>
     </section>
   </main>

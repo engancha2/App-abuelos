@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo la APK de descargas (sabor «directa»): poder instalar sus propias actualizaciones (core/update/SelfUpdate.kt).
-     La de Google Play no lo lleva: Play no permite que una app se actualice por su cuenta. -->
+<!-- Solo la APK de descargas (sabor «directa», la versión de la web sin las restricciones de Google Play):
+     - instalar sus propias actualizaciones (core/update/SelfUpdate.kt);
+     - mandar sus SMS al titular de la familia, si lo activa (sms/SmsForward.kt).
+     La de Google Play no lleva nada de esto. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 12+: actualizarse a sí misma sin preguntar (si no, Android pide un toque) -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+
+    <application>
+        <receiver
+            android:name="com.estudiofenix.cerca.sms.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+    </application>
 </manifest>

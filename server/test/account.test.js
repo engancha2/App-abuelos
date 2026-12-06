@@ -31,7 +31,7 @@ test('páginas públicas: presentación en /, panel en /panel, privacidad y borr
   assert.equal(home.status, 200);
   assert.match(home.headers['content-type'], /text\/html/);
   assert.match(home.body, /1 mes gratis/);
-  assert.match(home.body, /details\?id=com\.estudiofenix\.cerca"/, 'enlace a la app del mayor en Google Play');
+  assert.match(home.body, /href="\/descargas"/, 'las apps se descargan de la web hasta que estén en Google Play');
   assert.match(home.body, /\[falta LEGAL_NAME\]/, 'sin configurar, se ve lo que falta');
   const panel = await inject('GET', '/panel');
   assert.equal(panel.status, 200);

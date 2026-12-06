@@ -17,6 +17,8 @@ import { RINGTONES, ringtoneWav } from './ringtones.js';
 import { createPages, pageVars, missingVars } from './pages.js';
 import { findTrips } from './trips.js';
 import { latestApks } from './apkinfo.js';
+import { createSms } from './sms.js';
+import { createWeather } from './weather.js';
 import {
   now, sha256, randomToken, hashPassword, verifyPassword, parseCookies, haversineMeters, sanitizeConfig, phoneKey,
   sanitizePhoneBook, versionAtLeast, sanitizeNumbers, sanitizeUi, sanitizeSos, callingCodeOf,
@@ -46,7 +48,7 @@ const SESSION_COOKIE = 'cerca_s';
 const SESSION_DAYS = 30;
 const PAIR_CODE_MINUTES = 30;
 
-export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = null, play = null, billing = env.billing } = {}) {
+export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = null, play = null, billing = env.billing, weatherFetch } = {}) {
   const db = openDb(dataDir);
   const icons = createIcons(db); // los iconos de sus apps (src/icons.js)
   const uploadsDir = path.join(dataDir, 'uploads');
@@ -877,6 +879,20 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     return { ok: true, deleted: Number(r.changes) };
   });
 
+  // La temperatura donde está, para su inicio (src/weather.js). En las pruebas no sale a internet
+  const weather = createWeather({
+    fetchImpl: weatherFetch !== undefined ? weatherFetch : process.env.NODE_TEST_CONTEXT ? null : globalThis.fetch,
+    log: app.log,
+  });
+
+  // Sus SMS para el titular (src/sms.js): solo en la APK de la web
+  const sms = createSms({
+    app, db, requireSenior, requireDevice, now,
+    notifyOwners: (seniorId, title, body, data) => notifyMembers(seniorId, title, body, data, { ownersOnly: true }),
+    // Que su móvil haga un latido ya (y se entere de si tiene que mandar sus SMS)
+    nudgeDevice: (seniorId) => { if (!sendToDevice(seniorId, { type: 'sync' })) pushToDevice(seniorId, { type: 'sync' }).catch(() => {}); },
+  });
+
   app.post('/api/seniors/:id/members', async (req, reply) => {
     const ctx = requireSenior(req, reply);
     if (!ctx) return;
@@ -1089,6 +1105,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       dndAccess: optBool(b.dndAccess),         // tiene «Acceso a No molestar» (para silenciar también los avisos)
       fontScale: Number.isFinite(b.fontScale) ? Math.round(b.fontScale * 100) / 100 : null, // letra del sistema (columnas de sus apps)
       secureSettings: optBool(b.secureSettings), // preparado por cable: enciende la ubicación solo y simplifica los accesos rápidos
+      smsAllowed: optBool(b.smsAllowed),         // la APK de la web con permiso de SMS (para mandar sus SMS al titular)
       ts: now(),
     };
     db.prepare(`UPDATE seniors SET status_json = ? WHERE id = ?`).run(JSON.stringify(status), senior.id);
@@ -1142,6 +1159,13 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       commands: takeCommands(senior.id, status.appVersion),
       // Los iconos de sus apps que faltan (Grandpa 1.0.8+ los manda; las de antes no lo leen)
       missingIcons: icons.missing(senior.id, Array.isArray(b.apps) ? b.apps : JSON.parse(senior.apps_json ?? '[]')),
+      // Que mande sus SMS al titular (lo ha activado; solo lo hace la APK de la web)
+      shareSms: sms.shareFor(senior),
+      // La temperatura donde está (su última posición), para su inicio
+      weather: (() => {
+        const last = db.prepare(`SELECT lat, lng FROM locations WHERE senior_id = ? ORDER BY ts DESC LIMIT 1`).get(senior.id);
+        return weather.current(last?.lat, last?.lng);
+      })(),
     };
   });
 
@@ -1276,6 +1300,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     }
     db.prepare(`DELETE FROM alerts WHERE ts < ?`).run(now() - 90 * 86400_000);
     db.prepare(`DELETE FROM calls WHERE ts < ?`).run(now() - 30 * 86400_000); // registro de llamadas: un mes
+    sms.purge(); // sus SMS: 7 días
     db.prepare(`DELETE FROM sessions WHERE expires_at < ?`).run(now());
   }
 

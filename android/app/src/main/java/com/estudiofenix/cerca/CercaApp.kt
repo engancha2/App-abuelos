@@ -27,7 +27,7 @@ class CercaApp : Application() {
         createChannels()
         Sync.schedule(this)
         // La APK de descargas se actualiza sola desde el servidor (mientras no está en Google Play)
-        if (BuildConfig.SELF_UPDATE) SelfUpdate.schedule(this, Store.serverUrl, "grandpa")
+        if (BuildConfig.DIRECTA) SelfUpdate.schedule(this, Store.serverUrl, "grandpa")
     }
 
     private fun createChannels() {
