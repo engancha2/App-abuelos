@@ -1,12 +1,15 @@
 package com.estudiofenix.cerca.data
 
 import android.Manifest
+import android.content.ContentProviderOperation
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.ContactsContract
 import android.util.Log
 import android.provider.ContactsContract.PhoneLookup
+import android.provider.ContactsContract.RawContacts
+import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import com.estudiofenix.cerca.setup.DeviceChecks
 import android.provider.ContactsContract.CommonDataKinds.Phone as PhoneKind
 
@@ -71,6 +74,53 @@ object PhoneBook {
         }
 
     fun writable(ctx: Context) = DeviceChecks.granted(ctx, Manifest.permission.WRITE_CONTACTS)
+
+    /**
+     * Guarda un contacto nuevo (lo añade la persona mayor desde «Contactos») y devuelve su id, o null si no se ha
+     * podido. Va a la cuenta de Google donde ya tiene la agenda, para que no se pierda si cambia de móvil; si no
+     * tiene ninguna, al propio móvil. Llamar fuera del hilo principal.
+     */
+    fun add(ctx: Context, name: String, number: String): Long? {
+        if (!writable(ctx)) {
+            Log.w("PhoneBook", "Sin permiso para guardar contactos")
+            return null
+        }
+        val cr = ctx.contentResolver
+        return runCatching {
+            val account = googleAccount(ctx)
+            val ops = arrayListOf(
+                ContentProviderOperation.newInsert(RawContacts.CONTENT_URI)
+                    .withValue(RawContacts.ACCOUNT_TYPE, account?.let { "com.google" })
+                    .withValue(RawContacts.ACCOUNT_NAME, account)
+                    .build(),
+                ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                    .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                    .withValue(ContactsContract.Data.MIMETYPE, StructuredName.CONTENT_ITEM_TYPE)
+                    .withValue(StructuredName.DISPLAY_NAME, name)
+                    .build(),
+                ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                    .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                    .withValue(ContactsContract.Data.MIMETYPE, PhoneKind.CONTENT_ITEM_TYPE)
+                    .withValue(PhoneKind.NUMBER, number)
+                    .withValue(PhoneKind.TYPE, PhoneKind.TYPE_MOBILE)
+                    .build(),
+            )
+            val raw = ContentUris.parseId(requireNotNull(cr.applyBatch(ContactsContract.AUTHORITY, ops)[0].uri))
+            // El contacto que ve la agenda (junta los de varias cuentas)
+            cr.query(RawContacts.CONTENT_URI, arrayOf(RawContacts.CONTACT_ID), "${RawContacts._ID} = ?", arrayOf(raw.toString()), null)
+                ?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        }.onFailure { Log.w("PhoneBook", "No se pudo guardar el contacto: ${it.message}") }.getOrNull()
+    }
+
+    /** La cuenta de Google con más contactos en este móvil (la que usa su agenda), o null si no hay. */
+    private fun googleAccount(ctx: Context): String? {
+        val counts = HashMap<String, Int>()
+        ctx.contentResolver.query(
+            RawContacts.CONTENT_URI, arrayOf(RawContacts.ACCOUNT_NAME),
+            "${RawContacts.ACCOUNT_TYPE} = ? AND ${RawContacts.DELETED} = 0", arrayOf("com.google"), null,
+        )?.use { c -> while (c.moveToNext()) c.getString(0)?.let { counts[it] = (counts[it] ?: 0) + 1 } }
+        return counts.maxByOrNull { it.value }?.key
+    }
 
     /**
      * Borra de la agenda el contacto con esa clave (LOOKUP_KEY): lo pide la familia. Si la agenda está

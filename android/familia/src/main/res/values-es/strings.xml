@@ -424,7 +424,10 @@
     <string name="contacts_book_add_photo">Poner foto</string>
     <string name="contacts_book_hide">Ocultar en su móvil</string>
     <string name="contacts_book_delete">Borrar de su agenda…</string>
-    <string name="contacts_book_more">Y %1$d más: búscalos por el nombre.</string>
+    <plurals name="contacts_book_more">
+        <item quantity="one">Ver 1 más</item>
+        <item quantity="other">Ver más (quedan %1$d)</item>
+    </plurals>
     <string name="contacts_book_hidden_title">Ocultos en su móvil (%1$d)</string>
     <string name="contacts_book_hidden_hint">No le salen en «Contactos». Siguen en su móvil: puedes volver a mostrarlos.</string>
     <string name="contacts_book_show">Mostrar</string>

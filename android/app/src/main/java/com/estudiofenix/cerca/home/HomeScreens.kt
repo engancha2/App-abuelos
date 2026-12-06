@@ -623,7 +623,7 @@ private fun matches(e: PhoneBook.Entry, plainName: String, words: List<String>, 
         (digits.length >= 3 && e.numbers.any { n -> n.number.filter { it.isDigit() }.contains(digits) })
 
 @Composable
-fun ContactsScreen(cfg: Config, state: PhoneBookState, onEntry: (PhoneBook.Entry) -> Unit, onBack: () -> Unit) {
+fun ContactsScreen(cfg: Config, state: PhoneBookState, onEntry: (PhoneBook.Entry) -> Unit, onAdd: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     var allowed by remember { mutableStateOf(PhoneBook.allowed(ctx)) }
@@ -662,9 +662,16 @@ fun ContactsScreen(cfg: Config, state: PhoneBookState, onEntry: (PhoneBook.Entry
 
     // safeDrawingPadding incluye el teclado: con él abierto, la lista se acorta en vez de quedar tapada
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp)) {
-        FitText(stringResource(R.string.phonebook_title), 32.sp, Modifier.padding(bottom = 12.dp), fontWeight = FontWeight.Bold, maxLines = 1,
-            color = MaterialTheme.colorScheme.onBackground)
         val list = state.entries
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            FitText(stringResource(R.string.phonebook_title), 32.sp, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1,
+                color = MaterialTheme.colorScheme.onBackground)
+            // Guardar a alguien nuevo en la agenda (en cuanto se puede leer: si no, primero el permiso)
+            if (allowed && list != null) {
+                Spacer(Modifier.width(12.dp))
+                AddContactButton(onAdd)
+            }
+        }
         if (allowed && !list.isNullOrEmpty()) {
             SearchField(
                 state.query,
@@ -765,7 +772,7 @@ private fun PhoneBookRow(e: PhoneBook.Entry, favorite: Boolean, onClick: () -> U
 }
 
 @Composable
-fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit, onBack: () -> Unit) {
+fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit, onDeleted: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val onBackground = MaterialTheme.colorScheme.onBackground
@@ -836,6 +843,11 @@ fun PhoneBookContactScreen(e: PhoneBook.Entry, cfg: Config, onCalled: () -> Unit
             result?.let { (message, error) ->
                 Text(message, fontSize = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp),
                     color = if (error) MaterialTheme.colorScheme.error else onBackground)
+            }
+            // Borrarlo de la agenda, con dos preguntas (PhoneBookEdit.kt)
+            if (e.lookupKey != null) {
+                Spacer(Modifier.height(12.dp))
+                DeleteContactButton(e, favorite = isFavorite, enabled = !saving, onDeleted = onDeleted)
             }
         }
         Spacer(Modifier.height(16.dp))

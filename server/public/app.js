@@ -746,7 +746,7 @@ function tabContacts(el) {
 }
 
 // «Su agenda»: los contactos guardados en su móvil que aún no están en el inicio, para pasarlos con un clic
-const BOOK_SHOWN = 40;
+const BOOK_SHOWN = 100; // los de su agenda que se pintan de una vez; «Ver más» pinta otros tantos
 const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase().trim();
 // ---- Países (src/countries.js): para elegir el suyo, con los nombres en el idioma del panel
 let COUNTRY_LIST = null;
@@ -772,7 +772,7 @@ const phoneKey = (n) => {
   return national.length < 3 ? null : national.slice(-9);
 };
 
-function renderBook(el, query = '') {
+function renderBook(el, query = '', limit = BOOK_SHOWN) {
   const box = $('#book', el);
   if (!box) return;
   const s = state.senior;
@@ -804,7 +804,7 @@ function renderBook(el, query = '') {
       ${pending.length > 8 ? `<label class="field"><span>${t('contacts_book_search')}</span><input id="bookq" type="search" maxlength="40" value="${esc(query)}"></label>` : ''}
       ${!pending.length ? `<p class="hint">${t('contacts_book_all_done')}</p>` : !shown.length ? `<p class="hint">${t('contacts_book_no_match')}</p>` : ''}
       <div id="booklist">
-        ${shown.slice(0, BOOK_SHOWN).map((e, i) => `
+        ${shown.slice(0, limit).map((e, i) => `
           <div class="contact" style="margin-top:10px;flex-wrap:wrap">
             ${avatar(e)}
             <div class="grow"><b>${esc(e.name)}</b><div class="muted">${e.numbers.map(esc).join(' · ')}${!e.photo && e.hasPhoto ? ` · ${t('contacts_book_with_photo')}` : ''}</div></div>
@@ -814,7 +814,7 @@ function renderBook(el, query = '') {
             ${e.key && writable ? `<button class="btn small danger" data-delbook="${i}">${t('common_delete')}</button>` : ''}
           </div>`).join('')}
       </div>
-      ${shown.length > BOOK_SHOWN ? `<p class="hint">${t('contacts_book_more', { n: shown.length - BOOK_SHOWN })}</p>` : ''}
+      ${shown.length > limit ? `<button class="btn" id="bookmore" style="margin-top:12px;width:100%">${t('contacts_book_more', { n: shown.length - limit })}</button>` : ''}
       ${hiddenEntries.length ? `
         <h3 style="margin:18px 0 4px">${t('contacts_book_hidden_title', { n: hiddenEntries.length })}</h3>
         <p class="hint" style="margin-top:0">${t('contacts_book_hidden_hint')}</p>
@@ -829,19 +829,20 @@ function renderBook(el, query = '') {
     const sent = (r, live, later) => toast(r.needsUpdate ? t('contacts_book_needs_update') : r.live ? live : later);
 
     box.onclick = async (ev) => {
+      if (ev.target.closest('#bookmore')) { renderBook(el, query, limit + BOOK_SHOWN); return; }
       const hide = ev.target.closest('[data-hide]');
       if (hide) {
         const e = shown[Number(hide.dataset.hide)];
         change((d) => { d.hiddenContacts = [...new Set([...(d.hiddenContacts ?? []), ...e.numbers.map(phoneKey).filter(Boolean)])]; });
         toast(t('contacts_book_hidden_toast', { name: e.name }));
-        renderBook(el, query);
+        renderBook(el, query, limit);
         return;
       }
       const show = ev.target.closest('[data-show]');
       if (show) {
         const keys = new Set(hiddenEntries[Number(show.dataset.show)].numbers.map(phoneKey));
         change((d) => { d.hiddenContacts = (d.hiddenContacts ?? []).filter((k) => !keys.has(k)); });
-        renderBook(el, query);
+        renderBook(el, query, limit);
         return;
       }
       const del = ev.target.closest('[data-delbook]');
@@ -853,7 +854,7 @@ function renderBook(el, query = '') {
           const r = await api('POST', `/api/seniors/${s.id}/phonebook/delete`, { key: e.key });
           sent(r, t('contacts_book_deleted', { name: e.name }), t('contacts_book_delete_later'));
           await reloadSenior();
-          renderBook(el, query);
+          renderBook(el, query, limit);
         } catch (err) { toast(err.message, true); }
         return;
       }
@@ -880,7 +881,7 @@ function renderBook(el, query = '') {
         const r = await api('POST', `/api/seniors/${s.id}/phonebook/photo`, { key: e.key, photo });
         sent(r, t('contacts_book_photo_set', { name: e.name }), t('contacts_book_photo_later'));
         await reloadSenior();
-        renderBook(el, query);
+        renderBook(el, query, limit);
       } catch (err) { toast(err.message, true); }
     };
   }

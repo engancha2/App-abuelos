@@ -55,7 +55,7 @@
     <string name="phonebook_permission_ask">Para ver la agenda, Grandpa necesita permiso para leer los contactos del móvil.</string>
     <string name="phonebook_allow">Permitir</string>
     <string name="phonebook_empty_title">La agenda está vacía</string>
-    <string name="phonebook_empty_body">Los contactos que se guarden en este móvil aparecerán aquí.</string>
+    <string name="phonebook_empty_body">Para guardar a alguien, pulsa «Añadir».</string>
     <string name="phonebook_no_results_title">No hay nadie con «%1$s»</string>
     <string name="phonebook_no_results_body">Prueba con otra parte del nombre o con el número.</string>
     <string name="phonebook_clear_search">Borrar lo escrito</string>
@@ -70,6 +70,27 @@
     <string name="phonebook_remove_confirm_title">¿Quitar de favoritos?</string>
     <string name="phonebook_remove_confirm_body">%1$s dejará de salir en la pantalla de inicio. Seguirá en la agenda.</string>
     <string name="phonebook_remove">Quitar</string>
+    <string name="phonebook_add">Añadir</string>
+    <string name="phonebook_new_title">Nuevo contacto</string>
+    <string name="phonebook_new_name">Nombre</string>
+    <string name="phonebook_new_number">Teléfono</string>
+    <string name="phonebook_new_save">Guardar</string>
+    <string name="phonebook_new_need_name">Escribe el nombre.</string>
+    <string name="phonebook_new_need_number">Escribe el número de teléfono.</string>
+    <string name="phonebook_new_exists">Ese número ya está en la agenda: es «%1$s».</string>
+    <string name="phonebook_new_failed">No se ha podido guardar. Prueba otra vez.</string>
+    <string name="phonebook_write_denied">Falta el permiso para cambiar los contactos. Abre los ajustes de Grandpa, entra en «Permisos» y permite «Contactos».</string>
+    <string name="phonebook_delete">Borrar contacto</string>
+    <string name="phonebook_deleting">Borrando…</string>
+    <string name="phonebook_delete_title">¿Borrar a %1$s?</string>
+    <string name="phonebook_delete_body">Se borrará de la agenda de este móvil.</string>
+    <string name="phonebook_delete_body_favorite">Se borrará de la agenda de este móvil. Seguirá en la pantalla de inicio.</string>
+    <string name="phonebook_delete_yes">Sí, borrar</string>
+    <string name="phonebook_delete_sure_title">¿Seguro?</string>
+    <string name="phonebook_delete_sure_body">%1$s se borrará para siempre. No se puede deshacer.</string>
+    <string name="phonebook_delete_forever">Borrar para siempre</string>
+    <string name="phonebook_delete_keep">No, dejarlo</string>
+    <string name="phonebook_delete_failed">No se ha podido borrar. Prueba otra vez.</string>
 
     <!-- Favoritos (errores al guardar) -->
     <string name="favorites_full">Ya hay %1$d contactos en el inicio. Quita alguno antes de añadir otro.</string>

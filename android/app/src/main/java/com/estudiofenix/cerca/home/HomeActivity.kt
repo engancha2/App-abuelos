@@ -65,6 +65,8 @@ class HomeActivity : ComponentActivity() {
         data class Contact(val id: String) : Screen
         data object Contacts : Screen
         data class PhoneBookContact(val entry: PhoneBook.Entry) : Screen
+        /** «Nuevo contacto», desde la agenda (PhoneBookEdit.kt). */
+        data object AddContact : Screen
         data object Apps : Screen
         data object Admin : Screen
         data object AllApps : Screen
@@ -97,7 +99,7 @@ class HomeActivity : ComponentActivity() {
             BackHandler {
                 screen.value = when (val s = current) {
                     Screen.AllApps -> Screen.Admin
-                    is Screen.PhoneBookContact -> Screen.Contacts
+                    is Screen.PhoneBookContact, Screen.AddContact -> Screen.Contacts
                     is Screen.Customize -> s.page.parent?.let { Screen.Customize(it) } ?: Screen.Admin
                     else -> Screen.Home
                 }
@@ -115,12 +117,27 @@ class HomeActivity : ComponentActivity() {
                         cfg = cfg,
                         state = phoneBook,
                         onEntry = { screen.value = Screen.PhoneBookContact(it) },
+                        onAdd = { screen.value = Screen.AddContact },
                         onBack = { screen.value = Screen.Home },
                     )
                     is Screen.PhoneBookContact -> PhoneBookContactScreen(
                         s.entry,
                         cfg = cfg,
                         onCalled = { screen.value = Screen.Home },
+                        // Se quita de la lista ya leída: se vuelve a ella por donde se iba
+                        onDeleted = {
+                            phoneBook.entries = phoneBook.entries?.filterNot { it.id == s.entry.id }
+                            screen.value = Screen.Contacts
+                        },
+                        onBack = { screen.value = Screen.Contacts },
+                    )
+                    // Guardado: la agenda ya releída y su ficha, para llamarle o ponerlo en favoritos
+                    Screen.AddContact -> AddContactScreen(
+                        onSaved = { entries, entry ->
+                            phoneBook.entries = entries
+                            phoneBook.query = ""
+                            screen.value = entry?.let { Screen.PhoneBookContact(it) } ?: Screen.Contacts
+                        },
                         onBack = { screen.value = Screen.Contacts },
                     )
                     Screen.Apps -> AppsScreen(

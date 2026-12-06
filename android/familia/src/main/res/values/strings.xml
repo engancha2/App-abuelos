@@ -426,7 +426,10 @@
     <string name="contacts_book_add_photo">Add photo</string>
     <string name="contacts_book_hide">Hide on their phone</string>
     <string name="contacts_book_delete">Delete from their contacts…</string>
-    <string name="contacts_book_more">And %1$d more: search for them by name.</string>
+    <plurals name="contacts_book_more">
+        <item quantity="one">Show 1 more</item>
+        <item quantity="other">Show more (%1$d left)</item>
+    </plurals>
     <string name="contacts_book_hidden_title">Hidden on their phone (%1$d)</string>
     <string name="contacts_book_hidden_hint">They don\'t see them in “Contacts”. They\'re still on their phone: you can show them again.</string>
     <string name="contacts_book_show">Show</string>

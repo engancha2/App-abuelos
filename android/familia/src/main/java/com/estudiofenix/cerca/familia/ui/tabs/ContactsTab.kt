@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,7 +97,8 @@ private const val MAX_CONTACTS = 12
 private const val MAX_NAME = 40
 
 /** De su agenda se enseñan como mucho estos a la vez; el resto, buscando. */
-private const val BOOK_SHOWN = 40
+/** Los de su agenda que se pintan de una vez; «Ver más» pinta otros tantos (con 1000 contactos, todos a la vez irían a tirones). */
+private const val BOOK_SHOWN = 100
 
 /**
  * Lo que se está escribiendo en el formulario. [id] null = contacto nuevo.
@@ -488,6 +490,8 @@ private fun PhoneBookSection(
     onDelete: ((BookContact) -> Unit)?,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    // Cuántos se ven: al buscar otra cosa, vuelve a empezar
+    var limit by rememberSaveable(query) { mutableIntStateOf(BOOK_SHOWN) }
     SectionCard {
         Text(stringResource(R.string.contacts_book_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         when {
@@ -519,7 +523,7 @@ private fun PhoneBookSection(
                 val addPhoto = stringResource(R.string.contacts_book_add_photo)
                 val hide = stringResource(R.string.contacts_book_hide)
                 val delete = stringResource(R.string.contacts_book_delete)
-                shown.take(BOOK_SHOWN).forEach { entry ->
+                shown.take(limit).forEach { entry ->
                     BookRow(
                         entry, uploading = entry.key != null && "book:${entry.key}" in uploading,
                         primary = toHome to { onAdd(entry) }, primaryEnabled = !full,
@@ -531,7 +535,9 @@ private fun PhoneBookSection(
                         },
                     )
                 }
-                if (shown.size > BOOK_SHOWN) Hint(stringResource(R.string.contacts_book_more, shown.size - BOOK_SHOWN))
+                if (shown.size > limit) OutlinedButton(onClick = { limit += BOOK_SHOWN }, modifier = Modifier.fillMaxWidth()) {
+                    Text(pluralStringResource(R.plurals.contacts_book_more, shown.size - limit, shown.size - limit))
+                }
                 if (hiddenEntries.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.contacts_book_hidden_title, hiddenEntries.size), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)

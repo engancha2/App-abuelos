@@ -57,7 +57,7 @@
     <string name="phonebook_permission_ask">To show your contacts, Grandpa needs permission to read the contacts on this phone.</string>
     <string name="phonebook_allow">Allow</string>
     <string name="phonebook_empty_title">Your contact list is empty</string>
-    <string name="phonebook_empty_body">Contacts saved on this phone will appear here.</string>
+    <string name="phonebook_empty_body">To save someone, tap “Add”.</string>
     <string name="phonebook_no_results_title">No one matches “%1$s”</string>
     <string name="phonebook_no_results_body">Try another part of the name, or the number.</string>
     <string name="phonebook_clear_search">Clear search</string>
@@ -72,6 +72,27 @@
     <string name="phonebook_remove_confirm_title">Remove from favorites?</string>
     <string name="phonebook_remove_confirm_body">%1$s will no longer appear on the home screen. They will stay in your contacts.</string>
     <string name="phonebook_remove">Remove</string>
+    <string name="phonebook_add">Add</string>
+    <string name="phonebook_new_title">New contact</string>
+    <string name="phonebook_new_name">Name</string>
+    <string name="phonebook_new_number">Phone number</string>
+    <string name="phonebook_new_save">Save</string>
+    <string name="phonebook_new_need_name">Type the name.</string>
+    <string name="phonebook_new_need_number">Type the phone number.</string>
+    <string name="phonebook_new_exists">That number is already in your contacts: it\'s “%1$s”.</string>
+    <string name="phonebook_new_failed">It couldn\'t be saved. Please try again.</string>
+    <string name="phonebook_write_denied">Permission to change contacts is missing. Open Grandpa\'s settings, go to “Permissions” and allow “Contacts”.</string>
+    <string name="phonebook_delete">Delete contact</string>
+    <string name="phonebook_deleting">Deleting…</string>
+    <string name="phonebook_delete_title">Delete %1$s?</string>
+    <string name="phonebook_delete_body">They will be deleted from this phone\'s contacts.</string>
+    <string name="phonebook_delete_body_favorite">They will be deleted from this phone\'s contacts. They will stay on the home screen.</string>
+    <string name="phonebook_delete_yes">Yes, delete</string>
+    <string name="phonebook_delete_sure_title">Are you sure?</string>
+    <string name="phonebook_delete_sure_body">%1$s will be deleted for good. This can\'t be undone.</string>
+    <string name="phonebook_delete_forever">Delete for good</string>
+    <string name="phonebook_delete_keep">No, keep</string>
+    <string name="phonebook_delete_failed">It couldn\'t be deleted. Please try again.</string>
 
     <!-- Favoritos (errores al guardar) -->
     <string name="favorites_full">There are already %1$d contacts on the home screen. Remove one before adding another.</string>

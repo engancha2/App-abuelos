@@ -2,8 +2,11 @@ package com.estudiofenix.cerca.ui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -25,6 +28,9 @@ object CercaIcons {
     val Star: ImageVector get() = Icons.Filled.Star
     val Search: ImageVector get() = Icons.Filled.Search
     val Clear: ImageVector get() = Icons.Filled.Clear
+    val Add: ImageVector get() = Icons.Filled.Add
+    val Check: ImageVector get() = Icons.Filled.Check
+    val Delete: ImageVector get() = Icons.Filled.Delete
 
     val Video: ImageVector by lazy {
         material("Videocam", "M17,10.5V7c0,-0.55 -0.45,-1 -1,-1H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.55,0 1,-0.45 1,-1v-3.5l4,4v-11l-4,4z")
