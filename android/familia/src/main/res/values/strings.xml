@@ -570,6 +570,12 @@
     <string name="settings_generate_other">Generate another code</string>
     <string name="settings_generate_code">Generate code</string>
     <string name="settings_unpair">Unpair</string>
+    <string name="settings_app_uptodate">Grandpa %1$s: up to date.</string>
+    <string name="settings_app_outdated">Their phone has Grandpa %1$s and %2$s is out. It installs itself when they are not using the phone, or right now:</string>
+    <string name="settings_app_update">Update now</string>
+    <string name="settings_app_update_live">Requested: their phone is updating (if they are on a call, afterwards). Grandpa will be back by itself in a minute.</string>
+    <string name="settings_app_update_later">Requested: it will update as soon as their phone connects.</string>
+    <string name="settings_app_update_old">Their version cannot update remotely yet: it will update itself when they are not using the phone. If it is urgent, open %1$s on their phone and install Grandpa over it.</string>
     <string name="settings_pair_other_title">Pair another phone?</string>
     <string name="settings_pair_other_body">The current phone will be disconnected as soon as the new one is paired.</string>
     <string name="settings_unpair_title">Unpair the phone?</string>

@@ -1698,6 +1698,15 @@ function countryField(d) {
     <p class="hint" style="margin:0">${t('settings_country_hint')}</p>`;
 }
 
+/** La Grandpa de su móvil frente a la última de descargas, con «Actualizar ahora» (la de Google Play, nada: se actualiza allí). */
+function appUpdateRow(s, st) {
+  const v = st?.appVersion;
+  if (!v || !s.appLatest || st.selfUpdate === false) return '';
+  if (versionAtLeast(v, s.appLatest)) return `<p class="hint" style="margin:0">${t('settings_app_uptodate', { version: esc(v) })}</p>`;
+  return `<div class="row" style="gap:10px;flex-wrap:wrap"><span class="grow">${t('settings_app_outdated', { version: esc(v), latest: esc(s.appLatest) })}</span>
+      <button class="btn primary" id="appupdate">${t('settings_app_update')}</button></div>`;
+}
+
 function tabSettings(el) {
   const s = state.senior;
   const d = state.draft;
@@ -1714,6 +1723,7 @@ function tabSettings(el) {
           ${d.location.mode === 'off' ? '' : pill(st.locationPermission === 'always' && st.locationEnabled, t('settings_location_ok'), t('settings_location_bad'))}
           ${st.appVersion ? `<span class="pill">v${esc(st.appVersion)}</span>` : ''}
         </div>` : ''}
+        ${appUpdateRow(s, st)}
         <div class="row"><button class="btn" id="newcode">${t('settings_pair_other')}</button><button class="btn danger" id="unpair">${t('settings_unpair')}</button></div>
         ${countryField(d)}
       ` : `
@@ -1800,6 +1810,16 @@ function tabSettings(el) {
   if (country) country.onchange = () => { change((x) => (x.country = country.value)); renderButtons(); };
   // La lista de países llega aparte: si aún no estaba, se vuelve a pintar al llegar (si sigue abierta esta pestaña)
   if (!COUNTRY_LIST) loadCountries().then((list) => { if (list && state.tab === 'ajustes' && el.isConnected) tabSettings(el); });
+  const appUpdate = $('#appupdate');
+  if (appUpdate) appUpdate.onclick = async () => {
+    appUpdate.disabled = true;
+    try {
+      const r = await api('POST', `/api/seniors/${s.id}/update-app`);
+      // La versión vieja no lo entiende: se explica ahí mismo (es largo para un aviso que se va solo)
+      if (r.needsUpdate) appUpdate.closest('.row').outerHTML = `<p class="hint" style="margin:0">${t('settings_app_update_old', { url: `<b>${esc(location.host)}/descargas</b>` })}</p>`;
+      else toast(r.live ? t('settings_app_update_live') : t('settings_app_update_later'));
+    } catch (err) { toast(err.message, true); appUpdate.disabled = false; }
+  };
   const unpair = $('#unpair');
   if (unpair) unpair.onclick = async () => {
     if (!confirm(t('settings_confirm_unpair'))) return;

@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,7 @@ import androidx.compose.material3.FilterChip
 import com.estudiofenix.cerca.data.AlertsConfig
 import com.estudiofenix.cerca.data.DeviceConfig
 import com.estudiofenix.cerca.data.UiConfig
+import com.estudiofenix.cerca.familia.BuildConfig
 import com.estudiofenix.cerca.familia.R
 import com.estudiofenix.cerca.familia.data.DeviceStatus
 import com.estudiofenix.cerca.familia.data.FamilyApi
@@ -198,6 +200,7 @@ private fun PhoneSection(vm: SeniorViewModel, detail: SeniorDetail, locationOn: 
                 Hint(stringResource(R.string.common_last_seen, ago(detail.lastSeen)))
             }
             detail.status?.let { StatusPills(it, locationOn) }
+            detail.status?.let { AppUpdateRow(vm, it, detail.appLatest) }
         }
 
         // El código: siempre que no esté emparejado y, si lo está, mientras se cambia de móvil
@@ -277,6 +280,54 @@ private fun StatusPills(st: DeviceStatus, locationOn: Boolean) {
         }
         if (st.appVersion.isNotBlank()) Pill("v${st.appVersion}", null)
     }
+}
+
+/** La Grandpa de su móvil frente a la última de la web, con «Actualizar ahora» (la de Google Play se actualiza allí). */
+@Composable
+private fun AppUpdateRow(vm: SeniorViewModel, st: DeviceStatus, latest: String?) {
+    val version = st.appVersion
+    if (version.isBlank() || latest == null || st.selfUpdate == false) return
+    if (!isOlder(version, latest)) {
+        Hint(stringResource(R.string.settings_app_uptodate, version))
+        return
+    }
+    var asked by rememberSaveable(version) { mutableStateOf(false) }
+    var tooOld by rememberSaveable(version) { mutableStateOf(false) }
+    if (tooOld) {
+        // Su versión aún no lo entiende: se pondrá sola, o se instala a mano desde la web
+        val web = BuildConfig.SERVER_URL.substringAfter("://").trimEnd('/') + "/descargas"
+        Hint(stringResource(R.string.settings_app_update_old, web))
+        return
+    }
+    Text(stringResource(R.string.settings_app_outdated, version, latest))
+    Button(
+        onClick = {
+            asked = true
+            vm.launch {
+                try {
+                    val r = FamilyApi.updateApp(vm.seniorId)
+                    if (r.needsUpdate) tooOld = true
+                    else vm.toast(str(if (r.live) R.string.settings_app_update_live else R.string.settings_app_update_later))
+                } catch (e: Exception) {
+                    asked = false
+                    throw e
+                }
+            }
+        },
+        enabled = !asked,
+    ) { Text(stringResource(R.string.settings_app_update)) }
+}
+
+/** «1.0.9» es más vieja que «1.0.16» (número a número, no como texto). */
+private fun isOlder(version: String, than: String): Boolean {
+    val a = version.split('.').map { it.toIntOrNull() ?: 0 }
+    val b = than.split('.').map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val x = a.getOrElse(i) { 0 }
+        val y = b.getOrElse(i) { 0 }
+        if (x != y) return x < y
+    }
+    return false
 }
 
 /** El código en muy grande y en dos grupos ("123 456"), para leerlo de un vistazo. */

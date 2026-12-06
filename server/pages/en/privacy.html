@@ -75,7 +75,7 @@
       <li><b>{{HOSTING}}</b>: the server where the data is stored.</li>
       <li><b>Google</b> (Firebase Cloud Messaging, Google Play and Google Play location services): sending notifications, charging for the subscription and getting the location on the phone. Google may process data outside the EU under the EU-US Data Privacy Framework and standard contractual clauses.</li>
       <li><b>OpenStreetMap</b>: the maps in the app and the panel are downloaded from its servers, which receive the IP address of whoever is looking at the map.</li>
-      <li><b>Open-Meteo</b>: the temperature shown on their home screen. Our server asks it for the weather in their area using their position rounded to 1 km, with no other data.</li>
+      <li><b>Open-Meteo</b>: the temperature shown on their home screen. Our server asks it for the weather in their area using their position rounded to 1 km, with no other data. If the family has not turned on location, their own phone asks instead, using their approximate position (also rounded to 1 km), which never reaches our server; in that case Open-Meteo sees the IP address of their connection, like any website they visit.</li>
       <li><b>Your browser's notification service</b> (Google, Mozilla or Apple), if you turn on alerts in the web panel.</li>
     </ul>
 

@@ -38,6 +38,7 @@ data class DeviceStatus(
     val dndAccess: Boolean? = null,           // false: los avisos (WhatsApp…) siguen sonando con «No molestar»
     val secureSettings: Boolean? = null,      // preparado por cable: enciende la ubicación sola
     val fontScale: Float? = null,             // letra del sistema de su móvil (columnas de sus apps)
+    val selfUpdate: Boolean? = null,          // true = Grandpa de la web (se puede «Actualizar ahora»); false = Google Play
     val ts: Long? = null,
 )
 
@@ -176,6 +177,7 @@ data class SeniorDetail(
     val pairExpires: Long? = null,
     val plan: Plan = Plan(),
     val billingRef: String? = null,           // quién compra, para Google Play (obfuscatedAccountId)
+    val appLatest: String? = null,            // la última Grandpa de la web, para ver si la de su móvil está al día
 ) {
     val isOwner: Boolean get() = role == "owner"
     /** Le llegan los cambios en segundos (conexión en vivo o Firebase). */

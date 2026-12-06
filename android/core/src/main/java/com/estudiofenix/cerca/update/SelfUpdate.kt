@@ -6,9 +6,11 @@ import android.app.ActivityManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
@@ -33,7 +35,8 @@ import java.security.MessageDigest
  * Cada 3 h (y al abrir la app) pregunta al servidor qué versión hay (GET /api/apps/latest). Si es más nueva que la
  * instalada, la descarga, comprueba su huella (sha256) y la instala encima:
  * - Android 12 o posterior: sin preguntar nada (una app puede actualizarse a sí misma), cuando no estorba: sin
- *   llamada y con la pantalla apagada o la app en segundo plano. Si no es buen momento, lo intenta en 30 min.
+ *   llamada y con la pantalla apagada o la app en segundo plano. Si no es buen momento, en cuanto se apague la
+ *   pantalla (o en 30 min, si la app ya no está en marcha).
  * - Android 11 o anterior (o si el móvil pide confirmarlo igualmente): Android exige un toque. Se pide la próxima vez
  *   que se vea la app ([onForeground]), sin llamada, como mucho una vez cada 6 h.
  * Android solo la acepta si está firmada con la misma clave que la instalada: no se puede colar otra app.
@@ -129,8 +132,19 @@ object SelfUpdate {
         Thread { runCatching { install(ctx, apk, sha, interactive = true) }.onFailure { Log.w(TAG, "Instalar", it) } }.start()
     }
 
-    /** La comprobación en sí (en segundo plano: [UpdateJobService]). */
-    internal fun run(ctx: Context) {
+    /**
+     * «Actualizar ahora», pedido por la familia (orden "update"): comprueba ya y, si hay una nueva, la instala sin esperar
+     * a que no se use (pero nunca en una llamada), aunque esa misma hubiera fallado antes. En Android 11 o anterior hace
+     * falta un toque: se pide en cuanto se vea la app.
+     */
+    fun updateNow(ctx: Context) {
+        val app = ctx.applicationContext
+        prefs(app).edit().remove("promptedAt").apply()
+        Thread { runCatching { run(app, force = true) }.onFailure { Log.w(TAG, "Actualizar ahora", it) } }.start()
+    }
+
+    /** La comprobación en sí (en segundo plano: [UpdateJobService]; [force]: la ha pedido la familia, [updateNow]). */
+    internal fun run(ctx: Context, force: Boolean = false) {
         val p = prefs(ctx)
         val server = debugServer(ctx) ?: p.getString("server", null) ?: return
         val key = p.getString("key", null) ?: return
@@ -143,13 +157,13 @@ object SelfUpdate {
             clearPending(ctx)
             return
         }
-        if (p.getString("failedSha", null) == sha) return // esa misma ya falló: no insistir hasta que haya otra
-        Log.i(TAG, "Hay una versión nueva: ${latest.optString("versionName")} ($code)")
+        if (!force && p.getString("failedSha", null) == sha) return // esa misma ya falló: no insistir hasta que haya otra
+        Log.i(TAG, "Hay una versión nueva: ${latest.optString("versionName")} ($code)" + if (force) ", pedida por la familia" else "")
         val apk = download(ctx, server + latest.getString("url"), sha, "$key-$code.apk") ?: return
-        install(ctx, apk, sha, interactive = false)
+        install(ctx, apk, sha, interactive = false, force = force)
     }
 
-    private fun install(ctx: Context, apk: File, sha: String, interactive: Boolean) {
+    private fun install(ctx: Context, apk: File, sha: String, interactive: Boolean, force: Boolean = false) {
         val pm = ctx.packageManager
         if (!interactive) {
             // Sin el toque no se puede en Android 11 o anterior, ni sin el permiso: se pide al ver la app
@@ -157,8 +171,9 @@ object SelfUpdate {
                 markPending(ctx, apk, sha)
                 return
             }
-            if (!quietMoment(ctx)) {
-                Log.i(TAG, "No es buen momento (llamada o usándola): en 30 min")
+            if (if (force) inCall(ctx) else !quietMoment(ctx)) {
+                Log.i(TAG, "No es buen momento (llamada o usándola): al apagar la pantalla o en 30 min")
+                installWhenScreenOff(ctx, apk, sha)
                 runSoon(ctx, RETRY_MS)
                 return
             }
@@ -184,6 +199,46 @@ object SelfUpdate {
             session.commit(PendingIntent.getBroadcast(ctx, id, status, flags).intentSender)
         }
         Log.i(TAG, "Instalando ${apk.name}" + if (interactive) " (con confirmación)" else "")
+    }
+
+    @Volatile private var screenOff: BroadcastReceiver? = null
+
+    /**
+     * Si no era buen momento, se instala en cuanto se apague la pantalla. Esperar a la comprobación siguiente no
+     * bastaba: con la pantalla apagada Android aplaza las tareas hasta que se vuelve a encender, justo cuando ya no es
+     * buen momento (y en Grandpa, que es el inicio, con la pantalla encendida casi nunca lo es). El móvil de uso diario
+     * del padre (Redmi Note 14, Android 16) se quedó horas con la versión nueva descargada sin instalarla.
+     * Vale mientras la app siga en marcha (Grandpa lo está siempre); si no, queda la comprobación de dentro de 30 min.
+     */
+    private fun installWhenScreenOff(ctx: Context, apk: File, sha: String) {
+        val app = ctx.applicationContext
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                synchronized(this@SelfUpdate) {
+                    if (screenOff !== this) return
+                    screenOff = null
+                }
+                runCatching { app.unregisterReceiver(this) }
+                val done = goAsync()
+                Thread {
+                    try {
+                        // install() vuelve a mirar si es buen momento: si la ha apagado una llamada, espera a la próxima
+                        if (apk.exists() && archiveVersion(app, apk) > installedVersion(app)) install(app, apk, sha, interactive = false)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Instalar al apagar la pantalla", e)
+                    } finally {
+                        done.finish()
+                    }
+                }.start()
+            }
+        }
+        val old = synchronized(this) { screenOff.also { screenOff = receiver } }
+        old?.let { runCatching { app.unregisterReceiver(it) } }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            else app.registerReceiver(receiver, filter)
+        }.onFailure { Log.w(TAG, "No se puede esperar a que se apague la pantalla", it) }
     }
 
     /** Descarga la APK (o reutiliza la ya descargada) y comprueba su huella; null si no cuadra. */

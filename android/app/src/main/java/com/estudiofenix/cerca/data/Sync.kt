@@ -75,8 +75,9 @@ object Sync {
             CallHistory.flush()
             // Sus SMS para el titular, si lo ha activado (solo la APK de la web)
             if (BuildConfig.DIRECTA) SmsForward.onHeartbeat(ctx, hb.shareSms)
-            // La temperatura donde está, para su inicio
-            WeatherNow.update(ctx, hb.weather)
+            // La temperatura donde está, para su inicio: la del servidor, con su última posición; con la ubicación
+            // apagada el servidor no sabe dónde está, y la pide el propio móvil (sin mandarle la posición)
+            if (Store.config.value.location.mode == "off") WeatherNow.refreshHere(ctx) else WeatherNow.update(ctx, hb.weather)
             // El timbre elegido por la familia (y el volumen, si lo han bajado)
             Ringer.apply(ctx, Store.config.value.calls)
             // «Su móvil» y «No molestar»
@@ -164,6 +165,7 @@ object Sync {
             dndAccess = Quiet.dndAccess(ctx),
             secureSettings = DeviceGuard.secureSettings(ctx),
             smsAllowed = if (BuildConfig.DIRECTA) SmsForward.allowed(ctx) else null,
+            selfUpdate = BuildConfig.DIRECTA,
         )
         return Outgoing(heartbeat, appsHash, bookHash)
     }

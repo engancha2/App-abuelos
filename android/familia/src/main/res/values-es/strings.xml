@@ -568,6 +568,12 @@
     <string name="settings_generate_other">Generar otro código</string>
     <string name="settings_generate_code">Generar código</string>
     <string name="settings_unpair">Desemparejar</string>
+    <string name="settings_app_uptodate">Grandpa %1$s: al día.</string>
+    <string name="settings_app_outdated">Su móvil tiene Grandpa %1$s y ya está la %2$s. Se pone sola cuando no lo usa, o ahora mismo:</string>
+    <string name="settings_app_update">Actualizar ahora</string>
+    <string name="settings_app_update_live">Pedido: su móvil se está actualizando (si está en una llamada, después). En un minuto Grandpa vuelve sola.</string>
+    <string name="settings_app_update_later">Pedido: se actualizará en cuanto su móvil se conecte.</string>
+    <string name="settings_app_update_old">Su versión aún no sabe actualizarse a distancia: se pondrá sola cuando no use el móvil. Si corre prisa, en su móvil abre %1$s e instala Grandpa encima.</string>
     <string name="settings_pair_other_title">¿Emparejar otro móvil?</string>
     <string name="settings_pair_other_body">El móvil actual dejará de estar conectado en cuanto se empareje el nuevo.</string>
     <string name="settings_unpair_title">¿Desemparejar el móvil?</string>

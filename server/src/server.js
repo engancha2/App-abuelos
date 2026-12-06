@@ -555,6 +555,8 @@ export async function buildServer({
       pairExpires: senior.pair_expires > now() ? senior.pair_expires : null,
       // La app Android lo pasa a Google Play al comprar (obfuscatedAccountId) para saber quién ha pagado
       billingRef: accountRef(ctx.user.id),
+      // La última Grandpa de descargas: la familia ve si la de su móvil está al día y puede pedir que se actualice
+      appLatest: latestApks(descargasDir).grandpa?.versionName ?? null,
     };
   });
 
@@ -799,7 +801,7 @@ export async function buildServer({
    * Desde qué versión de Grandpa entiende su móvil cada orden. A las versiones viejas se les guardan hasta que
    * se actualicen (si no, la recibirían, no harían nada y se perdería).
    */
-  const COMMAND_SINCE = { uninstall: '1.0.3', deleteContact: '1.0.3', setContactPhoto: '1.0.4' };
+  const COMMAND_SINCE = { uninstall: '1.0.3', deleteContact: '1.0.3', setContactPhoto: '1.0.4', update: '1.0.17' };
   const understands = (appVersion, command) => versionAtLeast(appVersion, COMMAND_SINCE[command.type] ?? '999');
   const deviceAppVersion = (seniorId) => {
     const row = db.prepare(`SELECT status_json FROM seniors WHERE id = ?`).get(seniorId);
@@ -865,6 +867,22 @@ export async function buildServer({
     if (!app) return reply.code(404).send({ error: 'Esa aplicación ya no está en su móvil' });
     if (app.removable === false) return reply.code(400).send({ error: 'Es una aplicación de fábrica: no se puede desinstalar, solo bloquear' });
     return commandReply(ctx.senior.id, { type: 'uninstall', pkg });
+  });
+
+  /**
+   * «Actualizar ahora»: su móvil busca la última Grandpa de descargas y la instala ya (si no está en una llamada), sin
+   * esperar a que no se use. Solo la APK de la web; la de Google Play se actualiza desde Google Play. Las versiones
+   * anteriores a la 1.0.17 no lo entienden: no se les guarda (se actualizarán solas) y se avisa a la familia.
+   */
+  app.post('/api/seniors/:id/update-app', async (req, reply) => {
+    const ctx = requireSenior(req, reply);
+    if (!ctx) return;
+    const status = ctx.senior.status_json ? JSON.parse(ctx.senior.status_json) : null;
+    if (!status) return reply.code(409).send({ error: 'Su móvil aún no se ha conectado' });
+    if (status.selfUpdate === false) return reply.code(400).send({ error: 'Su móvil tiene Grandpa de Google Play: se actualiza desde Google Play' });
+    const command = { type: 'update' };
+    if (!understands(status.appVersion, command)) return { ok: true, live: false, needsUpdate: true };
+    return commandReply(ctx.senior.id, command);
   });
 
   /**
@@ -1222,6 +1240,7 @@ export async function buildServer({
       fontScale: Number.isFinite(b.fontScale) ? Math.round(b.fontScale * 100) / 100 : null, // letra del sistema (columnas de sus apps)
       secureSettings: optBool(b.secureSettings), // preparado por cable: enciende la ubicación solo y simplifica los accesos rápidos
       smsAllowed: optBool(b.smsAllowed),         // la APK de la web con permiso de SMS (para mandar sus SMS al titular)
+      selfUpdate: optBool(b.selfUpdate),         // true = la APK de la web (se actualiza sola y a distancia); false = Google Play
       ts: now(),
     };
     db.prepare(`UPDATE seniors SET status_json = ? WHERE id = ?`).run(JSON.stringify(status), senior.id);

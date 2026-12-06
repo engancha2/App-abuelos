@@ -163,6 +163,9 @@ object FamilyApi {
     /** "¿Dónde está ahora?": live = conectado ahora; pushed = despertado por Firebase. */
     suspend fun locate(id: Long): LocateResponse = call("POST", "/api/seniors/$id/locate", out = LocateResponse.serializer())!!
 
+    /** «Actualizar ahora»: su móvil pone ya la última Grandpa de la web (needsUpdate: su versión aún no lo entiende). */
+    suspend fun updateApp(id: Long): LocateResponse = call("POST", "/api/seniors/$id/update-app", out = LocateResponse.serializer())!!
+
     /**
      * Desinstalar una app de su móvil: allí sale la pregunta de Android y alguien tiene que aceptar.
      * live = conectado ahora; si no, le llega en cuanto se conecte.

@@ -319,6 +319,7 @@ data class Heartbeat(
     val dndAccess: Boolean? = null,       // tiene «Acceso a No molestar»: también silencia los avisos
     val secureSettings: Boolean? = null,  // preparado por cable: enciende la ubicación sola y simplifica los accesos rápidos
     val smsAllowed: Boolean? = null,      // la APK de la web con permiso de SMS (para mandar sus SMS al titular); null: no lo hace
+    val selfUpdate: Boolean? = null,      // true = la APK de la web (la familia puede pedir «Actualizar ahora»); false = Google Play
 )
 
 /** Una llamada de su registro: la manda al acabar (o, sin conexión, más tarde). */

@@ -23,6 +23,8 @@ const ERRORS_EN = {
   'Token no válido': 'Invalid token',
   'Número no válido': 'Invalid number',
   'País no válido': 'Invalid country',
+  'Su móvil aún no se ha conectado': 'Their phone has not connected yet',
+  'Su móvil tiene Grandpa de Google Play: se actualiza desde Google Play': 'Their phone has Grandpa from Google Play: it updates from Google Play',
   'No encontrado': 'Not found',
   'Solo para administradores': 'Admins only',
   'Ese contacto ya no está en su agenda': 'That contact is no longer in their phone book',

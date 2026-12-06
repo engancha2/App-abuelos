@@ -2,7 +2,9 @@ package com.estudiofenix.cerca.data
 
 import android.content.Context
 import android.util.Log
+import com.estudiofenix.cerca.BuildConfig
 import com.estudiofenix.cerca.home.HomeActivity
+import com.estudiofenix.cerca.update.SelfUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -12,6 +14,7 @@ import java.io.File
  *  - "uninstall": desinstalar una app (Android pregunta y alguien acepta aquí: Uninstaller).
  *  - "deleteContact": borrar un contacto de la agenda (sin preguntar; la familia ya lo ha confirmado).
  *  - "setContactPhoto": poner una foto a un contacto de la agenda (desde la 1.0.4).
+ *  - "update": «Actualizar ahora» desde la familia: la última versión de la web, ya (desde la 1.0.17; solo esa APK).
  */
 object Commands {
     private const val TAG = "Commands"
@@ -22,6 +25,7 @@ object Commands {
         for (c in commands) {
             when (c.type) {
                 "uninstall" -> c.pkg?.let { Uninstaller.request(ctx, it, HomeActivity.visible) }
+                "update" -> if (BuildConfig.DIRECTA) SelfUpdate.updateNow(ctx)
                 // Foto que la familia le pone a un contacto de su agenda: se descarga y se guarda en el contacto
                 "setContactPhoto" -> {
                     val key = c.key
