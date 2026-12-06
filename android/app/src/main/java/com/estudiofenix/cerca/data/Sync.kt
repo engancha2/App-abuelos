@@ -96,6 +96,8 @@ object Sync {
         // El servicio aplica el nuevo modo en CercaService.ensure(), al final de syncNow().
         if (old.location.zones != res.config.location.zones) Store.zoneState = null
         Store.bump()
+        // Los móviles ya instalados, sin país aún: el de su SIM (para el SOS y el prefijo de WhatsApp)
+        if (res.config.country.isEmpty()) runCatching { HomeCountry.fillIfEmpty(ctx) }.onFailure { Log.w(TAG, "País: ${it.message}") }
     }
 
     /**

@@ -1,11 +1,19 @@
 package com.estudiofenix.cerca.familia.ui
 
+import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.estudiofenix.cerca.familia.FamiliaApp
 
 /** Colores de Cerca Familia: los de Cerca (verde) con un naranja propio, el del icono. */
 object FamiliaColors {
@@ -16,9 +24,35 @@ object FamiliaColors {
     val warning = Color(0xFFB45309)
 }
 
+/** Claro, oscuro o como tenga puesto el móvil. */
+enum class ThemeMode { AUTO, LIGHT, DARK }
+
+/** El modo que se ha elegido en este móvil (menú ⋮ de la lista): no va a la cuenta, cada móvil el suyo. */
+object Appearance {
+    private val prefs by lazy { FamiliaApp.app.getSharedPreferences("ajustes", Context.MODE_PRIVATE) }
+
+    var mode by mutableStateOf(
+        runCatching { ThemeMode.valueOf(prefs.getString("theme", null) ?: "AUTO") }.getOrDefault(ThemeMode.AUTO),
+    )
+        private set
+
+    fun choose(m: ThemeMode) {
+        mode = m
+        prefs.edit().putString("theme", m.name).apply()
+    }
+}
+
+/** Si la app se ve oscura: lo elegido, o lo del móvil en «Automático». */
 @Composable
-fun FamiliaTheme(content: @Composable () -> Unit) {
-    val colors = if (isSystemInDarkTheme()) {
+fun familiaDark(): Boolean = when (Appearance.mode) {
+    ThemeMode.AUTO -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+@Composable
+fun FamiliaTheme(dark: Boolean = familiaDark(), content: @Composable () -> Unit) {
+    val colors = if (dark) {
         darkColorScheme(
             primary = Color(0xFF7FD3BC), onPrimary = Color(0xFF00382C),
             secondary = Color(0xFFFFB68F), onSecondary = Color(0xFF4A1A00),
@@ -48,5 +82,12 @@ fun FamiliaTheme(content: @Composable () -> Unit) {
             surfaceContainerHighest = Color(0xFFECEAE4),
         )
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = colors) {
+        // El fondo de toda la app: sin él, lo que no pinta el suyo (la pantalla de entrar) deja ver el de la ventana,
+        // que es siempre claro, y en oscuro saldrían letras claras sobre fondo claro
+        Surface(Modifier.fillMaxSize(), color = colors.background, contentColor = colors.onBackground, content = content)
+    }
 }
+
+/** El fondo de la ventana, para que al abrir la app no se vea un instante del otro color. */
+fun backgroundColor(dark: Boolean): Int = if (dark) 0xFF121614.toInt() else 0xFFF6F4EF.toInt()

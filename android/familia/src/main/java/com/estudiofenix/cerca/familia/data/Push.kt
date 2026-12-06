@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.estudiofenix.cerca.familia.BuildConfig
 import com.estudiofenix.cerca.familia.MainActivity
 import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
@@ -61,8 +62,9 @@ object Push {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CHANNEL_SOS, "SOS", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Cuando tu familiar pulsa el botón SOS"
+                // Los nombres salen en los ajustes de notificaciones, en el idioma del móvil (se ponen al día al abrir la app)
+                NotificationChannel(CHANNEL_SOS, ctx.getString(R.string.notif_channel_sos), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = ctx.getString(R.string.notif_channel_sos_desc)
                     // Suena como una alarma para que se oiga aunque el móvil esté en vibración
                     setSound(
                         RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
@@ -71,8 +73,8 @@ object Push {
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
                 },
-                NotificationChannel(CHANNEL_ALERTS, "Avisos", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Salidas de zona, batería baja, móvil sin conexión…"
+                NotificationChannel(CHANNEL_ALERTS, ctx.getString(R.string.notif_channel_alerts), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = ctx.getString(R.string.notif_channel_alerts_desc)
                 },
             ),
         )

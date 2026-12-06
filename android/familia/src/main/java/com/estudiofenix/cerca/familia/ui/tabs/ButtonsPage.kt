@@ -49,18 +49,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.estudiofenix.cerca.data.AppEntry
+import com.estudiofenix.cerca.data.Countries
 import com.estudiofenix.cerca.data.UiConfig
 import com.estudiofenix.cerca.familia.ui.Hint
 import com.estudiofenix.cerca.familia.ui.SectionCard
 import com.estudiofenix.cerca.familia.ui.SectionTitle
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
-import com.estudiofenix.cerca.familia.ui.spanish
+import java.util.Locale
 
 /*
  * Ajustes → «Botones»: los botones de abajo del inicio de su móvil (cuáles y en qué orden; también cualquier app
@@ -68,7 +73,7 @@ import com.estudiofenix.cerca.familia.ui.spanish
  * y los chats. Todo va al borrador y se envía con «Guardar».
  */
 
-const val BUTTONS_TITLE = "Botones"
+val BUTTONS_TITLE: String get() = str(R.string.menu_buttons)
 private const val MIN_VERSION = "1.0.6"
 
 /**
@@ -118,22 +123,24 @@ private fun messengerOptions(video: Boolean, selected: String, byPkg: Map<String
     return (base + listOfNotNull(selected.takeIf { it in known })).distinct()
 }
 
-private val FIXED_LABELS = mapOf(
-    "phone" to "Teléfono", "contacts" to "Contactos", "apps" to "Aplicaciones", "sms" to "Mensajes",
+// Con get(): los textos salen en el idioma que tenga el móvil en cada momento
+private val FIXED_LABELS: Map<String, String> get() = mapOf(
+    "phone" to str(R.string.buttons_label_phone), "contacts" to str(R.string.menu_contacts),
+    "apps" to str(R.string.menu_apps), "sms" to str(R.string.buttons_label_sms),
 )
-private val FIXED_HINTS = mapOf(
-    "phone" to "El teclado para marcar un número",
-    "contacts" to "La agenda completa de su móvil",
-    "apps" to "Todas sus aplicaciones (las que no hayáis ocultado)",
-    "sms" to "Los SMS, con la app de mensajes de su móvil",
+private val FIXED_HINTS: Map<String, String> get() = mapOf(
+    "phone" to str(R.string.buttons_hint_phone),
+    "contacts" to str(R.string.buttons_hint_contacts),
+    "apps" to str(R.string.buttons_hint_apps),
+    "sms" to str(R.string.buttons_hint_sms),
 )
 
-private val CONTACT_LABELS = listOf(
-    "call" to ("Llamar" to "El botón grande y verde."),
-    "video" to ("Videollamada" to null),
-    "chat" to ("Enviar mensaje" to null),
-    "sms" to ("SMS" to "Con la app de mensajes de su móvil."),
-    "back" to ("Volver" to "Sin él, para salir tiene que usar el botón o el gesto de «atrás» de su móvil."),
+private val CONTACT_LABELS: List<Pair<String, Pair<String, String?>>> get() = listOf(
+    "call" to (str(R.string.buttons_contact_call) to str(R.string.buttons_contact_call_hint)),
+    "video" to (str(R.string.buttons_contact_video) to null),
+    "chat" to (str(R.string.buttons_contact_chat) to null),
+    "sms" to (str(R.string.buttons_contact_sms) to str(R.string.buttons_contact_sms_hint)),
+    "back" to (str(R.string.common_back) to str(R.string.buttons_contact_back_hint)),
 )
 
 /** El nombre de un botón del inicio o de una app («app:com.whatsapp» → WhatsApp). */
@@ -146,9 +153,9 @@ private fun messengerLabel(key: String, apps: Map<String, AppEntry>): String =
 /** Línea del menú de Ajustes: qué hay en el inicio y con qué se hacen las videollamadas. */
 fun buttonsLine(ui: UiConfig, apps: List<AppEntry>): String {
     val byPkg = apps.associateBy { it.pkg }
-    val home = ui.home.joinToString(", ") { buttonLabel(it, byPkg) }.ifEmpty { "ninguno" }
-    val video = if ("video" in ui.contact) " · Videollamadas con ${messengerLabel(ui.videoApp, byPkg)}" else ""
-    return "Inicio: $home$video"
+    val home = ui.home.joinToString(", ") { buttonLabel(it, byPkg) }.ifEmpty { str(R.string.buttons_line_none) }
+    val video = if ("video" in ui.contact) " · " + str(R.string.buttons_line_video, messengerLabel(ui.videoApp, byPkg)) else ""
+    return str(R.string.buttons_line_home, home) + video
 }
 
 @Composable
@@ -165,45 +172,43 @@ fun ButtonsPage(vm: SeniorViewModel) {
             Spacer(Modifier.height(12.dp))
             SectionCard {
                 Text(
-                    "Su móvil tiene Grandpa $it: estos botones le llegan desde la $MIN_VERSION. Instálale la nueva desde la página de " +
-                        "descargas (se instala encima, sin perder nada). Hasta entonces, «Mensajes» y «Contactos» sí le cambian.",
+                    stringResource(R.string.buttons_outdated, it, MIN_VERSION),
                     color = MaterialTheme.colorScheme.error,
                 )
             }
         }
 
         // ---------------------------------------------------------------- Inicio
-        SectionTitle("Pantalla de inicio")
-        Hint("Los botones de abajo, en este orden. Abajo del todo es donde mejor llega el dedo: pon ahí lo que más usa. " +
-            "Cada uno puede ocupar toda la fila (más grande, más fácil de leer) o ir de dos en dos.")
+        SectionTitle(stringResource(R.string.buttons_home_title))
+        Hint(stringResource(R.string.buttons_home_hint))
         Spacer(Modifier.height(12.dp))
         val home = ui.home
         val wide = ui.wide
         HomePreview(UiConfig.homeRows(home) { it in wide }.map { row -> row.map { buttonLabel(it, byPkg) } }, showSos = vm.draft?.sos?.show != false)
         Spacer(Modifier.height(12.dp))
         SectionCard {
-            if (home.isEmpty()) Hint("Ningún botón: solo sus contactos y el SOS.")
+            if (home.isEmpty()) Hint(stringResource(R.string.buttons_home_empty))
             home.forEachIndexed { i, key ->
                 if (i > 0) HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(buttonLabel(key, byPkg), fontWeight = FontWeight.SemiBold)
                         val missing = key.startsWith("app:") && apps.isNotEmpty() && key.removePrefix("app:") !in byPkg
-                        Hint(if (missing) "Ya no está en su móvil: no sale" else FIXED_HINTS[key] ?: "Abre la app")
+                        Hint(if (missing) stringResource(R.string.buttons_app_missing) else FIXED_HINTS[key] ?: stringResource(R.string.buttons_opens_app))
                         FilterChip(
                             selected = key in wide,
                             onClick = { edit { it.copy(homeWide = home.filter { k -> if (k == key) k !in wide else k in wide }) } },
-                            label = { Text("Fila entera") },
+                            label = { Text(stringResource(R.string.buttons_full_row)) },
                         )
                     }
                     IconButton(onClick = { edit { it.copy(homeButtons = home.move(i, -1)) } }, enabled = i > 0) {
-                        Icon(Icons.Filled.KeyboardArrowUp, "Subir")
+                        Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.buttons_move_up))
                     }
                     IconButton(onClick = { edit { it.copy(homeButtons = home.move(i, 1)) } }, enabled = i < home.lastIndex) {
-                        Icon(Icons.Filled.KeyboardArrowDown, "Bajar")
+                        Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.buttons_move_down))
                     }
                     IconButton(onClick = { edit { it.copy(homeButtons = home - key) } }) {
-                        Icon(Icons.Filled.Close, "Quitar", tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Filled.Close, stringResource(R.string.common_remove), tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -211,29 +216,29 @@ fun ButtonsPage(vm: SeniorViewModel) {
                 OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.Add, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Añadir un botón")
+                    Text(stringResource(R.string.buttons_add))
                 }
-            } else Hint("Como mucho ${UiConfig.MAX_HOME_BUTTONS} botones, para que quepan grandes.")
+            } else Hint(pluralStringResource(R.plurals.buttons_max, UiConfig.MAX_HOME_BUTTONS, UiConfig.MAX_HOME_BUTTONS))
         }
         if ("apps" !in home) {
             Spacer(Modifier.height(8.dp))
-            Hint("Sin «Aplicaciones» no podrá abrir sus apps desde el inicio (salvo las que pongas como botón). El menú de la familia sigue: mantener pulsada la hora.")
+            Hint(stringResource(R.string.buttons_no_apps_hint))
         }
 
         // ---------------------------------------------------------------- SOS
         SosSection(vm)
 
         // ---------------------------------------------------------------- Contacto
-        SectionTitle("Dentro de un contacto")
-        Hint("Lo que sale al tocar a alguien del inicio o de su agenda.")
+        SectionTitle(stringResource(R.string.buttons_contact_title))
+        Hint(stringResource(R.string.buttons_contact_hint))
         Spacer(Modifier.height(12.dp))
         val contact = ui.contact
         SectionCard {
             CONTACT_LABELS.forEach { (key, texts) ->
                 val (title, fixedHint) = texts
                 val hint = when (key) {
-                    "video" -> "Con ${messengerLabel(ui.videoApp, byPkg)}."
-                    "chat" -> "Abre su chat de ${messengerLabel(ui.chatApp, byPkg)} para escribirle."
+                    "video" -> stringResource(R.string.buttons_contact_video_with, messengerLabel(ui.videoApp, byPkg))
+                    "chat" -> stringResource(R.string.buttons_contact_chat_with, messengerLabel(ui.chatApp, byPkg))
                     else -> fixedHint
                 }
                 val on = key in contact
@@ -253,16 +258,16 @@ fun ButtonsPage(vm: SeniorViewModel) {
         }
 
         if ("video" in contact) {
-            SectionTitle("App para las videollamadas")
+            SectionTitle(stringResource(R.string.buttons_video_app_title))
             MessengerChoice(
                 options = messengerOptions(video = true, ui.videoApp, byPkg), selected = ui.videoApp, apps = apps, byPkg = byPkg,
-                labels = mapOf("meet" to "Google Meet (la de Android)"),
+                labels = mapOf("meet" to stringResource(R.string.buttons_meet_label)),
                 onSelect = { v -> edit { it.copy(videoApp = v) } },
                 onOther = { picking = "video" },
             )
         }
         if ("chat" in contact) {
-            SectionTitle("App para enviar mensajes")
+            SectionTitle(stringResource(R.string.buttons_chat_app_title))
             MessengerChoice(
                 options = messengerOptions(video = false, ui.chatApp, byPkg), selected = ui.chatApp, apps = apps, byPkg = byPkg,
                 onSelect = { v -> edit { it.copy(chatApp = v) } },
@@ -270,11 +275,7 @@ fun ButtonsPage(vm: SeniorViewModel) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Hint(
-            "Con WhatsApp, los botones solo salen en quien lo tenga (lo dice su agenda o lo marcas en Contactos). " +
-                "Para que la videollamada empiece directamente, la persona tiene que estar guardada en la agenda de su móvil; " +
-                "si no, se abre su chat y se pulsa la cámara.",
-        )
+        Hint(stringResource(R.string.buttons_whatsapp_hint))
     }
 
     if (adding) AddButtonDialog(
@@ -284,7 +285,7 @@ fun ButtonsPage(vm: SeniorViewModel) {
     )
     picking?.let { what ->
         AppPickerDialog(
-            title = if (what == "video") "Otra app para las videollamadas" else "Otra app para enviar mensajes", apps = apps,
+            title = stringResource(if (what == "video") R.string.buttons_other_video_app else R.string.buttons_other_chat_app), apps = apps,
             onDismiss = { picking = null },
             onPick = { pkg ->
                 picking = null
@@ -308,9 +309,9 @@ private fun HomePreview(rows: List<List<String>>, showSos: Boolean) {
     if (rows.isEmpty() && !showSos) return
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Así se ve en su móvil", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.buttons_preview), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (showSos) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth()) {
-                Text("SOS · mantén pulsado", Modifier.padding(10.dp), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onError)
+                Text(stringResource(R.string.buttons_preview_sos), Modifier.padding(10.dp), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onError)
             }
             rows.forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -350,7 +351,7 @@ private fun MessengerChoice(
             }
             if (onOther != null) {
                 val other = selected !in options
-                FilterChip(selected = other, onClick = onOther, label = { Text(if (other) buttonLabel(selected, byPkg) else "Otra app…") })
+                FilterChip(selected = other, onClick = onOther, label = { Text(if (other) buttonLabel(selected, byPkg) else stringResource(R.string.buttons_other_app)) })
             }
         }
         // Si su móvil ya mandó sus apps, se avisa cuando no tiene la elegida
@@ -358,7 +359,7 @@ private fun MessengerChoice(
             val pkgs = MESSENGER_PACKAGES[selected] ?: listOf(selected.removePrefix("app:"))
             if (pkgs.none { it in byPkg }) {
                 Text(
-                    "No está instalada en su móvil: hasta que la instales, este botón no sale.",
+                    stringResource(R.string.buttons_not_installed),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -370,12 +371,12 @@ private fun MessengerChoice(
 private fun AddButtonDialog(taken: Set<String>, apps: List<AppEntry>, onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     var choosingApp by remember { mutableStateOf(false) }
     if (choosingApp) {
-        AppPickerDialog("Una app de su móvil", apps.filter { "app:${it.pkg}" !in taken }, onDismiss = onDismiss) { onAdd("app:$it") }
+        AppPickerDialog(stringResource(R.string.buttons_app_from_phone), apps.filter { "app:${it.pkg}" !in taken }, onDismiss = onDismiss) { onAdd("app:$it") }
         return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Añadir un botón") },
+        title = { Text(stringResource(R.string.buttons_add)) },
         text = {
             Column {
                 UiConfig.HOME_BUTTONS.filter { it !in taken }.forEach { key ->
@@ -386,13 +387,13 @@ private fun AddButtonDialog(taken: Set<String>, apps: List<AppEntry>, onDismiss:
                     HorizontalDivider()
                 }
                 Column(Modifier.fillMaxWidth().clickable { choosingApp = true }.padding(vertical = 10.dp)) {
-                    Text("Una app de su móvil…", fontWeight = FontWeight.SemiBold)
-                    Hint("WhatsApp, Telegram, la radio… la que más use")
+                    Text(stringResource(R.string.buttons_app_from_phone_more), fontWeight = FontWeight.SemiBold)
+                    Hint(stringResource(R.string.buttons_app_from_phone_hint))
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -401,7 +402,7 @@ private fun AddButtonDialog(taken: Set<String>, apps: List<AppEntry>, onDismiss:
 private fun AppPickerDialog(title: String, apps: List<AppEntry>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val sorted = remember(apps) {
-        apps.sortedWith(compareBy<AppEntry> { POPULAR.indexOf(it.pkg).let { i -> if (i < 0) Int.MAX_VALUE else i } }.thenBy { it.label.lowercase(spanish) })
+        apps.sortedWith(compareBy<AppEntry> { POPULAR.indexOf(it.pkg).let { i -> if (i < 0) Int.MAX_VALUE else i } }.thenBy { it.label.lowercase(Locale.ROOT) })
     }
     val shown = sorted.filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
     AlertDialog(
@@ -410,10 +411,10 @@ private fun AppPickerDialog(title: String, apps: List<AppEntry>, onDismiss: () -
         text = {
             Column {
                 if (apps.isEmpty()) {
-                    Hint("Su móvil aún no ha mandado la lista de sus aplicaciones. Saldrá cuando se conecte.")
+                    Hint(stringResource(R.string.buttons_no_app_list))
                     return@Column
                 }
-                OutlinedTextField(query, { query = it }, label = { Text("Buscar") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.buttons_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(shown, key = { it.pkg }) { app ->
@@ -427,7 +428,7 @@ private fun AppPickerDialog(title: String, apps: List<AppEntry>, onDismiss: () -
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -440,11 +441,11 @@ private fun SosSection(vm: SeniorViewModel) {
     val draft = vm.draft ?: return
     val sos = draft.sos
     fun edit(change: (com.estudiofenix.cerca.data.SosConfig) -> com.estudiofenix.cerca.data.SosConfig) = vm.edit { it.copy(sos = change(it.sos)) }
-    SectionTitle("Botón SOS")
-    Hint("Se mantiene pulsado 2 segundos. Siempre os llega un aviso con su ubicación.")
+    SectionTitle(stringResource(R.string.buttons_sos_title))
+    Hint(stringResource(R.string.buttons_sos_hint))
     outdated(vm, "1.0.8")?.let {
         Spacer(Modifier.height(6.dp))
-        Hint("Su móvil tiene Grandpa $it: hasta la 1.0.8 el SOS siempre llama a su contacto de emergencia y no se puede quitar.")
+        Hint(stringResource(R.string.buttons_sos_outdated, it))
     }
     Spacer(Modifier.height(12.dp))
     SectionCard {
@@ -453,20 +454,20 @@ private fun SosSection(vm: SeniorViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text("Mostrar el botón SOS", style = MaterialTheme.typography.bodyLarge)
-                Hint("Debajo de sus contactos, en rojo.")
+                Text(stringResource(R.string.buttons_sos_show), style = MaterialTheme.typography.bodyLarge)
+                Hint(stringResource(R.string.buttons_sos_show_hint))
             }
             Switch(checked = sos.show, onCheckedChange = null)
         }
         if (sos.show) {
             HorizontalDivider()
-            Text("Al pulsarlo, además de avisaros:", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.buttons_sos_when_pressed), style = MaterialTheme.typography.bodyLarge)
             val contact = draft.sosContact?.name
             listOf(
-                Triple("emergency", "Llamar a emergencias", "Antes cuenta 5 segundos con un botón grande de «Cancelar», por si lo ha pulsado sin querer."),
-                Triple("contact", if (contact != null) "Llamar a $contact" else "Llamar a su contacto de emergencia",
-                    "Su contacto de emergencia se elige en Contactos (el del SOS)."),
-                Triple("none", "No llamar a nadie", "Solo os llega el aviso."),
+                Triple("emergency", stringResource(R.string.buttons_sos_emergency), stringResource(R.string.buttons_sos_emergency_hint)),
+                Triple("contact", if (contact != null) stringResource(R.string.buttons_sos_call_name, contact) else stringResource(R.string.buttons_sos_call_contact),
+                    stringResource(R.string.buttons_sos_contact_hint)),
+                Triple("none", stringResource(R.string.buttons_sos_none), stringResource(R.string.buttons_sos_none_hint)),
             ).forEach { (value, title, desc) ->
                 Row(
                     Modifier.fillMaxWidth().clickable { edit { it.copy(call = value) } }.padding(vertical = 6.dp),
@@ -481,12 +482,19 @@ private fun SosSection(vm: SeniorViewModel) {
                 }
             }
             if (sos.call == "emergency") {
+                // Vacío = el de su país (Ajustes → Móvil → País)
+                val country = Countries.of(vm.draft?.country)
                 OutlinedTextField(
                     value = sos.number,
                     onValueChange = { v -> edit { it.copy(number = v.filter(Char::isDigit).take(15)) } },
-                    label = { Text("Número de emergencias") },
-                    placeholder = { Text("El de su país (112, 911…)") },
-                    supportingText = { Text("Déjalo vacío para el de su país: 112 en Europa, 911 en América.") },
+                    label = { Text(stringResource(R.string.buttons_sos_number)) },
+                    placeholder = { Text(country?.sos ?: "112") },
+                    supportingText = {
+                        Text(
+                            if (country != null) stringResource(R.string.buttons_sos_number_hint_country, country.name(), country.sos)
+                            else stringResource(R.string.buttons_sos_number_hint_none),
+                        )
+                    },
                     singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth(),

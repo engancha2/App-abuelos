@@ -3,12 +3,12 @@ package com.estudiofenix.cerca.home
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.telephony.TelephonyManager
 import android.util.Log
 import com.estudiofenix.cerca.CercaApp
 import com.estudiofenix.cerca.calls.CallManager
 import com.estudiofenix.cerca.data.AlertRequest
 import com.estudiofenix.cerca.data.Api
+import com.estudiofenix.cerca.data.HomeCountry
 import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.data.Sync
 import com.estudiofenix.cerca.location.Locator
@@ -18,17 +18,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object Sos {
-    /** Países donde el número de emergencias es el 911 (en el resto vale el 112, también en casi cualquier móvil GSM). */
-    private val NINE_ONE_ONE = setOf("us", "ca", "mx", "pr", "pa", "cr", "sv", "gt", "hn", "ni", "do", "ar", "py", "uy", "bo", "ec", "pe", "ve")
-
     /** Lo que ha elegido la familia: emergency | contact | none. */
     val action: String get() = Store.config.value.sos.call
 
-    /** El número de emergencias: el que haya puesto la familia o, si no, el de su país (por la tarjeta SIM). */
+    /**
+     * El número de emergencias: el que haya puesto la familia o, si no, el de su país (el elegido en el asistente o,
+     * mientras no haya, el de su SIM). Si no se sabe, el 112: cualquier móvil lo pasa a las emergencias del país.
+     */
     fun emergencyNumber(ctx: Context): String {
         Store.config.value.sos.number.filter { it.isDigit() }.takeIf { it.isNotEmpty() }?.let { return it }
-        val iso = runCatching { ctx.getSystemService(TelephonyManager::class.java)?.simCountryIso?.lowercase() }.getOrNull()
-        return if (iso in NINE_ONE_ONE) "911" else "112"
+        return HomeCountry.current(ctx)?.sos ?: "112"
     }
 
     /**

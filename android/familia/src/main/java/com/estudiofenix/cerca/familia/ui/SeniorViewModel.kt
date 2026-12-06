@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.billingclient.api.Purchase
 import com.estudiofenix.cerca.data.Config
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.data.Billing
 import com.estudiofenix.cerca.familia.data.FamilyApi
 import com.estudiofenix.cerca.familia.data.Plan
@@ -83,7 +85,7 @@ class SeniorViewModel(val seniorId: Long) : ViewModel() {
         if (purchase.purchaseState == Purchase.PurchaseState.PENDING) {
             purchasing = false
             paywall = false
-            toast("El pago está pendiente. La suscripción se activará cuando Google lo confirme.")
+            toast(str(R.string.purchase_pending))
             return
         }
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
@@ -92,7 +94,7 @@ class SeniorViewModel(val seniorId: Long) : ViewModel() {
                 FamilyApi.attachSubscription(seniorId, purchase.purchaseToken)
                 reload()
                 paywall = false
-                toast("¡Suscripción activada! Ya vuelve todo a su móvil")
+                toast(str(R.string.purchase_activated))
             } finally {
                 purchasing = false
             }
@@ -106,7 +108,7 @@ class SeniorViewModel(val seniorId: Long) : ViewModel() {
             try {
                 val bought = Billing.purchases().filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
                 if (bought.isEmpty()) {
-                    toast("No hay ninguna suscripción con la cuenta de Google de este móvil")
+                    toast(str(R.string.purchase_none))
                     return@launch
                 }
                 // La que se compró para esta persona primero; si no, la que haya (p. ej. de alguien que se borró)
@@ -118,7 +120,7 @@ class SeniorViewModel(val seniorId: Long) : ViewModel() {
                         reload()
                         if (premium) {
                             paywall = false
-                            toast("Suscripción recuperada")
+                            toast(str(R.string.purchase_restored))
                             return@launch
                         }
                     } catch (e: CancellationException) {
@@ -127,7 +129,7 @@ class SeniorViewModel(val seniorId: Long) : ViewModel() {
                         lastError = e
                     }
                 }
-                toast(lastError?.let(::friendlyError) ?: "La suscripción de este móvil ya no está activa")
+                toast(lastError?.let(::friendlyError) ?: str(R.string.purchase_inactive))
             } finally {
                 purchasing = false
             }
@@ -198,7 +200,7 @@ class SeniorViewModel(val seniorId: Long) : ViewModel() {
         if (saving) return
         // Lo mismo que rechazaría el servidor, pero dicho antes y con una explicación
         if (cfg.location.mode == "zone" && cfg.location.zones.isEmpty()) {
-            toast("El modo «solo si sale de una zona» necesita al menos una zona: añádela en Ubicación tocando el mapa")
+            toast(str(R.string.save_needs_zone))
             return
         }
         launch {
@@ -210,7 +212,7 @@ class SeniorViewModel(val seniorId: Long) : ViewModel() {
                 val fresh = FamilyApi.senior(seniorId)
                 detail = fresh
                 draft = fresh.config
-                toast(if (fresh.reachable) "Guardado y enviado al móvil" else "Guardado. Le llegará al móvil cuando se conecte")
+                toast(str(if (fresh.reachable) R.string.save_sent else R.string.save_pending))
             } finally {
                 saving = false
             }

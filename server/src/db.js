@@ -140,6 +140,11 @@ export function openDb(dataDir) {
   `);
 
   // Migraciones de columnas en bases de datos ya creadas
+  // Idiomas: el de cada familiar (para sus notificaciones) y los avisos también en inglés (src/i18n.js)
+  const userCols = db.prepare(`PRAGMA table_info(users)`).all().map((c) => c.name);
+  if (!userCols.includes('lang')) db.exec(`ALTER TABLE users ADD COLUMN lang TEXT`);
+  const alertCols = db.prepare(`PRAGMA table_info(alerts)`).all().map((c) => c.name);
+  if (!alertCols.includes('message_en')) db.exec(`ALTER TABLE alerts ADD COLUMN message_en TEXT`);
   const seniorCols = db.prepare(`PRAGMA table_info(seniors)`).all().map((c) => c.name);
   if (!seniorCols.includes('fcm_token')) db.exec(`ALTER TABLE seniors ADD COLUMN fcm_token TEXT`); // para despertar al móvil del mayor
   // Mes gratis: cuándo empezó (al emparejar), si ya se ha avisado de que se acaba (1) o de que se ha acabado (2)
@@ -173,6 +178,7 @@ export function openDb(dataDir) {
 }
 
 export const DEFAULT_CONFIG = Object.freeze({
+  country: '',                  // "ES": lo elige el asistente de Grandpa (o la familia); de él salen el SOS y el prefijo
   contacts: [],                 // [{ id, name, phone, photo, whatsapp }]
   sosContactId: null,
   calls: {

@@ -15,7 +15,7 @@ data class Config(
     val appOrder: List<String> = emptyList(),
     val appFolders: List<AppFolder> = emptyList(),
     // Contactos de su agenda que no salen en «Contactos» (p. ej. los de la operadora, que a veces no se pueden
-    // borrar): sus números, como Phone.matchKey (los 9 últimos dígitos)
+    // borrar): sus números, como Phone.matchKey
     val hiddenContacts: List<String> = emptyList(),
     val ui: UiConfig = UiConfig(),
     val pinHash: String? = null,      // solo llega al móvil de la persona mayor
@@ -24,6 +24,8 @@ data class Config(
     val device: DeviceConfig = DeviceConfig(),
     val quiet: QuietConfig = QuietConfig(),
     val sos: SosConfig = SosConfig(),
+    // Su país ("ES"): lo elige el asistente de Grandpa (viene marcado el de su SIM) o la familia. Vacío = aún no
+    val country: String = "",
 ) {
     val sosContact: Contact? get() = contacts.firstOrNull { it.id == sosContactId } ?: contacts.firstOrNull()
 
@@ -348,11 +350,35 @@ val json = Json {
 }
 
 object Phone {
-    /** Compara por los últimos 9 dígitos: +34 600 11 22 33 == 600112233. */
+    /** Prefijos de país de dos cifras; los de una son el 1 y el 7, y el resto tienen tres (ninguno empieza como otro). */
+    private val TWO_DIGIT_CODES = setOf(
+        "20", "27", "30", "31", "32", "33", "34", "36", "39", "40", "41", "43", "44", "45", "46", "47", "48", "49", "51",
+        "52", "53", "54", "55", "56", "57", "58", "60", "61", "62", "63", "64", "65", "66", "81", "82", "84", "86", "90",
+        "91", "92", "93", "94", "95", "98",
+    )
+
+    /**
+     * La clave para saber si dos teléfonos son el mismo, en cualquier país (igual que phoneKey en el servidor):
+     * sin el prefijo de país (+34, 0052…) ni los ceros de delante, los últimos 9 dígitos. +34 600 11 22 33 == 600112233,
+     * +502 5123 4567 == 5123 4567 (Guatemala, 8 cifras), +44 7911 123456 == 07911 123456 (Reino Unido, con su 0).
+     */
     fun matchKey(number: String?): String? {
-        val digits = number?.filter { it.isDigit() } ?: return null
+        val raw = number?.trim() ?: return null
+        var digits = raw.filter { it.isDigit() }
         if (digits.length < 3) return null
-        return digits.takeLast(9)
+        val intl = if (raw.startsWith("+")) digits else if (digits.startsWith("00")) digits.drop(2) else null
+        if (intl != null) digits = intl.drop(callingCodeLength(intl))
+        // El 0 de delante (el de llamar dentro del país) fuera, pero no en los números cortos (091, 016…)
+        val national = if (digits.length >= 7) digits.trimStart('0') else digits
+        return if (national.length < 3) null else national.takeLast(9)
+    }
+
+    /** Cuántas cifras tiene el prefijo de país al principio de [intl] (un número internacional sin el + ni el 00). */
+    fun callingCodeLength(intl: String): Int = when {
+        intl.isEmpty() -> 0
+        intl[0] == '1' || intl[0] == '7' -> 1
+        intl.take(2) in TWO_DIGIT_CODES -> 2
+        else -> 3
     }
 
     fun dialable(number: String): String = number.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }

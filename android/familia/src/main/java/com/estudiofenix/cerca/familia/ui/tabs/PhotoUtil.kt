@@ -9,6 +9,8 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.media.ExifInterface
 import android.net.Uri
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,14 +32,14 @@ internal suspend fun contactPhotoJpeg(context: Context, uri: Uri, size: Int = 51
             // 1) Solo las medidas, para no cargar en memoria una foto de 50 megapíxeles
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("No se pudo leer la imagen")
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error(str(R.string.photo_read_failed))
 
             // 2) Reducida de golpe (potencias de 2) sin bajar del tamaño final por el lado corto
             var sample = 1
             while (min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= size) sample *= 2
             val src = resolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-            } ?: error("No se pudo leer la imagen")
+            } ?: error(str(R.string.photo_read_failed))
 
             val orientation = runCatching {
                 resolver.openInputStream(uri)?.use {
@@ -61,19 +63,19 @@ internal suspend fun contactPhotoJpeg(context: Context, uri: Uri, size: Int = 51
             src.recycle()
 
             ByteArrayOutputStream().use { bytes ->
-                if (!out.compress(Bitmap.CompressFormat.JPEG, quality, bytes)) error("No se pudo procesar la foto")
+                if (!out.compress(Bitmap.CompressFormat.JPEG, quality, bytes)) error(str(R.string.photo_process_failed))
                 out.recycle()
                 bytes.toByteArray()
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: OutOfMemoryError) {
-            throw IllegalStateException("La foto es demasiado grande")
+            throw IllegalStateException(str(R.string.photo_too_big))
         } catch (e: IllegalStateException) {
             throw e
         } catch (e: Exception) {
             // FileNotFoundException, SecurityException…: que no parezca un fallo de conexión
-            throw IllegalStateException("No se pudo leer la imagen")
+            throw IllegalStateException(str(R.string.photo_read_failed))
         }
     }
 

@@ -38,17 +38,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.estudiofenix.cerca.data.QuietConfig
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.data.CallLogEntry
 import com.estudiofenix.cerca.familia.data.FamilyApi
 import com.estudiofenix.cerca.familia.ui.Hint
 import com.estudiofenix.cerca.familia.ui.SectionCard
 import com.estudiofenix.cerca.familia.ui.SectionTitle
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
+import com.estudiofenix.cerca.familia.ui.clockFmt
 import com.estudiofenix.cerca.familia.ui.timeFmt
 import java.util.Calendar
 
@@ -68,21 +74,29 @@ internal fun outdated(vm: SeniorViewModel, min: String): String? {
 @Composable
 private fun UpdateHint(vm: SeniorViewModel) {
     outdated(vm, "1.0.5")?.let {
-        Hint("Su móvil tiene Grandpa $it: esto le llega desde la 1.0.5. Instálale la nueva desde la página de descargas (se instala encima, sin perder nada).")
+        Hint(stringResource(R.string.calllog_update_hint, it, "1.0.5"))
     }
 }
 
 // ====================================================================== Registro de llamadas
 private val RESULTS = mapOf(
-    "answered" to ("📞" to "Contestada"),
-    "missed" to ("❗" to "Perdida"),
-    "rejected" to ("↩️" to "Rechazada"),
-    "silenced" to ("🔕" to "Silenciada"),
-    "blocked" to ("🚫" to "Bloqueada"),
+    "answered" to ("📞" to R.string.calllog_result_answered),
+    "missed" to ("❗" to R.string.calllog_result_missed),
+    "rejected" to ("↩️" to R.string.calllog_result_rejected),
+    "silenced" to ("🔕" to R.string.calllog_result_silenced),
+    "blocked" to ("🚫" to R.string.calllog_result_blocked),
 )
-private val REASONS = mapOf("blocked_number" to "número bloqueado", "unknown" to "desconocido", "quiet" to "No molestar")
+private val REASONS = mapOf(
+    "blocked_number" to R.string.calllog_reason_blocked,
+    "unknown" to R.string.calllog_reason_unknown,
+    "quiet" to R.string.menu_quiet,
+)
 
-private fun durationLabel(s: Int) = if (s < 60) "$s s" else "${s / 60} min" + if (s % 60 != 0) " ${s % 60} s" else ""
+private fun durationLabel(s: Int) = when {
+    s < 60 -> str(R.string.calllog_duration_s, s)
+    s % 60 != 0 -> str(R.string.calllog_duration_min_s, s / 60, s % 60)
+    else -> str(R.string.calllog_duration_min, s / 60)
+}
 
 /** Su móvil → «Registro de llamadas». Al bloquear o permitir un número se vuelve a pedir, para que salga marcado. */
 @Composable
@@ -107,8 +121,8 @@ fun QuietPage(vm: SeniorViewModel) {
  */
 @Composable
 fun CallLogSection(vm: SeniorViewModel, reload: Int, onChanged: () -> Unit) {
-    SectionTitle("Registro de llamadas")
-    Hint("Las de los últimos 7 días. Las que parecen spam salen marcadas: bloquéalas y no le volverán a sonar.")
+    SectionTitle(stringResource(R.string.menu_call_log))
+    Hint(stringResource(R.string.calllog_hint))
     Spacer(Modifier.height(12.dp))
     if (outdated(vm, "1.0.5") != null) {
         SectionCard { UpdateHint(vm) }
@@ -126,14 +140,14 @@ fun CallLogSection(vm: SeniorViewModel, reload: Int, onChanged: () -> Unit) {
         val list = rows
         when {
             error != null && list == null -> Hint(error!!)
-            list == null -> Hint("Cargando…")
-            list.isEmpty() -> Hint("Aún no hay llamadas. Salen aquí al acabar cada una, también las que su móvil silencia o bloquea.")
+            list == null -> Hint(stringResource(R.string.calllog_loading))
+            list.isEmpty() -> Hint(stringResource(R.string.calllog_empty))
             else -> {
                 // Por número: el mismo pesado llamando tres veces es uno
                 val suspects = list.filter { it.suspect && it.list != "blocked" }.map { it.number.ifEmpty { "oculto" } }.toSet().size
                 if (suspects > 0) {
                     Text(
-                        if (suspects == 1) "⚠️ Un número parece spam o sospechoso" else "⚠️ $suspects números parecen spam o sospechosos",
+                        pluralStringResource(R.plurals.calllog_suspects, suspects, suspects),
                         color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -143,7 +157,7 @@ fun CallLogSection(vm: SeniorViewModel, reload: Int, onChanged: () -> Unit) {
                     CallRow(vm, r, onChanged)
                 }
                 if (!showAll && list.size > shown.size) {
-                    TextButton(onClick = { showAll = true }) { Text("Ver más (${list.size - shown.size})") }
+                    TextButton(onClick = { showAll = true }) { Text(stringResource(R.string.calllog_show_more, list.size - shown.size)) }
                 }
             }
         }
@@ -154,22 +168,25 @@ fun CallLogSection(vm: SeniorViewModel, reload: Int, onChanged: () -> Unit) {
 @Composable
 private fun CallRow(vm: SeniorViewModel, r: CallLogEntry, onChanged: () -> Unit) {
     val ctx = LocalContext.current
-    val (icon, label) = if (r.direction == "out") "↗️" to (if (r.result == "answered") "Llamada suya" else "Llamada suya sin respuesta")
-        else RESULTS[r.result] ?: ("📞" to r.result)
+    val (icon, label) = if (r.direction == "out") {
+        "↗️" to stringResource(if (r.result == "answered") R.string.calllog_outgoing else R.string.calllog_outgoing_unanswered)
+    } else {
+        RESULTS[r.result]?.let { (emoji, res) -> emoji to stringResource(res) } ?: ("📞" to r.result)
+    }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$icon  ", style = MaterialTheme.typography.titleMedium)
             Column(Modifier.weight(1f)) {
-                Text(r.name ?: r.number.ifEmpty { "Número oculto" }, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(r.name ?: r.number.ifEmpty { stringResource(R.string.calllog_hidden_number) }, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 if (r.name != null) Hint(r.number)
             }
             when (r.list) {
-                "blocked" -> Text("Bloqueado", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                "allowed" -> Text("Permitido", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                "blocked" -> Text(stringResource(R.string.calllog_blocked), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                "allowed" -> Text(stringResource(R.string.calllog_allowed), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
         }
         Hint(listOfNotNull(
-            label + (r.reason?.let { " (${REASONS[it] ?: it})" } ?: ""),
+            label + (r.reason?.let { " (${REASONS[it]?.let { res -> stringResource(res) } ?: it})" } ?: ""),
             r.duration?.takeIf { it > 0 }?.let(::durationLabel),
             timeFmt(r.ts),
         ).joinToString(" · "))
@@ -177,10 +194,10 @@ private fun CallRow(vm: SeniorViewModel, r: CallLogEntry, onChanged: () -> Unit)
         if (r.number.isNotEmpty() && r.known != "family") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 fun set(list: String?) = vm.launch { setList(vm, r.number, list); onChanged() }
-                if (r.list == "blocked") OutlinedButton(onClick = { set(null) }) { Text("Desbloquear") }
-                else OutlinedButton(onClick = { set("blocked") }) { Text("🚫 Bloquear") }
-                if (r.list == "allowed") OutlinedButton(onClick = { set(null) }) { Text("Quitar de permitidos") }
-                else if (r.list != "blocked" && r.known == null) OutlinedButton(onClick = { set("allowed") }) { Text("✅ Permitir siempre") }
+                if (r.list == "blocked") OutlinedButton(onClick = { set(null) }) { Text(stringResource(R.string.calllog_unblock)) }
+                else OutlinedButton(onClick = { set("blocked") }) { Text(stringResource(R.string.calllog_block)) }
+                if (r.list == "allowed") OutlinedButton(onClick = { set(null) }) { Text(stringResource(R.string.calllog_remove_allowed)) }
+                else if (r.list != "blocked" && r.known == null) OutlinedButton(onClick = { set("allowed") }) { Text(stringResource(R.string.calllog_allow_always)) }
                 if (r.known == null) {
                     AssistChip(
                         onClick = {
@@ -188,7 +205,7 @@ private fun CallRow(vm: SeniorViewModel, r: CallLogEntry, onChanged: () -> Unit)
                                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(r.number))))
                             }
                         },
-                        label = { Text("¿Quién es?") },
+                        label = { Text(stringResource(R.string.calllog_who_is_it)) },
                     )
                 }
             }
@@ -201,9 +218,9 @@ private suspend fun setList(vm: SeniorViewModel, number: String, list: String?) 
     vm.applySaved { it.copy(calls = it.calls.copy(blockedNumbers = r.blockedNumbers, allowedNumbers = r.allowedNumbers)) }
     vm.toast(
         when (list) {
-            "blocked" -> "Bloqueado: ya no le sonará"
-            "allowed" -> "Permitido: le sonará siempre"
-            else -> "Quitado de la lista"
+            "blocked" -> str(R.string.calllog_blocked_toast)
+            "allowed" -> str(R.string.calllog_allowed_toast)
+            else -> str(R.string.calllog_removed_toast)
         },
     )
 }
@@ -214,13 +231,16 @@ private suspend fun setList(vm: SeniorViewModel, number: String, list: String?) 
 fun NumbersSection(vm: SeniorViewModel, onChanged: () -> Unit) {
     val calls = vm.detail?.config?.calls ?: return
     var number by remember { mutableStateOf("") }
-    SectionTitle("Números bloqueados y permitidos")
-    Hint("Los bloqueados no suenan nunca: se rechazan. Los permitidos suenan siempre, también con «No molestar» y aunque no estén en Contactos (el médico, la farmacia…). Se aplican al momento.")
+    SectionTitle(stringResource(R.string.calls_numbers_title))
+    Hint(stringResource(R.string.calls_numbers_hint))
     Spacer(Modifier.height(12.dp))
     SectionCard {
-        listOf("🚫 Bloqueados" to calls.blockedNumbers, "✅ Permitidos" to calls.allowedNumbers).forEach { (title, list) ->
+        listOf(
+            stringResource(R.string.calls_numbers_blocked) to calls.blockedNumbers,
+            stringResource(R.string.calls_numbers_allowed) to calls.allowedNumbers,
+        ).forEach { (title, list) ->
             Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            if (list.isEmpty()) Hint("Ninguno")
+            if (list.isEmpty()) Hint(stringResource(R.string.calls_numbers_none))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 list.forEach { n ->
                     FilterChip(
@@ -233,11 +253,14 @@ fun NumbersSection(vm: SeniorViewModel, onChanged: () -> Unit) {
         }
         OutlinedTextField(
             value = number, onValueChange = { number = it.take(30) }, singleLine = true,
-            label = { Text("Número de teléfono") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.calls_numbers_field)) }, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("blocked" to "Bloquear", "allowed" to "Permitir").forEach { (list, text) ->
+            listOf(
+                "blocked" to stringResource(R.string.calls_numbers_block),
+                "allowed" to stringResource(R.string.calls_numbers_allow),
+            ).forEach { (list, text) ->
                 OutlinedButton(
                     enabled = number.count { it.isDigit() } >= 3,
                     onClick = { vm.launch { setList(vm, number, list); number = ""; onChanged() } },
@@ -248,20 +271,17 @@ fun NumbersSection(vm: SeniorViewModel, onChanged: () -> Unit) {
 }
 
 // ====================================================================== No molestar
-private val DAYS = listOf("L", "M", "X", "J", "V", "S", "D")
-
-private fun clock(ms: Long): String = Calendar.getInstance().apply { timeInMillis = ms }
-    .let { "%02d:%02d".format(it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE)) }
+// Las iniciales de los días (de lunes a domingo) están en strings.xml (quiet_days): cambian con el idioma
 
 internal fun quietLine(q: QuietConfig): String {
     val now = System.currentTimeMillis()
     val manualAlive = q.manual != null && (q.manualUntil == null || q.manualUntil!! > now)
     if (q.activeAt()) {
-        if (manualAlive) return "🌙 Puesto ahora " + (q.manualUntil?.let { "hasta las ${clock(it)}" } ?: "hasta que lo quites")
-        return "🌙 Puesto ahora, hasta las ${q.to} (horario)"
+        if (manualAlive) return q.manualUntil?.let { str(R.string.quiet_on_until, clockFmt(it)) } ?: str(R.string.quiet_on_until_removed)
+        return str(R.string.quiet_on_schedule, q.to)
     }
-    if (manualAlive && q.manual == "off") return "Quitado esta vez" + (q.manualUntil?.let { " hasta las ${clock(it)}" } ?: "") + ": vuelve con el horario"
-    return if (q.scheduled) "Ahora no. Con horario: de ${q.from} a ${q.to}" else "Ahora no está puesto"
+    if (manualAlive && q.manual == "off") return q.manualUntil?.let { str(R.string.quiet_off_until, clockFmt(it)) } ?: str(R.string.quiet_off)
+    return if (q.scheduled) str(R.string.quiet_scheduled, q.from, q.to) else str(R.string.quiet_off_now)
 }
 
 /** Minutos hasta la próxima vez que el reloj marque [t] ("08:00"). */
@@ -289,30 +309,35 @@ fun QuietSection(vm: SeniorViewModel) {
     fun setNow(manual: String?, minutes: Int?) = vm.launch {
         val r = FamilyApi.setQuiet(vm.seniorId, manual, minutes)
         vm.applySaved { it.copy(quiet = it.quiet.copy(manual = r.quiet.manual, manualUntil = r.quiet.manualUntil)) }
-        vm.toast(if (vm.detail?.reachable == true) "Hecho: ya está en su móvil" else "Hecho. Le llegará al móvil cuando se conecte")
+        vm.toast(str(if (vm.detail?.reachable == true) R.string.quiet_done_sent else R.string.quiet_done_pending))
     }
     var minutes by remember { mutableIntStateOf(60) }
     var from by remember(q.from) { mutableStateOf(q.from) }
     var to by remember(q.to) { mutableStateOf(q.to) }
 
-    SectionTitle("No molestar")
-    Hint("Solo suenan los contactos del inicio y los números permitidos (y quien insiste, si está activado en «Llamadas»). Las demás llamadas entran en silencio y salen en el registro.")
+    SectionTitle(stringResource(R.string.menu_quiet))
+    Hint(stringResource(R.string.quiet_hint))
     Spacer(Modifier.height(12.dp))
     SectionCard {
         Text(quietLine(saved), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(60 to "1 hora", 120 to "2 horas", 240 to "4 horas", 0 to "Hasta que lo quite").forEach { (m, label) ->
+            listOf(
+                60 to pluralStringResource(R.plurals.quiet_hours, 1, 1),
+                120 to pluralStringResource(R.plurals.quiet_hours, 2, 2),
+                240 to pluralStringResource(R.plurals.quiet_hours, 4, 4),
+                0 to stringResource(R.string.quiet_until_removed),
+            ).forEach { (m, label) ->
                 FilterChip(selected = minutes == m, onClick = { minutes = m }, label = { Text(label) })
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { setNow("on", minutes.takeIf { it > 0 }) }) { Text("Activar ahora") }
+            Button(onClick = { setNow("on", minutes.takeIf { it > 0 }) }) { Text(stringResource(R.string.quiet_turn_on_now)) }
             if (saved.activeAt()) {
                 OutlinedButton(onClick = {
                     // Si es por el horario, se salta solo esta vez (hasta la hora de fin); si era a mano, se quita
                     val bySchedule = saved.copy(manual = null).activeAt()
                     if (bySchedule) setNow("off", minutesUntil(saved.to)) else setNow(null, null)
-                }) { Text("Quitar ahora") }
+                }) { Text(stringResource(R.string.quiet_turn_off_now)) }
             }
         }
         HorizontalDivider()
@@ -325,26 +350,27 @@ fun QuietSection(vm: SeniorViewModel) {
             Checkbox(checked = q.scheduled, onCheckedChange = null)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Con horario", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                Hint("Los días marcados, a la misma hora. Si pasa de medianoche, cuenta el día en que empieza. Se guarda con «Guardar».")
+                Text(stringResource(R.string.quiet_schedule), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Hint(stringResource(R.string.quiet_schedule_hint))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                value = from, singleLine = true, label = { Text("Desde") }, modifier = Modifier.weight(1f),
+                value = from, singleLine = true, label = { Text(stringResource(R.string.quiet_from)) }, modifier = Modifier.weight(1f),
                 onValueChange = { v -> from = v.take(5); validTime(from)?.let { t -> change { it.copy(from = t) } } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = validTime(from) == null,
             )
             OutlinedTextField(
-                value = to, singleLine = true, label = { Text("Hasta") }, modifier = Modifier.weight(1f),
+                value = to, singleLine = true, label = { Text(stringResource(R.string.quiet_to)) }, modifier = Modifier.weight(1f),
                 onValueChange = { v -> to = v.take(5); validTime(to)?.let { t -> change { it.copy(to = t) } } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = validTime(to) == null,
             )
         }
+        val days = stringArrayResource(R.array.quiet_days)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DAYS.forEachIndexed { i, d ->
+            days.forEachIndexed { i, d ->
                 val day = i + 1
                 FilterChip(
                     selected = day in q.days,
@@ -354,7 +380,7 @@ fun QuietSection(vm: SeniorViewModel) {
             }
         }
         if (vm.detail?.status?.dndAccess == false) {
-            Hint("Las llamadas se silencian, pero los avisos (WhatsApp…) seguirán sonando: en su móvil falta el «Acceso a No molestar» de Grandpa.")
+            Hint(stringResource(R.string.quiet_no_dnd_access))
         }
         UpdateHint(vm)
     }

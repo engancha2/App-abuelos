@@ -81,6 +81,17 @@ data class LocationPoint(
     val ts: Long,
 )
 
+/** Sus SMS para el titular (server/src/sms.js). [allowed]: su móvil tiene la APK de la web con permiso; null = no lo sabe. */
+@Serializable
+data class SmsInfo(
+    val share: Boolean = false,
+    val allowed: Boolean? = null,
+    val messages: List<SmsMessage> = emptyList(),
+)
+
+@Serializable
+data class SmsMessage(val id: Long, val sender: String, val body: String, val ts: Long)
+
 /**
  * Un trayecto: de un sitio donde se quedó un rato a otro (los parte el servidor, server/src/trips.js).
  * [from] y [to] son la zona de la que sale y a la que llega, si alguna; [path], su camino como [lat, lng].

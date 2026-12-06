@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material3.Icon
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,6 +67,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.estudiofenix.cerca.familia.R
 import com.estudiofenix.cerca.familia.data.FamilyApi
 import com.estudiofenix.cerca.familia.data.SeniorSummary
 import com.estudiofenix.cerca.familia.data.Session
@@ -83,6 +86,8 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    if (picking) ThemePicker { picking = false }
     val context = LocalContext.current
 
     suspend fun load() {
@@ -103,23 +108,28 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Find My Grandpa", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Más opciones") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.seniors_more_options)) }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
-                            text = { Text("Cerrar sesión (${Session.email.orEmpty()})") },
+                            text = { Text(stringResource(R.string.seniors_sign_out, Session.email.orEmpty())) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
                             // Con el token, este móvil deja de recibir los avisos de esta cuenta
                             onClick = { menu = false; scope.launch { FamilyApi.logout(Session.fcmToken) } },
                         )
                         DropdownMenuItem(
-                            text = { Text("Privacidad") },
+                            text = { Text(stringResource(R.string.theme_menu)) },
+                            leadingIcon = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
+                            onClick = { menu = false; picking = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.seniors_privacy)) },
                             leadingIcon = { Icon(Icons.Outlined.PrivacyTip, contentDescription = null) },
                             onClick = { menu = false; openUrl(context, FamilyApi.privacyUrl()) },
                         )
                         DropdownMenuItem(
-                            text = { Text("Borrar mi cuenta", color = MaterialTheme.colorScheme.error) },
+                            text = { Text(stringResource(R.string.seniors_delete_account), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = { Icon(Icons.Outlined.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                             onClick = { menu = false; deleting = true },
                         )
@@ -135,7 +145,7 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
             ExtendedFloatingActionButton(
                 onClick = { adding = true },
                 icon = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
-                text = { Text("Añadir familiar") },
+                text = { Text(stringResource(R.string.seniors_add)) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             )
@@ -149,12 +159,14 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
         ) {
             val list = seniors
             when {
-                list == null && error != null -> EmptyState("No se ha podido cargar", error, "Reintentar") { scope.launch { load() } }
+                list == null && error != null -> EmptyState(
+                    stringResource(R.string.common_load_failed), error, stringResource(R.string.common_retry),
+                ) { scope.launch { load() } }
                 list == null -> Loading()
                 list.isEmpty() -> EmptyState(
-                    "👵👴  Añade a tu familiar",
-                    "Después instala Grandpa en su móvil y conéctalo con el código que te daremos.",
-                    "Añadir familiar",
+                    stringResource(R.string.seniors_empty_title),
+                    stringResource(R.string.seniors_empty_body),
+                    stringResource(R.string.seniors_add),
                 ) { adding = true }
                 else -> LazyColumn(
                     contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
@@ -162,7 +174,7 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
                 ) {
                     // Si cuida de varios: dónde está cada uno, de un vistazo (tocar a uno abre su ficha)
                     if (list.any { it.lastLocation != null }) item(key = "mapa") {
-                        Text(if (list.size > 1) "Dónde está cada uno" else "Dónde está", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(if (list.size > 1) R.string.seniors_where_each else R.string.seniors_where_one), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
                         FamilyMap(list, onOpen = { id -> onOpen(id, "mapa") }, Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(24.dp)))
                     }
@@ -234,9 +246,11 @@ private fun SeniorCard(s: SeniorSummary, onClick: () -> Unit) {
                 val status = s.status
                 Text(
                     when {
-                        !s.paired -> "Móvil sin conectar"
-                        s.online -> "Conectado" + (status?.battery?.let { " · 🔋 $it %" + if (status.charging) " ⚡" else "" } ?: "")
-                        else -> "Visto ${ago(s.lastSeen)}" + (status?.battery?.let { " · 🔋 $it %" } ?: "")
+                        !s.paired -> stringResource(R.string.seniors_not_connected)
+                        s.online -> stringResource(R.string.common_connected) +
+                            (status?.battery?.let { " · 🔋 " + stringResource(R.string.common_percent, it) + if (status.charging) " ⚡" else "" } ?: "")
+                        else -> stringResource(R.string.common_last_seen, ago(s.lastSeen)) +
+                            (status?.battery?.let { " · 🔋 " + stringResource(R.string.common_percent, it) } ?: "")
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if ((status?.battery ?: 100) <= 20 && status?.charging != true) FamiliaColors.danger
@@ -261,14 +275,13 @@ private fun DeleteAccountDialog(onDismiss: () -> Unit, onDeleted: (mustCancelSub
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Borrar mi cuenta") },
+        title = { Text(stringResource(R.string.seniors_delete_account)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Se borra tu cuenta y, de las personas que creaste, las que no tengan más familia en la app, con todos sus datos " +
-                    "(su móvil se desconecta). Las que sí tengan, pasan a esa familia. No se puede deshacer.")
-                Text("Si pagas una suscripción, cancélala en Google Play: borrar la cuenta no la cancela.", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.seniors_delete_body))
+                Text(stringResource(R.string.seniors_delete_subscription), fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
-                    password, { password = it; error = null }, label = { Text("Tu contraseña") }, singleLine = true,
+                    password, { password = it; error = null }, label = { Text(stringResource(R.string.seniors_your_password)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     isError = error != null, supportingText = { error?.let { Text(it) } },
@@ -291,9 +304,9 @@ private fun DeleteAccountDialog(onDismiss: () -> Unit, onDeleted: (mustCancelSub
                         }
                     }
                 },
-            ) { Text("Borrar para siempre", color = MaterialTheme.colorScheme.error) }
+            ) { Text(stringResource(R.string.seniors_delete_forever), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -307,11 +320,11 @@ private fun AddSeniorDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Añadir familiar") },
+        title = { Text(stringResource(R.string.seniors_add)) },
         text = {
-            OutlinedTextField(name, { name = it }, label = { Text("Nombre (p. ej. Abuela Rosa)") }, singleLine = true)
+            OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.seniors_name_hint)) }, singleLine = true)
         },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onAdd(name) }) { Text("Añadir") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onAdd(name) }) { Text(stringResource(R.string.common_add)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }

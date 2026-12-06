@@ -19,10 +19,12 @@ import { findTrips } from './trips.js';
 import { latestApks } from './apkinfo.js';
 import {
   now, sha256, randomToken, hashPassword, verifyPassword, parseCookies, haversineMeters, sanitizeConfig, phoneKey,
-  sanitizePhoneBook, versionAtLeast, sanitizeNumbers, sanitizeUi, sanitizeSos,
+  sanitizePhoneBook, versionAtLeast, sanitizeNumbers, sanitizeUi, sanitizeSos, callingCodeOf,
 } from './util.js';
+import { COUNTRIES, countryCode, dialCodeOf } from './countries.js';
 
 import { createIcons } from './icons.js';
+import { langOf, errorText, alertTitle, alertTexts, callHint, ringtonesIn } from './i18n.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -61,6 +63,10 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   webpush.setVapidDetails(env.vapidSubject, vapidKeys.publicKey, vapidKeys.privateKey);
 
   const app = Fastify({ logger, trustProxy: true, bodyLimit: 1024 * 1024 });
+  // Los errores ({ error: '…' }) salen en el idioma de quien pregunta (su app o su navegador): src/i18n.js
+  app.addHook('preSerialization', async (req, reply, payload) =>
+    payload && typeof payload === 'object' && typeof payload.error === 'string'
+      ? { ...payload, error: errorText(payload.error, langOf(req)) } : payload);
   // Firebase Cloud Messaging: avisos a la app de la familia y "despertar" al móvil del mayor (los tests pasan uno falso)
   const googleCredentials = (fcm && play) ? null : loadFcmCredentials(dataDir);
   const push = fcm ?? createFcm({ credentials: googleCredentials, log: app.log });
@@ -77,12 +83,12 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   // ---------- Helpers ----------
   const q = {
     userByEmail: db.prepare(`SELECT * FROM users WHERE email = ?`),
-    userBySession: db.prepare(`SELECT u.id, u.email, u.name, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`),
+    userBySession: db.prepare(`SELECT u.id, u.email, u.name, u.lang, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`),
     seniorByDevice: db.prepare(`SELECT * FROM seniors WHERE device_token_hash = ?`),
     seniorForUser: db.prepare(`SELECT s.*, m.role FROM seniors s JOIN members m ON m.senior_id = s.id WHERE s.id = ? AND m.user_id = ?`),
     membersOf: db.prepare(`SELECT u.id, u.email, u.name, m.role FROM members m JOIN users u ON u.id = m.user_id WHERE m.senior_id = ?`),
     insertLocation: db.prepare(`INSERT INTO locations(senior_id, lat, lng, accuracy, battery, source, ts) VALUES (?,?,?,?,?,?,?)`),
-    insertAlert: db.prepare(`INSERT INTO alerts(senior_id, type, message, lat, lng, ts) VALUES (?,?,?,?,?,?)`),
+    insertAlert: db.prepare(`INSERT INTO alerts(senior_id, type, message, message_en, lat, lng, ts) VALUES (?,?,?,?,?,?,?)`),
     touch: db.prepare(`UPDATE seniors SET last_seen = ?, offline_alerted = 0 WHERE id = ?`),
   };
 
@@ -122,6 +128,11 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     // Sesión deslizante: quien usa la app a menudo no tiene que volver a entrar nunca
     if (expiresAt - now() < (SESSION_DAYS / 2) * 86400_000) {
       db.prepare(`UPDATE sessions SET expires_at = ? WHERE token_hash = ?`).run(now() + SESSION_DAYS * 86400_000, sha256(token));
+    }
+    // Su idioma (el de su app o su navegador), para mandarle las notificaciones en él
+    if (req.headers['accept-language']) {
+      const lang = langOf(req);
+      if (lang !== user.lang) { db.prepare(`UPDATE users SET lang = ? WHERE id = ?`).run(lang, user.id); user.lang = lang; }
     }
     return user;
   }
@@ -176,23 +187,27 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     return result === 'ok';
   }
 
-  async function notifyMembers(seniorId, title, body, data = {}) {
-    const subs = db.prepare(`SELECT p.* FROM push_subs p JOIN members m ON m.user_id = p.user_id WHERE m.senior_id = ?`).all(seniorId);
-    const tokens = db.prepare(`SELECT f.token FROM fcm_tokens f JOIN members m ON m.user_id = f.user_id WHERE m.senior_id = ?`).all(seniorId);
+  // ownersOnly: solo a quien lo dio de alta (p. ej. sus SMS, con códigos del banco)
+  /** [title] y [body]: un texto, o uno por idioma ({ es, en }): a cada familiar le llega en el suyo. */
+  async function notifyMembers(seniorId, title, body, data = {}, { ownersOnly = false } = {}) {
+    const role = ownersOnly ? ` AND m.role = 'owner'` : '';
+    const inLang = (text, lang) => (typeof text === 'string' ? text : text[lang ?? 'es'] ?? text.es);
+    const subs = db.prepare(`SELECT p.*, u.lang FROM push_subs p JOIN members m ON m.user_id = p.user_id JOIN users u ON u.id = p.user_id WHERE m.senior_id = ?${role}`).all(seniorId);
+    const tokens = db.prepare(`SELECT f.token, u.lang FROM fcm_tokens f JOIN members m ON m.user_id = f.user_id JOIN users u ON u.id = f.user_id WHERE m.senior_id = ?${role}`).all(seniorId);
     await Promise.all([
       ...subs.map(async (s) => {
         try {
           await webpush.sendNotification({ endpoint: s.endpoint, keys: JSON.parse(s.keys_json) },
-            JSON.stringify({ title, body, data: { seniorId, ...data } }), { TTL: 3600, urgency: 'high' });
+            JSON.stringify({ title: inLang(title, s.lang), body: inLang(body, s.lang), data: { seniorId, ...data } }), { TTL: 3600, urgency: 'high' });
         } catch (err) {
           if (err.statusCode === 404 || err.statusCode === 410) db.prepare(`DELETE FROM push_subs WHERE endpoint = ?`).run(s.endpoint);
           else app.log.warn({ err: err.message }, 'push fallido');
         }
       }),
-      ...tokens.map(async ({ token }) => {
+      ...tokens.map(async ({ token, lang }) => {
         const result = await push.send({
           token,
-          notification: { title, body },
+          notification: { title: inLang(title, lang), body: inLang(body, lang) },
           data: Object.fromEntries(Object.entries({ seniorId, ...data }).map(([k, v]) => [k, String(v)])),
           // Los canales "sos" y "avisos" los crea la app de la familia; el SOS suena aunque esté en silencio
           android: { priority: 'high', notification: { channel_id: data.type === 'sos' ? 'sos' : 'avisos' } },
@@ -202,17 +217,11 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     ]);
   }
 
-  const ALERT_TITLES = {
-    sos: '🆘 SOS', zone_exit: '📍 Ha salido de la zona', zone_enter: '🏠 Ha vuelto a la zona',
-    low_battery: '🔋 Batería baja', offline: '📵 Sin conexión', setup_problem: '⚠️ Revisa el móvil',
-    auto_answer: '📞 Llamada contestada sola',
-    trial_ending: '⏳ Se acaba el mes gratis', trial_ended: '⏳ Mes gratis terminado',
-  };
-
-  function createAlert(senior, type, message, lat = null, lng = null) {
-    const info = q.insertAlert.run(senior.id, type, message, lat, lng, now());
-    notifyMembers(senior.id, `${ALERT_TITLES[type] ?? 'Aviso'} · ${senior.name}`, message, { alertId: Number(info.lastInsertRowid), type })
-      .catch(() => {});
+  /** Un aviso: [texts] es su texto en cada idioma ({ es, en }, de alertTexts en src/i18n.js); se guardan los dos. */
+  function createAlert(senior, type, texts, lat = null, lng = null) {
+    const info = q.insertAlert.run(senior.id, type, texts.es, texts.en ?? null, lat, lng, now());
+    const titles = { es: `${alertTitle(type, 'es')} · ${senior.name}`, en: `${alertTitle(type, 'en')} · ${senior.name}` };
+    notifyMembers(senior.id, titles, texts, { alertId: Number(info.lastInsertRowid), type }).catch(() => {});
     return Number(info.lastInsertRowid);
   }
 
@@ -238,10 +247,11 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   // El panel pide sus archivos con la versión en la dirección (/app.js?v=…): tras cada despliegue, el
   // navegador no puede quedarse con los viejos. El panel abierto la compara (/api/meta) y se recarga solo.
   const publicDir = path.join(__dirname, '..', 'public');
-  const panelVersion = sha256(['app.js', 'styles.css']
+  const panelVersion = sha256(['app.js', 'i18n.js', 'styles.css']
     .map((f) => fs.readFileSync(path.join(publicDir, f), 'utf8')).join('\n')).slice(0, 12);
   const panelHtml = fs.readFileSync(path.join(publicDir, 'panel.html'), 'utf8')
     .replace('href="/styles.css"', `href="/styles.css?v=${panelVersion}"`)
+    .replace('src="/i18n.js"', `src="/i18n.js?v=${panelVersion}"`)
     .replace('src="/app.js"', `src="/app.js?v=${panelVersion}"`);
   app.get('/panel', async (req, reply) => reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(panelHtml));
   // Provisional, mientras las apps no están en Google Play
@@ -271,7 +281,9 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   }));
 
   // Timbres: la lista (para elegir) y cada sonido (para escucharlo y para que el móvil del mayor lo descargue)
-  app.get('/api/ringtones', async () => RINGTONES);
+  // Los países que se pueden elegir: prefijo y número de emergencias (los nombres los pone el idioma de cada uno)
+  app.get('/api/countries', async () => Object.values(COUNTRIES));
+  app.get('/api/ringtones', async (req) => ringtonesIn(RINGTONES, langOf(req)));
   app.get('/ringtones/:file', async (req, reply) => {
     const wav = ringtoneWav(String(req.params.file).replace(/\.wav$/, ''));
     if (!wav) return reply.code(404).send({ error: 'No existe ese timbre' });
@@ -607,6 +619,8 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       stats.set(r.number_key, s);
     }
     const reportsOf = db.prepare(`SELECT COUNT(*) AS n FROM spam_reports WHERE number_key = ? AND senior_id <> ?`);
+    const lang = langOf(req);
+    const home = dialCodeOf(cfg.country) ?? '34';
     const reports = new Map();
     return rows.map((r) => {
       const who = r.number_key ? names.get(r.number_key) : null;
@@ -615,11 +629,12 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       const s = key ? stats.get(key) : null;
       const hints = [];
       if (!who) {
-        if (!key) hints.push('Número oculto');
-        // De momento las apps son para España: otro prefijo internacional es raro en quien llama a una persona mayor
-        if (/^(\+|00)/.test(r.number) && !/^(\+|00)34/.test(r.number)) hints.push('Número extranjero');
-        if (s && s.count >= 3 && !s.answered) hints.push(`Ha llamado ${s.count} veces y no lo ha cogido`);
-        if (key && reports.get(key) > 0) hints.push(`Bloqueado por ${reports.get(key)} ${reports.get(key) === 1 ? 'familia' : 'familias'} más`);
+        if (!key) hints.push(callHint('hidden', null, lang));
+        // Un prefijo de otro país es raro en quien llama a una persona mayor (sin país elegido aún, el de España)
+        const cc = callingCodeOf(r.number);
+        if (cc && cc !== home) hints.push(callHint('foreign', null, lang));
+        if (s && s.count >= 3 && !s.answered) hints.push(callHint('missed', { count: s.count }, lang));
+        if (key && reports.get(key) > 0) hints.push(callHint('reported', { n: reports.get(key) }, lang));
       }
       return {
         id: r.id,
@@ -834,7 +849,9 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   app.get('/api/seniors/:id/alerts', async (req, reply) => {
     const ctx = requireSenior(req, reply);
     if (!ctx) return;
-    return db.prepare(`SELECT * FROM alerts WHERE senior_id = ? ORDER BY ts DESC LIMIT 100`).all(ctx.senior.id);
+    const en = langOf(req) === 'en';
+    return db.prepare(`SELECT * FROM alerts WHERE senior_id = ? ORDER BY ts DESC LIMIT 100`).all(ctx.senior.id)
+      .map(({ message_en: messageEn, ...a }) => (en && messageEn ? { ...a, message: messageEn } : a));
   });
 
   app.post('/api/seniors/:id/alerts/ack', async (req, reply) => {
@@ -1002,6 +1019,19 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     return { ok: true };
   });
 
+  // Su país, desde el asistente de Grandpa (viene marcado el de su SIM). Con ifEmpty, solo si aún no hay ninguno:
+  // así los móviles que ya estaban instalados lo ponen solos, sin pisar el que haya elegido la familia.
+  app.post('/api/device/country', async (req, reply) => {
+    const senior = requireDevice(req, reply);
+    if (!senior) return;
+    const country = countryCode(req.body?.country);
+    if (!country) return reply.code(400).send({ error: 'País no válido' });
+    const cfg = cfgOf(senior);
+    if (cfg.country === country || (req.body?.ifEmpty === true && cfg.country)) return { ok: true, version: senior.config_version, country: cfg.country };
+    cfg.country = country;
+    return { ok: true, version: saveConfig(senior, sanitizeConfig(cfg, DEFAULT_CONFIG), { notifyDevice: false }), country };
+  });
+
   // El mayor marca o desmarca un favorito desde su agenda. Se guarda en la misma lista que edita la familia.
   app.post('/api/device/favorites', async (req, reply) => {
     const senior = requireDevice(req, reply);
@@ -1078,17 +1108,17 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     // Avisos de configuración rota (solo cuando cambia de bien a mal, para no spamear)
     const cfg = deviceConfigOf(senior); // la que de verdad tiene su móvil
     const problems = [];
-    if (!status.isDefaultHome && prev.isDefaultHome !== false) problems.push('ya no es la pantalla de inicio');
-    if (!status.isDefaultDialer && prev.isDefaultDialer !== false) problems.push('ya no es la app de teléfono');
+    if (!status.isDefaultHome && prev.isDefaultHome !== false) problems.push('not_home');
+    if (!status.isDefaultDialer && prev.isDefaultDialer !== false) problems.push('not_dialer');
     if (cfg.location.mode !== 'off' && status.locationPermission !== 'always' && prev.locationPermission === 'always') {
-      problems.push('le falta el permiso de ubicación "Permitir siempre"');
+      problems.push('location_permission');
     }
-    if (cfg.location.mode !== 'off' && !status.locationEnabled && prev.locationEnabled !== false) problems.push('tiene la ubicación desactivada');
-    if (problems.length) createAlert(senior, 'setup_problem', `El móvil ${problems.join(', ')}.`);
+    if (cfg.location.mode !== 'off' && !status.locationEnabled && prev.locationEnabled !== false) problems.push('location_off');
+    if (problems.length) createAlert(senior, 'setup_problem', alertTexts('setup_problem', { problems }));
 
     if (status.battery != null && !status.charging && status.battery <= cfg.alerts.lowBatteryPercent
         && (prev.battery == null || prev.battery > cfg.alerts.lowBatteryPercent)) {
-      createAlert(senior, 'low_battery', `Le queda un ${status.battery}% de batería.`);
+      createAlert(senior, 'low_battery', alertTexts('low_battery', { battery: status.battery }));
     }
 
     // Su móvil ha cambiado de versión (se ha actualizado): que pida otra vez la configuración entera. Cada
@@ -1170,16 +1200,15 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     switch (type) {
       case 'sos': {
         // Grandpa 1.0.8+ dice a quién está llamando
-        const n = String(req.body?.number ?? '').replace(/\D/g, '').slice(0, 15);
-        const calling = req.body?.call === 'emergency' ? ` y su móvil está llamando a emergencias${n ? ` (${n})` : ''}`
-          : req.body?.call === 'contact' ? ' y su móvil está llamando a su contacto de emergencia' : '';
-        message = `${senior.name} ha pulsado el botón SOS${calling}.`;
+        const number = String(req.body?.number ?? '').replace(/\D/g, '').slice(0, 15);
+        const key = req.body?.call === 'emergency' ? 'sos_emergency' : req.body?.call === 'contact' ? 'sos_contact' : 'sos';
+        message = alertTexts(key, { name: senior.name, number });
         break;
       }
-      case 'zone_exit': message = `${senior.name} ha salido de "${String(zoneName ?? 'la zona').slice(0, 40)}".`; break;
-      case 'zone_enter': message = `${senior.name} ha vuelto a "${String(zoneName ?? 'la zona').slice(0, 40)}".`; break;
+      case 'zone_exit': message = alertTexts('zone_exit', { name: senior.name, zone: zoneName != null ? String(zoneName).slice(0, 40) : undefined }); break;
+      case 'zone_enter': message = alertTexts('zone_enter', { name: senior.name, zone: zoneName != null ? String(zoneName).slice(0, 40) : undefined }); break;
       case 'auto_answer':
-        message = `${senior.name} no contestaba: la llamada de ${String(contactName ?? 'un familiar').slice(0, 40)} se ha contestado sola en manos libres.`;
+        message = alertTexts('auto_answer', { name: senior.name, contact: contactName != null ? String(contactName).slice(0, 40) : undefined });
         break;
       default: return reply.code(400).send({ error: 'Tipo de alerta no válido' });
     }
@@ -1235,7 +1264,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       const cfg = cfgOf(s);
       if (s.last_seen && now() - s.last_seen > cfg.alerts.offlineHours * 3600_000 && !deviceSockets.has(s.id)) {
         db.prepare(`UPDATE seniors SET offline_alerted = 1 WHERE id = ?`).run(s.id);
-        createAlert(s, 'offline', `El móvil lleva más de ${cfg.alerts.offlineHours} h sin conectar. Puede estar apagado o sin batería.`);
+        createAlert(s, 'offline', alertTexts('offline', { hours: cfg.alerts.offlineHours }));
       }
     }
   }
@@ -1258,16 +1287,13 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       const plan = planFor(s);
       if (plan.status === 'trial' && s.trial_reminded < 1 && plan.trialEndsAt - now() <= REMIND_DAYS_BEFORE * 86400_000) {
         db.prepare(`UPDATE seniors SET trial_reminded = 1 WHERE id = ?`).run(s.id);
-        createAlert(s, 'trial_ending', `Quedan ${plan.trialDaysLeft} días del mes gratis. Para seguir con las zonas seguras, `
-          + 'el historial de recorridos y el resto, suscríbete desde la app de la familia. El SOS y las llamadas siguen siempre.');
+        createAlert(s, 'trial_ending', alertTexts('trial_ending', { days: plan.trialDaysLeft }));
       } else if (plan.status === 'free' && s.trial_reminded < 2) {
         db.prepare(`UPDATE seniors SET trial_reminded = 2 WHERE id = ?`).run(s.id);
         // Solo al acabar el mes gratis; si deja de pagar una suscripción, ya avisa Google Play
         const everPaid = db.prepare(`SELECT 1 FROM subscriptions WHERE senior_id = ?`).get(s.id);
         if (!everPaid) {
-          createAlert(s, 'trial_ended', 'Se ha acabado el mes gratis. Su móvil sigue funcionando (llamadas, contactos, SOS y '
-            + '«¿dónde está ahora?»), pero las zonas seguras, el historial, contestar sola y los timbres fuertes se han desactivado. '
-            + 'Suscríbete desde la app de la familia para recuperarlos tal y como estaban.');
+          createAlert(s, 'trial_ended', alertTexts('trial_ended'));
         }
       }
     }

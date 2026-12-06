@@ -1,0 +1,750 @@
+<resources>
+    <!-- Comunes -->
+    <string name="common_cancel">Cancelar</string>
+    <string name="common_save">Guardar</string>
+    <string name="common_delete">Borrar</string>
+    <string name="common_remove">Quitar</string>
+    <string name="common_add">Añadir</string>
+    <string name="common_retry">Reintentar</string>
+    <string name="common_back">Volver</string>
+    <string name="common_refresh">Actualizar</string>
+    <string name="common_load_failed">No se ha podido cargar</string>
+    <string name="common_connected">Conectado</string>
+    <string name="common_connected_now">Conectado ahora</string>
+    <string name="common_last_seen">Visto %1$s</string>
+    <string name="common_never">nunca</string>
+    <string name="common_just_now">hace un momento</string>
+    <string name="common_minutes_ago">hace %1$d min</string>
+    <string name="common_hours_ago">hace %1$d h</string>
+    <string name="common_percent">%1$d %%</string>
+    <string name="common_battery">Batería</string>
+    <string name="common_charging">Cargando</string>
+    <string name="common_where_now">¿Dónde está ahora?</string>
+    <string name="common_view_plans">Ver planes</string>
+
+    <!-- Errores -->
+    <string name="error_code">Error %1$d</string>
+    <string name="error_no_connection">No se puede conectar con el servidor. Comprueba la conexión a internet.</string>
+    <string name="error_generic">Algo ha fallado</string>
+
+    <!-- Notificaciones -->
+    <string name="notif_channel_sos">SOS</string>
+    <string name="notif_channel_sos_desc">Cuando tu familiar pulsa el botón SOS</string>
+    <string name="notif_channel_alerts">Avisos</string>
+    <string name="notif_channel_alerts_desc">Salidas de zona, batería baja, móvil sin conexión…</string>
+
+    <!-- Suscripción con Google Play (Billing) -->
+    <string name="billing_per_month">al mes</string>
+    <string name="billing_every_3_months">cada 3 meses</string>
+    <string name="billing_every_6_months">cada 6 meses</string>
+    <string name="billing_per_year">al año</string>
+    <string name="billing_already_owned">Ya tienes esta suscripción. Pulsa «Ya pagué: recuperar compra».</string>
+    <string name="billing_play_unavailable">No se puede conectar con Google Play. Comprueba que este móvil tiene Google Play y conexión.</string>
+    <string name="billing_not_available_yet">Las suscripciones aún no están disponibles. Inténtalo más tarde.</string>
+    <string name="billing_network">No se puede conectar con Google Play. Comprueba la conexión a internet.</string>
+    <string name="billing_unavailable">Google Play no permite pagar en este móvil o con esta cuenta.</string>
+    <string name="billing_item_unavailable">Esta suscripción no está disponible ahora mismo.</string>
+    <string name="billing_failed">No se ha podido completar el pago (%1$d). Inténtalo de nuevo.</string>
+
+    <!-- Mensajes de la ficha de una persona (SeniorViewModel) -->
+    <string name="purchase_pending">El pago está pendiente. La suscripción se activará cuando Google lo confirme.</string>
+    <string name="purchase_activated">¡Suscripción activada! Ya vuelve todo a su móvil</string>
+    <string name="purchase_none">No hay ninguna suscripción con la cuenta de Google de este móvil</string>
+    <string name="purchase_restored">Suscripción recuperada</string>
+    <string name="purchase_inactive">La suscripción de este móvil ya no está activa</string>
+    <string name="save_needs_zone">El modo «solo si sale de una zona» necesita al menos una zona: añádela en Ubicación tocando el mapa</string>
+    <string name="save_sent">Guardado y enviado al móvil</string>
+    <string name="save_pending">Guardado. Le llegará al móvil cuando se conecte</string>
+
+    <!-- Fotos de los contactos -->
+    <string name="photo_read_failed">No se pudo leer la imagen</string>
+    <string name="photo_process_failed">No se pudo procesar la foto</string>
+    <string name="photo_too_big">La foto es demasiado grande</string>
+
+    <!-- Menús «Su móvil» y «Ajustes», y los títulos de sus páginas -->
+    <string name="menu_map">Mapa</string>
+    <string name="menu_alerts">Avisos</string>
+    <string name="menu_their_phone">Su móvil</string>
+    <string name="menu_settings">Ajustes</string>
+    <string name="menu_call_log">Registro de llamadas</string>
+    <string name="menu_contacts">Contactos</string>
+    <string name="menu_apps">Aplicaciones</string>
+    <string name="menu_calls">Llamadas</string>
+    <string name="menu_quiet">No molestar</string>
+    <string name="menu_location">Ubicación y zonas</string>
+    <string name="menu_screen">Pantalla</string>
+    <string name="menu_buttons">Botones</string>
+    <string name="menu_connections">Conexiones, volumen y brillo</string>
+    <string name="menu_pin">PIN de ajustes</string>
+    <string name="menu_family">Familiares con acceso</string>
+    <string name="menu_paired">Móvil emparejado</string>
+    <string name="menu_pair">Emparejar su móvil</string>
+    <string name="menu_subscription">Suscripción</string>
+    <string name="menu_name">Nombre</string>
+    <string name="menu_group_on_phone">En su móvil</string>
+    <string name="menu_group_family">Familia y seguridad</string>
+    <string name="menu_group_account">Cuenta</string>
+    <string name="menu_call_log_hint">Quién le llama, las que no coge y las que parecen spam</string>
+    <string name="menu_contacts_line">%1$d en el inicio</string>
+    <string name="menu_contacts_line_book">%1$d en el inicio · %2$d en su agenda</string>
+    <string name="menu_apps_no_list">Aún no ha llegado la lista de su móvil</string>
+    <string name="menu_apps_installed">%1$d instaladas</string>
+    <string name="menu_apps_installed_hidden">%1$d instaladas · %2$d ocultas</string>
+    <string name="menu_not_paired_hint">Instala Grandpa en su móvil y conéctalo con un código.</string>
+    <string name="menu_not_paired_yet">Aún sin emparejar</string>
+    <plurals name="menu_zones">
+        <item quantity="one">%1$d zona</item>
+        <item quantity="other">%1$d zonas</item>
+    </plurals>
+    <plurals name="menu_calls_blocked">
+        <item quantity="one">%1$d bloqueado</item>
+        <item quantity="other">%1$d bloqueados</item>
+    </plurals>
+    <string name="menu_screen_font">Letra al %1$d %%</string>
+    <string name="menu_screen_font_contrast">Letra al %1$d %% · alto contraste</string>
+    <string name="menu_device_location">ubicación siempre encendida</string>
+    <string name="menu_device_volume">volumen al máximo</string>
+    <string name="menu_device_brightness">brillo al %1$d %%</string>
+    <string name="menu_device_none">No se toca nada</string>
+    <string name="menu_alerts_line">Batería por debajo del %1$d %% · %2$d h sin conectar</string>
+    <string name="menu_family_only_you">Solo tú</string>
+    <plurals name="menu_family_people">
+        <item quantity="one">%1$d persona</item>
+        <item quantity="other">%1$d personas</item>
+    </plurals>
+    <string name="menu_pin_set">Puesto</string>
+    <string name="menu_pin_none">Sin PIN: cualquiera puede salir de Grandpa</string>
+    <string name="menu_name_owner">%1$s · o eliminarlo de la app</string>
+    <string name="menu_plan_active">Activa</string>
+    <string name="menu_plan_cancelled">Cancelada: sigue hasta que acabe</string>
+    <string name="menu_plan_trial_not_started">Mes gratis: empieza al conectar su móvil</string>
+    <plurals name="menu_plan_trial_days">
+        <item quantity="one">Mes gratis: queda %1$d día</item>
+        <item quantity="other">Mes gratis: quedan %1$d días</item>
+    </plurals>
+
+    <!-- Lo que se ve de su móvil (pastillas de estado) -->
+    <string name="status_not_home">No es la pantalla de inicio</string>
+    <string name="status_home_ok">Pantalla de inicio ✓</string>
+    <string name="status_not_dialer">No es la app de teléfono</string>
+    <string name="status_dialer_ok">App de teléfono ✓</string>
+    <string name="status_airplane">✈️ Modo avión</string>
+    <string name="status_wifi_on">Wi-Fi ✓</string>
+    <string name="status_wifi_off">Wi-Fi apagado</string>
+    <string name="status_data_on">Datos ✓</string>
+    <string name="status_data_off">Datos apagados</string>
+    <string name="status_location_ok">Ubicación ✓</string>
+    <string name="status_location_problem">Problema con la ubicación</string>
+    <string name="status_nfc_on">NFC ✓</string>
+    <string name="status_nfc_off">NFC apagado</string>
+    <string name="status_quiet">🌙 No molestar</string>
+
+    <!-- Modos de ubicación (los mismos que en el panel) -->
+    <string name="location_mode_continuous">Continua (cada %1$d s)</string>
+    <string name="location_mode_interval">Cada %1$d min</string>
+    <string name="location_mode_zone">Solo si sale de una zona</string>
+    <string name="location_mode_off">Desactivada</string>
+
+    <!-- Filtro de llamadas entrantes -->
+    <string name="calls_filter_all">Todo el mundo</string>
+    <string name="calls_filter_all_desc">Suenan todas las llamadas, como en un móvil normal.</string>
+    <string name="calls_filter_silence">Desconocidos en silencio</string>
+    <string name="calls_filter_silence_desc">Las llamadas de números que no están en Contactos entran sin sonar. Quedan en el registro.</string>
+    <string name="calls_filter_block">Solo contactos</string>
+    <string name="calls_filter_block_desc">Se rechazan las llamadas de números desconocidos. La mejor protección contra estafas telefónicas.</string>
+
+    <!-- La compra: el botón de recuperarla (lo nombra también billing_already_owned) -->
+    <string name="paywall_restore">Ya pagué: recuperar compra</string>
+
+    <!-- Entrar o crear la cuenta -->
+    <string name="login_intro_register">Crea tu cuenta para cuidar del móvil de tu familiar.</string>
+    <string name="login_intro_login">Entra con tu cuenta.</string>
+    <string name="login_your_name">Tu nombre</string>
+    <string name="login_email">Email</string>
+    <string name="login_password">Contraseña</string>
+    <string name="login_password_min">Mínimo 8 caracteres</string>
+    <string name="login_create_account">Crear cuenta</string>
+    <string name="login_sign_in">Entrar</string>
+    <string name="login_have_account">Ya tengo cuenta</string>
+    <string name="login_create_an_account">Crear una cuenta</string>
+    <string name="login_privacy_accept">Al crear la cuenta aceptas la política de privacidad.</string>
+    <string name="login_privacy_policy">Política de privacidad</string>
+
+    <!-- Inicio: las personas que cuida esta cuenta -->
+    <string name="seniors_more_options">Más opciones</string>
+    <string name="seniors_sign_out">Cerrar sesión (%1$s)</string>
+    <string name="seniors_privacy">Privacidad</string>
+    <string name="seniors_delete_account">Borrar mi cuenta</string>
+    <string name="seniors_add">Añadir familiar</string>
+    <string name="seniors_empty_title">"👵👴  Añade a tu familiar"</string>
+    <string name="seniors_empty_body">Después instala Grandpa en su móvil y conéctalo con el código que te daremos.</string>
+    <string name="seniors_where_each">Dónde está cada uno</string>
+    <string name="seniors_where_one">Dónde está</string>
+    <string name="seniors_not_connected">Móvil sin conectar</string>
+    <string name="seniors_delete_body">Se borra tu cuenta y, de las personas que creaste, las que no tengan más familia en la app, con todos sus datos (su móvil se desconecta). Las que sí tengan, pasan a esa familia. No se puede deshacer.</string>
+    <string name="seniors_delete_subscription">Si pagas una suscripción, cancélala en Google Play: borrar la cuenta no la cancela.</string>
+    <string name="seniors_your_password">Tu contraseña</string>
+    <string name="seniors_delete_forever">Borrar para siempre</string>
+    <string name="seniors_name_hint">Nombre (p. ej. Abuela Rosa)</string>
+
+    <!-- Ficha de una persona -->
+    <string name="senior_unsaved_title">Tienes cambios sin guardar</string>
+    <string name="senior_unsaved_body">Si sales ahora, no llegarán a su móvil.</string>
+    <string name="senior_leave_without_saving">Salir sin guardar</string>
+    <string name="senior_not_paired">Móvil sin emparejar</string>
+    <string name="senior_unsaved">Sin guardar</string>
+    <string name="senior_discard">Descartar</string>
+    <string name="senior_save_send">Guardar y enviar</string>
+
+    <!-- Suscripción y planes -->
+    <string name="paywall_feature_zones">Zonas seguras: aviso al momento si sale de casa o del barrio</string>
+    <string name="paywall_feature_history">Historial de recorridos: por dónde ha ido</string>
+    <string name="paywall_feature_auto_answer">Contestar sola: si no llega al teléfono, se contesta en manos libres</string>
+    <string name="paywall_feature_ringtones">Timbres fuertes y siempre a todo volumen</string>
+    <string name="paywall_trial_over">Se ha acabado el mes gratis: las zonas seguras, el historial, contestar sola y los timbres fuertes están desactivados.</string>
+    <plurals name="paywall_trial_days_left">
+        <item quantity="one">Queda %1$d día del mes gratis.</item>
+        <item quantity="other">Quedan %1$d días del mes gratis.</item>
+    </plurals>
+    <string name="paywall_subscribe">Suscribirme</string>
+    <string name="paywall_active">✅ Suscripción activa</string>
+    <string name="paywall_renews_on">Se renueva sola el %1$s.</string>
+    <string name="paywall_cancelled_until">Cancelada: sigue activa hasta el %1$s.</string>
+    <string name="paywall_one_pays">La paga una persona y vale para toda la familia.</string>
+    <string name="paywall_manage_play">Gestionar en Google Play</string>
+    <string name="paywall_free_month">🎁 Mes gratis</string>
+    <string name="paywall_trial_not_started">Empieza al conectar su móvil. Sin tarjeta: al acabar decides si te suscribes.</string>
+    <plurals name="paywall_free_month_left">
+        <item quantity="one">🎁 Mes gratis: queda %1$d día</item>
+        <item quantity="other">🎁 Mes gratis: quedan %1$d días</item>
+    </plurals>
+    <string name="paywall_trial_until">Hasta el %1$s. Sin tarjeta: al acabar decides si te suscribes.</string>
+    <string name="paywall_none">Sin suscripción</string>
+    <string name="paywall_none_hint">Su móvil sigue funcionando: llamadas, contactos, SOS y «¿dónde está ahora?».</string>
+    <string name="paywall_title">Cuida de %1$s con todo</string>
+    <string name="paywall_your_relative">tu familiar</string>
+    <string name="paywall_one_for_all">Una sola suscripción vale para toda la familia de %1$s, también en el panel web. Sin suscripción, su móvil sigue funcionando: llamadas, contactos, SOS y «¿dónde está ahora?».</string>
+    <string name="paywall_this_person">esta persona</string>
+    <string name="paywall_saving">ahorras un %1$d %%</string>
+    <string name="paywall_checking">Comprobando el pago…</string>
+    <string name="paywall_terms">Se cobra en tu cuenta de Google Play y se renueva sola hasta que la canceles. Puedes cancelarla cuando quieras en Google Play → Pagos y suscripciones.</string>
+
+    <!-- Avisos -->
+    <string name="alerts_kind_sos">SOS</string>
+    <string name="alerts_kind_zone_exit">Ha salido de la zona</string>
+    <string name="alerts_kind_zone_enter">Ha vuelto a la zona</string>
+    <string name="alerts_kind_low_battery">Batería baja</string>
+    <string name="alerts_kind_offline">Sin conexión</string>
+    <string name="alerts_kind_setup_problem">Revisa el móvil</string>
+    <string name="alerts_kind_auto_answer">Llamada contestada sola</string>
+    <string name="alerts_kind_trial_ending">Se acaba el mes gratis</string>
+    <string name="alerts_kind_trial_ended">Mes gratis terminado</string>
+    <string name="alerts_kind_other">Aviso</string>
+    <string name="alerts_clear_title">¿Borrar los avisos vistos?</string>
+    <plurals name="alerts_clear_body">
+        <item quantity="one">Se borra el aviso que ya habéis visto, para toda la familia. No se puede deshacer.</item>
+        <item quantity="other">Se borran los %1$d avisos que ya habéis visto, para toda la familia. No se puede deshacer.</item>
+    </plurals>
+    <string name="alerts_load_failed">No se han podido cargar los avisos</string>
+    <string name="alerts_empty_title">Sin avisos. ¡Todo tranquilo!</string>
+    <string name="alerts_empty_body">Aquí aparecerán los SOS, las salidas de zona, la batería baja…</string>
+    <string name="alerts_mark_all_seen">"✓  Marcar todo como visto"</string>
+    <string name="alerts_clear_seen">"🗑  Borrar los vistos (%1$d)"</string>
+    <string name="alerts_no_maps_app">No hay ninguna app para ver mapas en este móvil</string>
+    <string name="alerts_view_on_map">"📍  Ver en el mapa"</string>
+    <string name="alerts_new">Nuevo</string>
+
+    <!-- Ajustes → Botones: los botones del inicio -->
+    <string name="buttons_label_phone">Teléfono</string>
+    <string name="buttons_label_sms">Mensajes</string>
+    <string name="buttons_hint_phone">El teclado para marcar un número</string>
+    <string name="buttons_hint_contacts">La agenda completa de su móvil</string>
+    <string name="buttons_hint_apps">Todas sus aplicaciones (las que no hayáis ocultado)</string>
+    <string name="buttons_hint_sms">Los SMS, con la app de mensajes de su móvil</string>
+    <string name="buttons_line_none">ninguno</string>
+    <string name="buttons_line_home">Inicio: %1$s</string>
+    <string name="buttons_line_video">Videollamadas con %1$s</string>
+    <string name="buttons_outdated">Su móvil tiene Grandpa %1$s: estos botones le llegan desde la %2$s. Instálale la nueva desde la página de descargas (se instala encima, sin perder nada). Hasta entonces, «Mensajes» y «Contactos» sí le cambian.</string>
+    <string name="buttons_home_title">Pantalla de inicio</string>
+    <string name="buttons_home_hint">Los botones de abajo, en este orden. Abajo del todo es donde mejor llega el dedo: pon ahí lo que más usa. Cada uno puede ocupar toda la fila (más grande, más fácil de leer) o ir de dos en dos.</string>
+    <string name="buttons_home_empty">Ningún botón: solo sus contactos y el SOS.</string>
+    <string name="buttons_app_missing">Ya no está en su móvil: no sale</string>
+    <string name="buttons_opens_app">Abre la app</string>
+    <string name="buttons_full_row">Fila entera</string>
+    <string name="buttons_move_up">Subir</string>
+    <string name="buttons_move_down">Bajar</string>
+    <string name="buttons_add">Añadir un botón</string>
+    <plurals name="buttons_max">
+        <item quantity="one">Como mucho %1$d botón, para que quepa grande.</item>
+        <item quantity="other">Como mucho %1$d botones, para que quepan grandes.</item>
+    </plurals>
+    <string name="buttons_no_apps_hint">Sin «Aplicaciones» no podrá abrir sus apps desde el inicio (salvo las que pongas como botón). El menú de la familia sigue: mantener pulsada la hora.</string>
+    <string name="buttons_preview">Así se ve en su móvil</string>
+    <string name="buttons_preview_sos">SOS · mantén pulsado</string>
+
+    <!-- Ajustes → Botones: dentro de un contacto -->
+    <string name="buttons_contact_title">Dentro de un contacto</string>
+    <string name="buttons_contact_hint">Lo que sale al tocar a alguien del inicio o de su agenda.</string>
+    <string name="buttons_contact_call">Llamar</string>
+    <string name="buttons_contact_call_hint">El botón grande y verde.</string>
+    <string name="buttons_contact_video">Videollamada</string>
+    <string name="buttons_contact_chat">Enviar mensaje</string>
+    <string name="buttons_contact_sms">SMS</string>
+    <string name="buttons_contact_sms_hint">Con la app de mensajes de su móvil.</string>
+    <string name="buttons_contact_back_hint">Sin él, para salir tiene que usar el botón o el gesto de «atrás» de su móvil.</string>
+    <string name="buttons_contact_video_with">Con %1$s.</string>
+    <string name="buttons_contact_chat_with">Abre su chat de %1$s para escribirle.</string>
+    <string name="buttons_video_app_title">App para las videollamadas</string>
+    <string name="buttons_chat_app_title">App para enviar mensajes</string>
+    <string name="buttons_meet_label">Google Meet (la de Android)</string>
+    <string name="buttons_whatsapp_hint">Con WhatsApp, los botones solo salen en quien lo tenga (lo dice su agenda o lo marcas en Contactos). Para que la videollamada empiece directamente, la persona tiene que estar guardada en la agenda de su móvil; si no, se abre su chat y se pulsa la cámara.</string>
+    <string name="buttons_other_video_app">Otra app para las videollamadas</string>
+    <string name="buttons_other_chat_app">Otra app para enviar mensajes</string>
+    <string name="buttons_other_app">Otra app…</string>
+    <string name="buttons_not_installed">No está instalada en su móvil: hasta que la instales, este botón no sale.</string>
+    <string name="buttons_app_from_phone">Una app de su móvil</string>
+    <string name="buttons_app_from_phone_more">Una app de su móvil…</string>
+    <string name="buttons_app_from_phone_hint">WhatsApp, Telegram, la radio… la que más use</string>
+    <string name="buttons_no_app_list">Su móvil aún no ha mandado la lista de sus aplicaciones. Saldrá cuando se conecte.</string>
+    <string name="buttons_search">Buscar</string>
+
+    <!-- Ajustes → Botones: el botón SOS -->
+    <string name="buttons_sos_title">Botón SOS</string>
+    <string name="buttons_sos_hint">Se mantiene pulsado 2 segundos. Siempre os llega un aviso con su ubicación.</string>
+    <string name="buttons_sos_outdated">Su móvil tiene Grandpa %1$s: hasta la 1.0.8 el SOS siempre llama a su contacto de emergencia y no se puede quitar.</string>
+    <string name="buttons_sos_show">Mostrar el botón SOS</string>
+    <string name="buttons_sos_show_hint">Debajo de sus contactos, en rojo.</string>
+    <string name="buttons_sos_when_pressed">Al pulsarlo, además de avisaros:</string>
+    <string name="buttons_sos_emergency">Llamar a emergencias</string>
+    <string name="buttons_sos_emergency_hint">Antes cuenta 5 segundos con un botón grande de «Cancelar», por si lo ha pulsado sin querer.</string>
+    <string name="buttons_sos_call_name">Llamar a %1$s</string>
+    <string name="buttons_sos_call_contact">Llamar a su contacto de emergencia</string>
+    <string name="buttons_sos_contact_hint">Su contacto de emergencia se elige en Contactos (el del SOS).</string>
+    <string name="buttons_sos_none">No llamar a nadie</string>
+    <string name="buttons_sos_none_hint">Solo os llega el aviso.</string>
+    <string name="buttons_sos_number">Número de emergencias</string>
+
+    <!-- Su móvil → Aplicaciones -->
+    <string name="apps_hint">Así salen en «Aplicaciones» de su móvil. Mantén pulsada una app y arrástrala para cambiarla de sitio, o suéltala encima de una carpeta para meterla. Tócala para ocultarla, cambiarla de carpeta o desinstalarla. Las que instale más adelante saldrán al final.</string>
+    <string name="apps_empty_title">Todavía sin aplicaciones</string>
+    <string name="apps_empty_body">El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.</string>
+    <string name="apps_folder">Carpeta</string>
+    <string name="apps_show_all">Mostrar todas</string>
+    <string name="apps_search">Buscar una app</string>
+    <string name="apps_clear_search">Borrar la búsqueda</string>
+    <string name="apps_visible_count">%1$d de %2$d visibles</string>
+    <plurals name="apps_folders_count">
+        <item quantity="one">%1$d carpeta</item>
+        <item quantity="other">%1$d carpetas</item>
+    </plurals>
+    <string name="apps_icons_hint">Los iconos llegan con la versión 1.0.8 de Grandpa en su móvil. Mientras, sale la inicial de cada una.</string>
+    <string name="apps_no_match">Ninguna aplicación coincide con «%1$s».</string>
+    <string name="apps_all_hidden">Todas están ocultas: en su móvil, «Aplicaciones» sale vacía.</string>
+    <string name="apps_folder_empty">Vacía: en su móvil no sale</string>
+    <plurals name="apps_count">
+        <item quantity="one">%1$d aplicación</item>
+        <item quantity="other">%1$d aplicaciones</item>
+    </plurals>
+    <string name="apps_rename">Cambiar el nombre</string>
+    <string name="apps_delete_folder_desc">Borrar la carpeta</string>
+    <string name="apps_close_folder">Cerrar la carpeta</string>
+    <string name="apps_folder_drag_hint">Arrastra aplicaciones encima de la carpeta para meterlas.</string>
+    <string name="apps_hidden_title">Ocultas (%1$d)</string>
+    <string name="apps_hidden_hint">No salen en su móvil. Toca una para que vuelva a salir.</string>
+    <string name="apps_show_again">Volver a mostrar en su móvil</string>
+    <string name="apps_move_to">Meter en «%1$s»</string>
+    <string name="apps_move_to_new">Meter en una carpeta nueva…</string>
+    <string name="apps_take_out">Sacar de «%1$s»</string>
+    <string name="apps_hide">Ocultar en su móvil</string>
+    <string name="apps_uninstall_more">Desinstalar de su móvil…</string>
+    <string name="apps_new_folder">Carpeta nueva</string>
+    <string name="apps_folder_name_label">Nombre («Juegos», «Fotos», «Bancos»…)</string>
+    <string name="apps_folder_created">Carpeta creada. Arrastra aplicaciones encima y pulsa «Guardar y enviar».</string>
+    <string name="apps_create">Crear</string>
+    <string name="apps_delete_folder_title">¿Borrar la carpeta «%1$s»?</string>
+    <string name="apps_delete_folder_body">Las aplicaciones de dentro no se borran: vuelven a la lista, donde estaba la carpeta.</string>
+    <string name="apps_delete_folder">Borrar carpeta</string>
+    <string name="apps_uninstall_title">¿Desinstalar «%1$s» de su móvil?</string>
+    <string name="apps_uninstall_body">Android no deja hacerlo sin preguntar: en su móvil saldrá «¿Quieres desinstalar esta aplicación?» y alguien tiene que tocar «Aceptar» (puedes llamarla y decírselo). Si ahora no está conectado, le saldrá en cuanto se conecte.</string>
+    <string name="apps_uninstall">Desinstalar</string>
+    <string name="apps_uninstall_needs_update">Le saldrá la pregunta cuando su móvil tenga la versión nueva de Grandpa.</string>
+    <string name="apps_uninstall_live">En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar».</string>
+    <string name="apps_uninstall_offline">Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte.</string>
+
+    <!-- Contactos del inicio -->
+    <string name="contacts_photo_needs_update">Foto guardada. Le saldrá en su móvil cuando tenga la versión nueva de Grandpa.</string>
+    <string name="contacts_photo_set">Foto puesta en su agenda</string>
+    <string name="contacts_photo_pending">Foto guardada: se le pondrá en cuanto su móvil se conecte</string>
+    <string name="contacts_pick_failed">No se ha podido leer ese contacto</string>
+    <string name="contacts_no_agenda">No hay ninguna agenda de contactos en este móvil</string>
+    <string name="contacts_max">Máximo %1$d contactos</string>
+    <string name="contacts_added_from_book">%1$s ya está en la lista. Ponle una foto con «Foto» y pulsa «Guardar y enviar».</string>
+    <string name="contacts_hint">Aparecen como botones grandes en la pantalla de inicio, en este orden. Máximo %1$d; lo ideal son 4–6.</string>
+    <string name="contacts_empty_title">Aún no hay contactos.</string>
+    <string name="contacts_empty_body">Añade a las personas a las que más llama: hijos, nietos, el médico…</string>
+    <string name="contacts_full">Ya hay %1$d contactos, el máximo. Quita alguno para añadir otro.</string>
+    <string name="contacts_add_button">"＋  Añadir contacto"</string>
+    <string name="contacts_pick_from_mine">Elegir de mi agenda</string>
+    <string name="contacts_hidden_toast">%1$s oculto. Pulsa «Guardar y enviar» para que deje de salirle.</string>
+    <string name="contacts_delete_title">¿Borrar a %1$s de su agenda?</string>
+    <string name="contacts_delete_text">Se borra de la agenda de su móvil (y de su cuenta de Google, si la tiene sincronizada). No se puede deshacer. Si su móvil no está conectado, se borrará en cuanto se conecte.</string>
+    <string name="contacts_delete_needs_update">Se borrará cuando su móvil tenga la versión nueva de Grandpa</string>
+    <string name="contacts_deleted">%1$s borrado de su agenda</string>
+    <string name="contacts_delete_pending">Se borrará de su agenda en cuanto su móvil se conecte</string>
+    <string name="contacts_add">Añadir contacto</string>
+    <string name="contacts_edit_name">Editar a %1$s</string>
+    <string name="contacts_edit">Editar contacto</string>
+    <string name="contacts_remove_title">¿Quitar a %1$s?</string>
+    <string name="contacts_remove_text">Dejará de salir en su pantalla de inicio.</string>
+    <string name="contacts_remove_sos_next">El botón SOS pasará a llamar a %1$s.</string>
+    <string name="contacts_remove_sos_last">Es el contacto del SOS y no queda ningún otro.</string>
+    <string name="contacts_move_up">Subir</string>
+    <string name="contacts_move_down">Bajar</string>
+    <string name="contacts_uploading">Subiendo…</string>
+    <string name="contacts_photo">Foto</string>
+    <string name="contacts_edit_button">Editar</string>
+    <string name="contacts_use_for_sos">Usar para SOS</string>
+
+    <!-- Su agenda (los contactos guardados en su móvil) -->
+    <string name="contacts_book_title">Su agenda</string>
+    <string name="contacts_book_no_permission">Su móvil no deja ver su agenda: falta el permiso de Contactos. En su móvil, toca «Contactos» en el inicio y pulsa «Permitir».</string>
+    <string name="contacts_book_not_yet">Aún no ha llegado. Llega sola en cuanto su móvil se conecte (en unos minutos si está encendido y con internet). Si tarda, en su móvil abre la pantalla de inicio.</string>
+    <string name="contacts_book_empty">En su móvil no hay ningún contacto guardado.</string>
+    <plurals name="contacts_book_hint">
+        <item quantity="one">El %1$d contacto de su móvil (actualizada %2$s). Pasa al inicio a quien más llama, ponle una foto u oculta los que sobran (⋮).</item>
+        <item quantity="other">Los %1$d contactos de su móvil (actualizada %2$s). Pasa al inicio a quien más llama, ponle una foto u oculta los que sobran (⋮).</item>
+    </plurals>
+    <string name="contacts_book_search">Buscar en su agenda</string>
+    <string name="contacts_book_all_done">Todos sus contactos ya están en el inicio o ocultos.</string>
+    <string name="contacts_book_no_match">No hay nadie así en su agenda.</string>
+    <string name="contacts_book_to_home">Al inicio</string>
+    <string name="contacts_book_add_photo">Poner foto</string>
+    <string name="contacts_book_hide">Ocultar en su móvil</string>
+    <string name="contacts_book_delete">Borrar de su agenda…</string>
+    <string name="contacts_book_more">Y %1$d más: búscalos por el nombre.</string>
+    <string name="contacts_book_hidden_title">Ocultos en su móvil (%1$d)</string>
+    <string name="contacts_book_hidden_hint">No le salen en «Contactos». Siguen en su móvil: puedes volver a mostrarlos.</string>
+    <string name="contacts_book_show">Mostrar</string>
+    <string name="contacts_book_has_photo">con foto</string>
+    <string name="contacts_book_more_options">Más opciones de %1$s</string>
+
+    <!-- Formulario de un contacto -->
+    <string name="contacts_form_name">Nombre que verá</string>
+    <string name="contacts_form_name_hint">Corto: «Xavi», «Marta hija» · %1$d/%2$d</string>
+    <plurals name="contacts_form_numbers">
+        <item quantity="one">Tiene %1$d número. ¿Cuál usa?</item>
+        <item quantity="other">Tiene %1$d números. ¿Cuál usa?</item>
+    </plurals>
+    <string name="contacts_form_phone">Teléfono</string>
+    <string name="contacts_form_duplicate">Este número ya está en la lista: %1$s</string>
+    <string name="contacts_form_whatsapp">Tiene WhatsApp</string>
+    <string name="contacts_form_whatsapp_hint">Muestra también un botón para abrir su chat.</string>
+    <string name="contacts_form_save">Guardar contacto</string>
+
+    <!-- Ajustes → Llamadas -->
+    <string name="calls_who_can_call">¿Quién puede llamar?</string>
+    <string name="calls_who_hint">Se aplica a las llamadas entrantes. Los contactos del inicio siempre suenan.</string>
+    <string name="calls_repeated">Dejar pasar si insiste</string>
+    <string name="calls_repeated_hint">Si un número desconocido llama 2 veces en 5 minutos, la segunda suena (por si es una urgencia: médico, hospital, vecino…).</string>
+    <string name="calls_no_answer_title">Si no contesta</string>
+    <string name="calls_auto_answer_text">Por si se cae y no llega al móvil: si alguien de Contactos le llama varias veces seguidas (en 15 minutos) y no contesta, la última se contesta sola con manos libres y el volumen al máximo. Antes suena unos segundos, pita al abrir el micrófono y os llega un aviso.</string>
+    <string name="calls_auto_answer_consent">Actívalo solo con su permiso.</string>
+    <string name="calls_auto_answer_lock_title">Contestar sola</string>
+    <string name="calls_auto_answer_lock_text">Si alguien de Contactos insiste y no contesta, la llamada se contesta sola en manos libres.</string>
+    <string name="calls_ringtone_title">Timbre</string>
+    <string name="calls_ringtone_lock_title">Timbres fuertes</string>
+    <string name="calls_ringtone_lock_text">Timbres que se oyen bien y siempre a todo volumen. Ahora suena el timbre normal de su móvil.</string>
+    <string name="calls_auto_answer_title">Contestar sola en manos libres</string>
+    <string name="calls_auto_answer_never">Nunca (desactivado)</string>
+    <string name="calls_auto_answer_on">A la %1$dª llamada seguida (tras %2$d sin respuesta)</string>
+    <string name="calls_ringtone_play_failed">No se ha podido reproducir el timbre</string>
+    <string name="calls_ringtone_hint">Timbres fuertes y fáciles de oír. Su móvil lo pone como tono de llamada en cuanto recibe el cambio.</string>
+    <string name="calls_ringtone_permission">Falta un permiso en su móvil: menú de la familia → Asistente → «8. Timbre» → activar «Modificar ajustes del sistema».</string>
+    <string name="calls_ringtones_loading">Cargando timbres…</string>
+    <string name="calls_ringtone_stop">■ Parar</string>
+    <string name="calls_ringtone_listen">▶ Escuchar</string>
+    <string name="calls_ring_max">Siempre a todo volumen</string>
+    <string name="calls_ring_max_hint">Su móvil sube el timbre al máximo cada vez que se sincroniza, aunque lo hayan bajado o puesto en silencio.</string>
+    <string name="calls_ring_test_save_first">Guarda antes los cambios: suena el timbre ya guardado</string>
+    <string name="calls_ring_test_ringing">Sonando en su móvil…</string>
+    <string name="calls_ring_test_offline">Su móvil no está conectado ahora mismo</string>
+    <string name="calls_ring_test">"🔔  Hacerlo sonar en su móvil"</string>
+    <string name="calls_ring_test_hint">Suena unos segundos el timbre guardado, para comprobar que lo oye.</string>
+
+    <!-- Números bloqueados y permitidos -->
+    <string name="calls_numbers_title">Números bloqueados y permitidos</string>
+    <string name="calls_numbers_hint">Los bloqueados no suenan nunca: se rechazan. Los permitidos suenan siempre, también con «No molestar» y aunque no estén en Contactos (el médico, la farmacia…). Se aplican al momento.</string>
+    <string name="calls_numbers_blocked">🚫 Bloqueados</string>
+    <string name="calls_numbers_allowed">✅ Permitidos</string>
+    <string name="calls_numbers_none">Ninguno</string>
+    <string name="calls_numbers_field">Número de teléfono</string>
+    <string name="calls_numbers_block">Bloquear</string>
+    <string name="calls_numbers_allow">Permitir</string>
+
+    <!-- Registro de llamadas -->
+    <string name="calllog_update_hint">Su móvil tiene Grandpa %1$s: esto le llega desde la %2$s. Instálale la nueva desde la página de descargas (se instala encima, sin perder nada).</string>
+    <string name="calllog_result_answered">Contestada</string>
+    <string name="calllog_result_missed">Perdida</string>
+    <string name="calllog_result_rejected">Rechazada</string>
+    <string name="calllog_result_silenced">Silenciada</string>
+    <string name="calllog_result_blocked">Bloqueada</string>
+    <string name="calllog_reason_blocked">número bloqueado</string>
+    <string name="calllog_reason_unknown">desconocido</string>
+    <string name="calllog_duration_s">%1$d s</string>
+    <string name="calllog_duration_min">%1$d min</string>
+    <string name="calllog_duration_min_s">%1$d min %2$d s</string>
+    <string name="calllog_hint">Las de los últimos 7 días. Las que parecen spam salen marcadas: bloquéalas y no le volverán a sonar.</string>
+    <string name="calllog_loading">Cargando…</string>
+    <string name="calllog_empty">Aún no hay llamadas. Salen aquí al acabar cada una, también las que su móvil silencia o bloquea.</string>
+    <plurals name="calllog_suspects">
+        <item quantity="one">⚠️ Un número parece spam o sospechoso</item>
+        <item quantity="other">⚠️ %1$d números parecen spam o sospechosos</item>
+    </plurals>
+    <string name="calllog_show_more">Ver más (%1$d)</string>
+    <string name="calllog_outgoing">Llamada suya</string>
+    <string name="calllog_outgoing_unanswered">Llamada suya sin respuesta</string>
+    <string name="calllog_hidden_number">Número oculto</string>
+    <string name="calllog_blocked">Bloqueado</string>
+    <string name="calllog_allowed">Permitido</string>
+    <string name="calllog_unblock">Desbloquear</string>
+    <string name="calllog_block">🚫 Bloquear</string>
+    <string name="calllog_remove_allowed">Quitar de permitidos</string>
+    <string name="calllog_allow_always">✅ Permitir siempre</string>
+    <string name="calllog_who_is_it">¿Quién es?</string>
+    <string name="calllog_blocked_toast">Bloqueado: ya no le sonará</string>
+    <string name="calllog_allowed_toast">Permitido: le sonará siempre</string>
+    <string name="calllog_removed_toast">Quitado de la lista</string>
+
+    <!-- No molestar -->
+    <string name="quiet_on_until">🌙 Puesto ahora hasta las %1$s</string>
+    <string name="quiet_on_until_removed">🌙 Puesto ahora hasta que lo quites</string>
+    <string name="quiet_on_schedule">🌙 Puesto ahora, hasta las %1$s (horario)</string>
+    <string name="quiet_off_until">Quitado esta vez hasta las %1$s: vuelve con el horario</string>
+    <string name="quiet_off">Quitado esta vez: vuelve con el horario</string>
+    <string name="quiet_scheduled">Ahora no. Con horario: de %1$s a %2$s</string>
+    <string name="quiet_off_now">Ahora no está puesto</string>
+    <string name="quiet_done_sent">Hecho: ya está en su móvil</string>
+    <string name="quiet_done_pending">Hecho. Le llegará al móvil cuando se conecte</string>
+    <string name="quiet_hint">Solo suenan los contactos del inicio y los números permitidos (y quien insiste, si está activado en «Llamadas»). Las demás llamadas entran en silencio y salen en el registro.</string>
+    <plurals name="quiet_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <string name="quiet_until_removed">Hasta que lo quite</string>
+    <string name="quiet_turn_on_now">Activar ahora</string>
+    <string name="quiet_turn_off_now">Quitar ahora</string>
+    <string name="quiet_schedule">Con horario</string>
+    <string name="quiet_schedule_hint">Los días marcados, a la misma hora. Si pasa de medianoche, cuenta el día en que empieza. Se guarda con «Guardar».</string>
+    <string name="quiet_from">Desde</string>
+    <string name="quiet_to">Hasta</string>
+    <!-- Iniciales de los días, de lunes a domingo -->
+    <string-array name="quiet_days">
+        <item>L</item>
+        <item>M</item>
+        <item>X</item>
+        <item>J</item>
+        <item>V</item>
+        <item>S</item>
+        <item>D</item>
+    </string-array>
+    <string name="quiet_no_dnd_access">Las llamadas se silencian, pero los avisos (WhatsApp…) seguirán sonando: en su móvil falta el «Acceso a No molestar» de Grandpa.</string>
+
+    <!-- Ajustes → Emparejar su móvil -->
+    <string name="settings_paired_toast">¡Móvil emparejado!</string>
+    <string name="settings_unpaired_toast">Móvil desemparejado</string>
+    <string name="settings_paired_phone">Móvil emparejado</string>
+    <string name="settings_pair_change_hint">Para cambiar de móvil, instala Grandpa en el nuevo y, en el asistente, introduce este código. El actual sigue funcionando hasta entonces.</string>
+    <string name="settings_pair_install">Instala la app %1$s en su móvil y, en el asistente, introduce este código:</string>
+    <string name="settings_pair_waiting">Esperando a que su móvil lo use…</string>
+    <string name="settings_share_code">Compartir el código</string>
+    <string name="settings_share_text">Instala la app Grandpa en el móvil y, en el asistente, introduce este código: %1$s</string>
+    <string name="settings_code_expired">El código ha caducado. Genera otro.</string>
+    <string name="settings_code_expires_in">Caduca en %1$d min</string>
+    <string name="settings_code_expires_at">Caduca a las %1$s</string>
+    <string name="settings_pair_other">Emparejar otro móvil</string>
+    <string name="settings_generate_other">Generar otro código</string>
+    <string name="settings_generate_code">Generar código</string>
+    <string name="settings_unpair">Desemparejar</string>
+    <string name="settings_pair_other_title">¿Emparejar otro móvil?</string>
+    <string name="settings_pair_other_body">El móvil actual dejará de estar conectado en cuanto se empareje el nuevo.</string>
+    <string name="settings_unpair_title">¿Desemparejar el móvil?</string>
+    <string name="settings_unpair_body">El móvil dejará de recibir cambios y de enviar su ubicación. Para volver a conectarlo hará falta un código nuevo.</string>
+
+    <!-- Ajustes → Pantalla -->
+    <string name="settings_text_size">Tamaño del texto: %1$s</string>
+    <string name="settings_high_contrast">Alto contraste</string>
+    <string name="settings_high_contrast_hint">Fondo negro y letras blancas, para quien ve poco.</string>
+    <string name="settings_show_date">Mostrar la fecha completa bajo la hora</string>
+    <string name="settings_menu_button">Rueda ⚙ del «Menú de la familia» en Aplicaciones</string>
+    <string name="settings_menu_button_hint">Quítala cuando ya esté todo configurado. El menú se sigue abriendo manteniendo pulsada la hora 3 segundos (con el PIN, si lo hay).</string>
+
+    <!-- Ajustes → Conexiones, volumen y brillo -->
+    <string name="settings_device_hint">Lo que Grandpa mantiene bien en su móvil. Android no deja que ninguna app encienda el Wi-Fi, los datos o el NFC: si los apaga, le sale en el inicio un aviso grande con un botón para volver a encenderlos.</string>
+    <string name="settings_keep_location">Ubicación siempre encendida</string>
+    <string name="settings_keep_location_auto">Si la apaga, se vuelve a encender sola.</string>
+    <string name="settings_keep_location_notice">Si la apaga, le sale un aviso para encenderla con un toque.</string>
+    <string name="settings_warn_internet">Avisarle si se queda sin internet</string>
+    <string name="settings_warn_internet_hint">Si apaga el Wi-Fi y los datos, o pone el modo avión: así no os quedáis sin saber de su móvil.</string>
+    <string name="settings_warn_nfc">Paga con el móvil (NFC)</string>
+    <string name="settings_warn_nfc_hint">Aviso si apaga el NFC, que es lo que hace falta para pagar acercando el móvil.</string>
+    <string name="settings_volume_max">Volumen siempre al máximo</string>
+    <string name="settings_volume_max_hint">Timbre, llamadas, vídeos y alarmas, y sin modo silencio (salvo con «No molestar»).</string>
+    <string name="settings_quick_settings">Accesos rápidos sencillos</string>
+    <string name="settings_quick_settings_hint">Al deslizar desde arriba solo queda la linterna, para que no apague sin querer la ubicación ni ponga el modo avión. Solo en móviles preparados con el ordenador.</string>
+    <string name="settings_quick_settings_hint_not_ready">Al deslizar desde arriba solo queda la linterna, para que no apague sin querer la ubicación ni ponga el modo avión. Solo en móviles preparados con el ordenador (el suyo no lo está).</string>
+    <string name="settings_brightness">Brillo de la pantalla</string>
+    <string name="settings_brightness_own">El suyo</string>
+    <string name="settings_brightness_untouched">No se toca: el que tenga puesto (o el automático).</string>
+    <string name="settings_brightness_fixed">Siempre al %1$d %%.</string>
+    <string name="settings_brightness_max">Siempre al %1$d %%: gasta más batería.</string>
+
+    <!-- Ajustes → PIN de ajustes -->
+    <string name="settings_pin_saved">PIN guardado</string>
+    <string name="settings_pin_intro">Protege la salida del launcher y los ajustes del móvil.</string>
+    <string name="settings_pin_set">Ya hay un PIN puesto.</string>
+    <string name="settings_pin_none">Aún no hay PIN: cualquiera puede salir del launcher.</string>
+    <string name="settings_pin">PIN</string>
+    <string name="settings_pin_new">Nuevo PIN</string>
+    <string name="settings_pin_placeholder">4 a 8 números</string>
+    <string name="settings_pin_change">Cambiar PIN</string>
+    <string name="settings_pin_put">Poner PIN</string>
+
+    <!-- Ajustes → Avisos -->
+    <string name="settings_low_battery" formatted="false">Avisar con la batería por debajo de (%)</string>
+    <string name="settings_offline_hours">Avisar si el móvil no conecta en (horas)</string>
+    <string name="settings_range">De %1$d a %2$d</string>
+    <string name="settings_range_error">Tiene que estar entre %1$d y %2$d</string>
+
+    <!-- Ajustes → Familiares con acceso -->
+    <string name="settings_member_added">Familiar añadido</string>
+    <string name="settings_member_you">%1$s (tú)</string>
+    <string name="settings_member_owner">Responsable</string>
+    <string name="settings_member_email">Email de otro familiar</string>
+    <string name="settings_member_invite">Invitar</string>
+    <string name="settings_member_hint">La otra persona tiene que haber creado antes su cuenta en Find My Grandpa (o en el panel web).</string>
+    <string name="settings_member_remove_title">¿Quitar a %1$s?</string>
+    <string name="settings_member_remove_body">Dejará de ver a %1$s y de recibir sus avisos.</string>
+    <string name="settings_member_removed">%1$s ya no tiene acceso</string>
+
+    <!-- Ajustes → Nombre (y eliminar a la persona) -->
+    <string name="settings_name_changed">Nombre cambiado</string>
+    <string name="settings_name_change">Cambiar</string>
+    <string name="settings_danger_zone">Zona peligrosa</string>
+    <string name="settings_delete_senior">Eliminar a %1$s y todos sus datos</string>
+    <string name="settings_delete_title">¿Eliminar a %1$s?</string>
+    <string name="settings_delete_body">Se borrarán sus contactos, sus ajustes, el historial de ubicaciones y los avisos, y su móvil dejará de estar conectado. No se puede deshacer.</string>
+    <string name="settings_delete_type">Escribe %1$s para confirmar:</string>
+    <!-- La palabra que hay que escribir para eliminar (se compara tal cual) -->
+    <string name="settings_delete_word">ELIMINAR</string>
+    <string name="settings_delete">Eliminar</string>
+
+    <!-- Ajustes → Ubicación y zonas -->
+    <string name="location_when_title">¿Cuándo envía su ubicación?</string>
+    <string name="location_zone_desc">Avisa cuando sale de casa, del barrio… y mientras esté fuera envía su posición con frecuencia. Lo que menos batería gasta.</string>
+    <string name="location_outside_every">Mientras está fuera, cada</string>
+    <string name="location_every">Cada</string>
+    <string name="location_unit_seconds">segundos</string>
+    <string name="location_unit_minutes">minutos</string>
+    <string name="location_unit_days">días</string>
+    <string name="location_unit_meters">metros</string>
+    <string name="location_interval">Cada cierto tiempo</string>
+    <string name="location_interval_desc">Envía su posición periódicamente, esté donde esté.</string>
+    <string name="location_continuous">Continuamente</string>
+    <string name="location_continuous_desc">Seguimiento casi en tiempo real. Gasta bastante batería: útil en momentos concretos (si se ha perdido).</string>
+    <string name="location_off_desc">No se envía ninguna ubicación. El SOS sí incluye la posición si la hay.</string>
+    <string name="location_zone_locked">Sin suscripción este modo está desactivado y su móvil no envía la ubicación solo. Elige otro modo o suscríbete para que vuelva tal y como estaba.</string>
+    <string name="location_zone_needed">Este modo necesita al menos una zona segura. Añádela tocando el mapa de abajo; si no, no se podrá guardar.</string>
+    <string name="location_safe_zones">Zonas seguras</string>
+    <string name="location_zones_lock">Aviso al momento si sale de casa, del barrio o del centro de día.</string>
+    <plurals name="location_zones_lock_saved">
+        <item quantity="one">Tu zona está guardada y vuelve al suscribirte.</item>
+        <item quantity="other">Tus %1$d zonas están guardadas y vuelven al suscribirte.</item>
+    </plurals>
+    <string name="location_privacy">Privacidad</string>
+    <string name="location_retention">Borrar el historial de posiciones pasados</string>
+    <string name="location_map_hint">Toca el mapa para añadir una zona (acércalo con dos dedos para ponerla en su sitio). En los modos \"cada cierto tiempo\" y \"continuo\" también te avisa si sale de ellas.</string>
+    <string name="location_map_hint_marker">El marcador es su última posición.</string>
+    <string name="location_max_zones">Como mucho puede haber %1$d zonas</string>
+    <string name="location_no_zones">Sin zonas todavía.</string>
+    <string name="location_zone_home">Casa</string>
+    <string name="location_radius">Radio</string>
+    <string name="location_range">Entre %1$s y %2$s</string>
+    <string name="location_new_zone">Nueva zona segura</string>
+    <string name="location_new_zone_radius">Tendrá %1$d m de radio; luego lo puedes cambiar en la lista.</string>
+    <string name="location_zone_name">Nombre de la zona</string>
+    <string name="location_zone_name_example">p. ej. Casa, Barrio, Centro de día</string>
+
+    <!-- Mapa -->
+    <string name="map_problem_location_off">La ubicación de su móvil está apagada: actívala en su móvil (deslizando desde arriba, «Ubicación»).</string>
+    <string name="map_problem_no_permission">Grandpa no tiene permiso de ubicación en su móvil. En su móvil: menú de la familia (la rueda ⚙) → «Asistente de configuración» → paso «Ubicación».</string>
+    <string name="map_problem_foreground">En su móvil, el permiso de ubicación de Grandpa está en «Solo mientras se usa»: tiene que ser «Permitir siempre» para que llegue con la pantalla apagada. Menú de la familia (la rueda ⚙) → «Asistente de configuración» → paso «Ubicación».</string>
+    <string name="map_not_paired_title">Su móvil aún no está emparejado</string>
+    <string name="map_not_paired_body">Instala Grandpa en su móvil y conéctalo con un código. Después verás aquí dónde está.</string>
+    <string name="map_locating">Pidiendo la ubicación… aparecerá en unos segundos</string>
+    <string name="map_locate_offline">El móvil no está conectado ahora; se la pediremos en cuanto se conecte</string>
+    <string name="map_last_fix">Última posición %1$s</string>
+    <string name="map_no_fix">Aún no hay posiciones</string>
+    <string name="map_waiting">Esperando su posición…</string>
+    <string name="map_no_maps_app">No hay ninguna app de mapas ni navegador en este móvil</string>
+    <string name="map_take_me_there">Llévame hasta allí</string>
+    <string name="map_center">Centrar</string>
+    <string name="map_trips">Trayectos</string>
+    <string name="map_trips_lock">Por dónde ha ido en el último mes, trayecto a trayecto. Ahora solo se ve su última posición.</string>
+    <string name="map_trips_loading">Cargando sus trayectos…</string>
+    <plurals name="map_trips_empty">
+        <item quantity="one">Aún no hay trayectos. Cada vez que vaya de un sitio a otro, saldrá aquí (se guarda %1$d día).</item>
+        <item quantity="other">Aún no hay trayectos. Cada vez que vaya de un sitio a otro, saldrá aquí (se guardan %1$d días).</item>
+    </plurals>
+    <string name="map_trips_hint">Toca uno para verlo en el mapa (en rojo); tócalo otra vez para quitarlo.</string>
+    <string name="map_trips_more">Ver más (%1$d)</string>
+    <string name="map_mode_current">Modo actual: %1$s. Lo cambias en Ajustes → «Ubicación y zonas».</string>
+    <string name="map_mode_unsaved">Tienes sin guardar: %1$s.</string>
+    <string name="map_trip_since">Desde las %1$s</string>
+    <string name="map_trip_on_way">En camino</string>
+    <string name="map_trip_on_way_from">En camino desde %1$s</string>
+    <string name="map_trip_leaves">Sale de %1$s</string>
+    <string name="map_trip_arrives">Llega a %1$s</string>
+    <string name="map_today">Hoy</string>
+    <string name="map_yesterday">Ayer</string>
+    <string name="map_duration_min">%1$d min</string>
+    <string name="map_duration_h">%1$d h</string>
+    <string name="map_duration_h_min">%1$d h %2$d min</string>
+    <!-- Sus SMS -->
+    <string name="sms_title">Sus SMS</string>
+    <string name="sms_open_button">✉️  Sus SMS</string>
+    <string name="sms_back">←  Avisos</string>
+    <string name="sms_confirm_on_title">¿Ver sus SMS?</string>
+    <string name="sms_confirm_on_text">Te llegarán al momento los SMS de %1$s, también los códigos del banco. Solo los verás tú, y se borran solos a los 7 días. Hazlo con su permiso, y cuida tu contraseña: quien entre en tu cuenta los vería.</string>
+    <string name="sms_activate">Activar</string>
+    <string name="sms_confirm_off_title">¿Dejar de ver sus SMS?</string>
+    <string name="sms_confirm_off_text">Su móvil dejará de mandarlos y se borran los que hay guardados.</string>
+    <string name="sms_stop">Dejar de verlos</string>
+    <string name="sms_load_failed">No se han podido cargar sus SMS</string>
+    <string name="sms_intro_title">✉️  Sus SMS, en tu móvil</string>
+    <string name="sms_intro_text">Si le gestionas el banco, el médico o la compañía de teléfono, verás aquí al momento los SMS que le lleguen (códigos, citas, avisos), con una notificación, sin que tenga que leértelos.</string>
+    <string name="sms_intro_hint">Solo los ves tú. Se borran solos a los 7 días. Hace falta la Grandpa de la web (no la de Google Play).</string>
+    <string name="sms_turn_on">Activar sus SMS</string>
+    <string name="sms_no_permission">En su móvil falta el permiso de SMS para Grandpa: hasta que se dé, no llegan.</string>
+    <string name="sms_too_old">Su móvil aún no lo sabe hacer: necesita la Grandpa de la web 1.0.10 o posterior (se actualiza sola).</string>
+    <string name="sms_hint">Llegan al momento. Se borran solos a los 7 días.</string>
+    <string name="sms_empty">Aún no le ha llegado ninguno.</string>
+    <string name="sms_code_copied">Código %1$s copiado</string>
+    <string name="sms_turn_off">Dejar de ver sus SMS</string>
+    <string name="sms_copy_code">Copiar %1$s</string>
+    <!-- País -->
+    <string name="buttons_sos_number_hint_country">Déjalo vacío para el de %1$s: %2$s.</string>
+    <string name="buttons_sos_number_hint_none">Déjalo vacío para el de su país (lo pone su móvil al instalar Grandpa).</string>
+    <string name="country_title">País</string>
+    <string name="country_none">Sin elegir (lo pondrá su móvil)</string>
+    <string name="country_hint">De aquí salen el número de emergencias del SOS, el prefijo para WhatsApp y qué llamadas son del extranjero. Lo pone su móvil al instalar Grandpa.</string>
+    <string name="country_line">%1$s · SOS %2$s</string>
+    <string name="country_sos">Número de emergencias: %1$s (si no pones otro en Botones → SOS).</string>
+    <string name="country_search">Buscar</string>
+
+    <!-- Modo claro u oscuro -->
+    <string name="theme_menu">Modo claro u oscuro</string>
+    <string name="theme_title">Modo claro u oscuro</string>
+    <string name="theme_auto">Automático (como el móvil)</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+</resources>

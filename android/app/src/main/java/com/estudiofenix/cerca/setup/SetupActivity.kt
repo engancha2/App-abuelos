@@ -135,6 +135,8 @@ private fun SetupScreen(onDone: () -> Unit) {
 
         item { PairStep(paired) }
 
+        item { CountryStep(paired) }
+
         item {
             Step(stringResource(R.string.setup_step_permissions), phonePerms,
                 stringResource(R.string.setup_step_permissions_body), settings = appSettings) {
@@ -376,7 +378,7 @@ private fun LocationDisclosure(onAccept: () -> Unit, onDismiss: () -> Unit, onPr
 }
 
 @Composable
-private fun StepCard(title: String, ok: Boolean, content: @Composable () -> Unit) {
+internal fun StepCard(title: String, ok: Boolean, content: @Composable () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth(),

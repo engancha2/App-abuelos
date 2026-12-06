@@ -3,6 +3,7 @@ package com.estudiofenix.cerca.familia.ui.tabs
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -35,15 +37,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import com.estudiofenix.cerca.familia.R
 import com.estudiofenix.cerca.familia.data.Alert
 import com.estudiofenix.cerca.familia.data.FamilyApi
 import com.estudiofenix.cerca.familia.data.friendlyError
@@ -51,25 +57,26 @@ import com.estudiofenix.cerca.familia.ui.EmptyState
 import com.estudiofenix.cerca.familia.ui.FamiliaColors
 import com.estudiofenix.cerca.familia.ui.Loading
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.ui.timeFmt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Icono y título corto de cada tipo de aviso (los mismos que la notificación que manda el servidor). */
-private class Kind(val icon: String, val title: String)
+private class Kind(val icon: String, @StringRes val title: Int)
 
 private val KINDS = mapOf(
-    "sos" to Kind("🆘", "SOS"),
-    "zone_exit" to Kind("📍", "Ha salido de la zona"),
-    "zone_enter" to Kind("🏠", "Ha vuelto a la zona"),
-    "low_battery" to Kind("🔋", "Batería baja"),
-    "offline" to Kind("📵", "Sin conexión"),
-    "setup_problem" to Kind("⚠️", "Revisa el móvil"),
-    "auto_answer" to Kind("📞", "Llamada contestada sola"),
-    "trial_ending" to Kind("⏳", "Se acaba el mes gratis"),
-    "trial_ended" to Kind("⏳", "Mes gratis terminado"),
+    "sos" to Kind("🆘", R.string.alerts_kind_sos),
+    "zone_exit" to Kind("📍", R.string.alerts_kind_zone_exit),
+    "zone_enter" to Kind("🏠", R.string.alerts_kind_zone_enter),
+    "low_battery" to Kind("🔋", R.string.alerts_kind_low_battery),
+    "offline" to Kind("📵", R.string.alerts_kind_offline),
+    "setup_problem" to Kind("⚠️", R.string.alerts_kind_setup_problem),
+    "auto_answer" to Kind("📞", R.string.alerts_kind_auto_answer),
+    "trial_ending" to Kind("⏳", R.string.alerts_kind_trial_ending),
+    "trial_ended" to Kind("⏳", R.string.alerts_kind_trial_ended),
 )
-private val OTHER = Kind("🔔", "Aviso")
+private val OTHER = Kind("🔔", R.string.alerts_kind_other)
 
 /** Pestaña «Avisos»: lo que ha pasado en su móvil (SOS, zonas, batería…), lo último arriba. Igual que tabAlerts del panel. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,6 +91,12 @@ fun AlertsTab(vm: SeniorViewModel) {
     var deleting by remember { mutableStateOf<Long?>(null) } // el aviso que se está borrando
     var clearing by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    // «Sus SMS» (solo el titular) se abre aquí encima, con su «←»
+    var showSms by rememberSaveable { mutableStateOf(false) }
+    if (showSms) {
+        SmsScreen(vm) { showSms = false }
+        return
+    }
 
     suspend fun load() {
         loading = true
@@ -155,12 +168,12 @@ fun AlertsTab(vm: SeniorViewModel) {
         val n = alerts.orEmpty().count { it.seen }
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("¿Borrar los avisos vistos?") },
-            text = { Text("Se borran los $n avisos que ya habéis visto, para toda la familia. No se puede deshacer.") },
+            title = { Text(stringResource(R.string.alerts_clear_title)) },
+            text = { Text(pluralStringResource(R.plurals.alerts_clear_body, n, n)) },
             confirmButton = {
-                TextButton(onClick = { confirmClear = false; clearSeen() }) { Text("Borrar", color = FamiliaColors.danger) }
+                TextButton(onClick = { confirmClear = false; clearSeen() }) { Text(stringResource(R.string.common_delete), color = FamiliaColors.danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 
@@ -174,7 +187,9 @@ fun AlertsTab(vm: SeniorViewModel) {
     ) {
         val list = alerts
         when {
-            list == null && error != null -> EmptyState("No se han podido cargar los avisos", error, "Reintentar") { scope.launch { load() } }
+            list == null && error != null -> EmptyState(
+                stringResource(R.string.alerts_load_failed), error, stringResource(R.string.common_retry),
+            ) { scope.launch { load() } }
             list == null -> Loading()
             // Siempre una lista, aunque esté vacía, para que se pueda deslizar hacia abajo y actualizar
             else -> LazyColumn(
@@ -182,13 +197,17 @@ fun AlertsTab(vm: SeniorViewModel) {
                 contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Sus SMS: para el titular (códigos del banco, citas…)
+                if (vm.detail?.isOwner == true) item(key = "sms") {
+                    FilledTonalButton(onClick = { showSms = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sms_open_button)) }
+                }
                 if (list.isEmpty()) item(key = "empty") {
-                    EmptyState("Sin avisos. ¡Todo tranquilo!", "Aquí aparecerán los SOS, las salidas de zona, la batería baja…")
+                    EmptyState(stringResource(R.string.alerts_empty_title), stringResource(R.string.alerts_empty_body))
                 }
                 if (list.any { !it.seen }) item(key = "ack") {
                     OutlinedButton(onClick = { ackAll() }, enabled = !acking, modifier = Modifier.fillMaxWidth()) {
                         if (acking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text("✓  Marcar todo como visto")
+                        else Text(stringResource(R.string.alerts_mark_all_seen))
                     }
                 }
                 val seenCount = list.count { it.seen }
@@ -201,7 +220,7 @@ fun AlertsTab(vm: SeniorViewModel) {
                         border = BorderStroke(1.dp, FamiliaColors.danger),
                     ) {
                         if (clearing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text("🗑  Borrar los vistos ($seenCount)")
+                        else Text(stringResource(R.string.alerts_clear_seen, seenCount))
                     }
                 }
                 items(list, key = { it.id }) { a ->
@@ -209,7 +228,7 @@ fun AlertsTab(vm: SeniorViewModel) {
                         a,
                         deleting = deleting == a.id,
                         onMap = {
-                            if (a.lat != null && a.lng != null && !openMap(context, a.lat, a.lng)) vm.toast("No hay ninguna app para ver mapas en este móvil")
+                            if (a.lat != null && a.lng != null && !openMap(context, a.lat, a.lng)) vm.toast(str(R.string.alerts_no_maps_app))
                         },
                         onDelete = { delete(a) },
                     )
@@ -250,7 +269,7 @@ private fun AlertCard(alert: Alert, deleting: Boolean, onMap: () -> Unit, onDele
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        kind.title,
+                        stringResource(kind.title),
                         modifier = Modifier.weight(1f),
                         style = if (sos) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -271,12 +290,12 @@ private fun AlertCard(alert: Alert, deleting: Boolean, onMap: () -> Unit, onDele
                             onClick = onMap,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = if (loud) Color.White else MaterialTheme.colorScheme.primary),
                             border = BorderStroke(1.dp, if (loud) Color.White else MaterialTheme.colorScheme.outline),
-                        ) { Text("📍  Ver en el mapa") }
+                        ) { Text(stringResource(R.string.alerts_view_on_map)) }
                     }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onDelete, enabled = !deleting) {
                         if (deleting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = soft)
-                        else Text("Borrar", color = soft)
+                        else Text(stringResource(R.string.common_delete), color = soft)
                     }
                 }
             }
@@ -292,7 +311,7 @@ private fun NewTag(onRed: Boolean) {
         contentColor = if (onRed) FamiliaColors.danger else MaterialTheme.colorScheme.onPrimary,
         shape = RoundedCornerShape(50),
     ) {
-        Text("Nuevo", Modifier.padding(horizontal = 10.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.alerts_new), Modifier.padding(horizontal = 10.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
     }
 }
 

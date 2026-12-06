@@ -2,6 +2,8 @@ package com.estudiofenix.cerca.familia.data
 
 import com.estudiofenix.cerca.data.Config
 import com.estudiofenix.cerca.data.json
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -18,15 +20,16 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class ApiException(val code: Int, message: String) : IOException(message)
 
 /** El mensaje que se enseña cuando algo falla: el del servidor si lo hay; si no, uno que se entienda. */
 fun friendlyError(e: Throwable): String = when (e) {
-    is ApiException -> e.message ?: "Error ${e.code}"
-    is IOException -> "No se puede conectar con el servidor. Comprueba la conexión a internet."
-    else -> e.message ?: "Algo ha fallado"
+    is ApiException -> e.message ?: str(R.string.error_code, e.code)
+    is IOException -> str(R.string.error_no_connection)
+    else -> e.message ?: str(R.string.error_generic)
 }
 
 /** La API de la familia del servidor de Cerca (la misma que usa el panel web, con token en vez de cookie). */
@@ -64,13 +67,15 @@ object FamilyApi {
 
     private suspend fun <T> execute(builder: Request.Builder, out: KSerializer<T>?, auth: Boolean): T? = withContext(Dispatchers.IO) {
         if (auth) Session.token?.let { builder.header("Authorization", "Bearer $it") }
+        // El idioma del móvil: el servidor contesta los errores en ese idioma
+        builder.header("Accept-Language", Locale.getDefault().toLanguageTag())
         client.newCall(builder.build()).execute().use { res ->
             val text = res.body?.string().orEmpty()
             if (!res.isSuccessful) {
                 val msg = runCatching { json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()
                 // La sesión ha caducado o se ha cerrado en otro sitio: a volver a entrar
                 if (auth && res.code == 401) Session.signOut()
-                throw ApiException(res.code, msg ?: "Error ${res.code}")
+                throw ApiException(res.code, msg ?: str(R.string.error_code, res.code))
             }
             out?.let { json.decodeFromString(it, text) }
         }
@@ -215,6 +220,18 @@ object FamilyApi {
             put("manual", manual)
             minutes?.let { put("minutes", it) }
         }, QuietResponse.serializer())!!
+
+    /** Sus SMS (solo el titular): si está activado, si su móvil puede mandarlos y los de los últimos 7 días. */
+    suspend fun sms(id: Long): SmsInfo = call("GET", "/api/seniors/$id/sms", out = SmsInfo.serializer())!!
+
+    /** Activa o quita que su móvil mande sus SMS al titular (al quitarlo, se borran todos). */
+    suspend fun setSmsShare(id: Long, on: Boolean) {
+        call<Unit>("POST", "/api/seniors/$id/sms/share", body { put("on", on) })
+    }
+
+    suspend fun deleteSms(id: Long, smsId: Long) {
+        call<Unit>("DELETE", "/api/seniors/$id/sms/$smsId")
+    }
 
     /** Borra un aviso, para toda su familia. */
     suspend fun deleteAlert(id: Long, alertId: Long) {

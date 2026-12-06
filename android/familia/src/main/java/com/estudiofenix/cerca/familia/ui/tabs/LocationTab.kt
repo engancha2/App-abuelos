@@ -43,6 +43,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -51,14 +53,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.estudiofenix.cerca.data.LocationConfig
 import com.estudiofenix.cerca.data.Zone
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.ui.FamiliaColors
 import com.estudiofenix.cerca.familia.ui.Hint
 import com.estudiofenix.cerca.familia.ui.PremiumLock
 import com.estudiofenix.cerca.familia.ui.SectionCard
 import com.estudiofenix.cerca.familia.ui.SectionTitle
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
-import com.estudiofenix.cerca.familia.ui.spanish
 import com.estudiofenix.cerca.familia.ui.timeFmt
+import java.util.Locale
 import kotlin.math.roundToInt
 
 // Los mismos límites que sanitizeConfig en el servidor (server/src/util.js)
@@ -94,69 +98,81 @@ fun LocationTab(vm: SeniorViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // ---- Modo
-        SectionTitle("¿Cuándo envía su ubicación?")
+        SectionTitle(stringResource(R.string.location_when_title))
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val zoneMode = stringResource(R.string.location_mode_zone)
             ModeOption(
                 selected = loc.mode == "zone",
-                title = if (vm.premium) "Solo si sale de una zona" else "🔒  Solo si sale de una zona",
-                description = "Avisa cuando sale de casa, del barrio… y mientras esté fuera envía su posición con frecuencia. " +
-                    "Lo que menos batería gasta.",
+                title = if (vm.premium) zoneMode else "🔒  $zoneMode",
+                description = stringResource(R.string.location_zone_desc),
                 // De pago: sin plan, en vez de elegirlo se enseñan los planes
                 onSelect = { if (vm.premium) edit { it.copy(mode = "zone") } else vm.paywall = true },
             ) {
-                NumberField("Mientras está fuera, cada", "segundos", loc.outsideZoneSeconds, OUTSIDE_SECONDS) { v ->
+                NumberField(
+                    stringResource(R.string.location_outside_every), stringResource(R.string.location_unit_seconds),
+                    loc.outsideZoneSeconds, OUTSIDE_SECONDS,
+                ) { v ->
                     edit { it.copy(outsideZoneSeconds = v) }
                 }
             }
             ModeOption(
                 selected = loc.mode == "interval",
-                title = "Cada cierto tiempo",
-                description = "Envía su posición periódicamente, esté donde esté.",
+                title = stringResource(R.string.location_interval),
+                description = stringResource(R.string.location_interval_desc),
                 onSelect = { edit { it.copy(mode = "interval") } },
             ) {
-                NumberField("Cada", "minutos", loc.intervalMinutes, INTERVAL_MINUTES) { v -> edit { it.copy(intervalMinutes = v) } }
+                NumberField(
+                    stringResource(R.string.location_every), stringResource(R.string.location_unit_minutes),
+                    loc.intervalMinutes, INTERVAL_MINUTES,
+                ) { v -> edit { it.copy(intervalMinutes = v) } }
             }
             ModeOption(
                 selected = loc.mode == "continuous",
-                title = "Continuamente",
-                description = "Seguimiento casi en tiempo real. Gasta bastante batería: útil en momentos concretos (si se ha perdido).",
+                title = stringResource(R.string.location_continuous),
+                description = stringResource(R.string.location_continuous_desc),
                 onSelect = { edit { it.copy(mode = "continuous") } },
             ) {
-                NumberField("Cada", "segundos", loc.continuousSeconds, CONTINUOUS_SECONDS) { v -> edit { it.copy(continuousSeconds = v) } }
+                NumberField(
+                    stringResource(R.string.location_every), stringResource(R.string.location_unit_seconds),
+                    loc.continuousSeconds, CONTINUOUS_SECONDS,
+                ) { v -> edit { it.copy(continuousSeconds = v) } }
             }
             ModeOption(
                 selected = loc.mode == "off",
-                title = "Desactivada",
-                description = "No se envía ninguna ubicación. El SOS sí incluye la posición si la hay.",
+                title = stringResource(R.string.location_mode_off),
+                description = stringResource(R.string.location_off_desc),
                 onSelect = { edit { it.copy(mode = "off") } },
             )
         }
         // El servidor no guarda este modo sin zonas: mejor avisar antes de que pulse "Guardar"
         if (!vm.premium && loc.mode == "zone") {
-            Warning("Sin suscripción este modo está desactivado y su móvil no envía la ubicación solo. " +
-                "Elige otro modo o suscríbete para que vuelva tal y como estaba.")
+            Warning(stringResource(R.string.location_zone_locked))
         } else if (loc.mode == "zone" && loc.zones.isEmpty()) {
-            Warning("Este modo necesita al menos una zona segura. Añádela tocando el mapa de abajo; si no, no se podrá guardar.")
+            Warning(stringResource(R.string.location_zone_needed))
         }
 
         // ---- Zonas seguras
-        SectionTitle("Zonas seguras")
+        SectionTitle(stringResource(R.string.location_safe_zones))
         if (!vm.premium) {
             PremiumLock(
-                vm, "Zonas seguras",
-                "Aviso al momento si sale de casa, del barrio o del centro de día." +
-                    if (loc.zones.isNotEmpty()) " Tus ${loc.zones.size} zonas están guardadas y vuelven al suscribirte." else "",
+                vm, stringResource(R.string.location_safe_zones),
+                stringResource(R.string.location_zones_lock) +
+                    if (loc.zones.isNotEmpty()) {
+                        " " + pluralStringResource(R.plurals.location_zones_lock_saved, loc.zones.size, loc.zones.size)
+                    } else "",
             )
-            SectionTitle("Privacidad")
-            NumberField("Borrar el historial de posiciones pasados", "días", loc.retentionDays, RETENTION_DAYS) { v ->
+            SectionTitle(stringResource(R.string.location_privacy))
+            NumberField(
+                stringResource(R.string.location_retention), stringResource(R.string.location_unit_days),
+                loc.retentionDays, RETENTION_DAYS,
+            ) { v ->
                 edit { it.copy(retentionDays = v) }
             }
             return@Column
         }
         Hint(
-            "Toca el mapa para añadir una zona (acércalo con dos dedos para ponerla en su sitio). " +
-                "En los modos \"cada cierto tiempo\" y \"continuo\" también te avisa si sale de ellas." +
-                if (last != null) " El marcador es su última posición." else ""
+            stringResource(R.string.location_map_hint) +
+                if (last != null) " " + stringResource(R.string.location_map_hint_marker) else ""
         )
         val pin = last?.let { MapPin(it.lat, it.lng, title = seniorName, snippet = timeFmt(it.ts)) }
         OsmMap(
@@ -165,12 +181,12 @@ fun LocationTab(vm: SeniorViewModel) {
             zones = loc.zones,
             pin = pin,
             onTap = { lat, lng ->
-                if (loc.zones.size >= MAX_ZONES) vm.toast("Como mucho puede haber $MAX_ZONES zonas")
+                if (loc.zones.size >= MAX_ZONES) vm.toast(str(R.string.location_max_zones, MAX_ZONES))
                 else adding = lat to lng
             },
         )
         if (loc.zones.isEmpty()) {
-            Hint("Sin zonas todavía.", Modifier.padding(vertical = 8.dp))
+            Hint(stringResource(R.string.location_no_zones), Modifier.padding(vertical = 8.dp))
         }
         loc.zones.forEach { zone ->
             key(zone.id) {
@@ -185,15 +201,18 @@ fun LocationTab(vm: SeniorViewModel) {
         }
 
         // ---- Privacidad
-        SectionTitle("Privacidad")
-        NumberField("Borrar el historial de posiciones pasados", "días", loc.retentionDays, RETENTION_DAYS) { v ->
+        SectionTitle(stringResource(R.string.location_privacy))
+        NumberField(
+            stringResource(R.string.location_retention), stringResource(R.string.location_unit_days),
+            loc.retentionDays, RETENTION_DAYS,
+        ) { v ->
             edit { it.copy(retentionDays = v) }
         }
     }
 
     adding?.let { (lat, lng) ->
         AddZoneDialog(
-            suggested = if (loc.zones.isEmpty()) "Casa" else "",
+            suggested = if (loc.zones.isEmpty()) stringResource(R.string.location_zone_home) else "",
             onDismiss = { adding = null },
             onAdd = { name ->
                 adding = null
@@ -251,9 +270,12 @@ private fun ZoneRow(zone: Zone, onRadius: (Int) -> Unit, onRemove: () -> Unit) {
             TextButton(
                 onClick = onRemove,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text("Quitar") }
+            ) { Text(stringResource(R.string.common_remove)) }
         }
-        NumberField("Radio", "metros", zone.radius.roundToInt(), ZONE_RADIUS, onChange = onRadius)
+        NumberField(
+            stringResource(R.string.location_radius), stringResource(R.string.location_unit_meters),
+            zone.radius.roundToInt(), ZONE_RADIUS, onChange = onRadius,
+        )
     }
 }
 
@@ -283,7 +305,7 @@ private fun NumberField(
                 text.toIntOrNull()?.takeIf { it in range && it != value }?.let(onChange)
             },
             suffix = { Text(unit) },
-            supportingText = { Text("Entre ${fmt(range.first)} y ${fmt(range.last)}") },
+            supportingText = { Text(stringResource(R.string.location_range, fmt(range.first), fmt(range.last))) },
             isError = !valid,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
@@ -320,15 +342,15 @@ private fun AddZoneDialog(suggested: String, onDismiss: () -> Unit, onAdd: (Stri
     val ok = name.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nueva zona segura") },
+        title = { Text(stringResource(R.string.location_new_zone)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Hint("Tendrá ${NEW_ZONE_RADIUS.roundToInt()} m de radio; luego lo puedes cambiar en la lista.")
+                Hint(stringResource(R.string.location_new_zone_radius, NEW_ZONE_RADIUS.roundToInt()))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(ZONE_NAME_MAX) },
-                    label = { Text("Nombre de la zona") },
-                    placeholder = { Text("p. ej. Casa, Barrio, Centro de día") },
+                    label = { Text(stringResource(R.string.location_zone_name)) },
+                    placeholder = { Text(stringResource(R.string.location_zone_name_example)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (ok) onAdd(name.trim()) }),
@@ -338,13 +360,13 @@ private fun AddZoneDialog(suggested: String, onDismiss: () -> Unit, onAdd: (Stri
                 LaunchedEffect(Unit) { focus.requestFocus() }
             }
         },
-        confirmButton = { TextButton(enabled = ok, onClick = { onAdd(name.trim()) }) { Text("Añadir") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        confirmButton = { TextButton(enabled = ok, onClick = { onAdd(name.trim()) }) { Text(stringResource(R.string.common_add)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
-/** "20.000" */
-private fun fmt(n: Int): String = String.format(spanish, "%,d", n)
+/** "20.000" (en inglés, "20,000"): con los separadores del idioma del móvil. */
+private fun fmt(n: Int): String = String.format(Locale.getDefault(), "%,d", n)
 
 /** Id corto y aleatorio para una zona nueva, como uid() del panel (8 letras y números), sin repetir los que ya hay. */
 private fun uid(taken: Set<String>): String {

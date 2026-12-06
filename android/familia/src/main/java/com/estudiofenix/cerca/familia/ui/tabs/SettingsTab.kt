@@ -47,7 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -68,6 +70,7 @@ import androidx.compose.material3.FilterChip
 import com.estudiofenix.cerca.data.AlertsConfig
 import com.estudiofenix.cerca.data.DeviceConfig
 import com.estudiofenix.cerca.data.UiConfig
+import com.estudiofenix.cerca.familia.R
 import com.estudiofenix.cerca.familia.data.DeviceStatus
 import com.estudiofenix.cerca.familia.data.FamilyApi
 import com.estudiofenix.cerca.familia.data.Member
@@ -79,12 +82,11 @@ import com.estudiofenix.cerca.familia.ui.SectionTitle
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
 import com.estudiofenix.cerca.familia.ui.StatusDot
 import com.estudiofenix.cerca.familia.ui.SubscriptionSection
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.ui.ago
-import com.estudiofenix.cerca.familia.ui.spanish
+import com.estudiofenix.cerca.familia.ui.clockFmt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
 import kotlin.math.roundToInt
 
 /**
@@ -103,6 +105,7 @@ fun SettingsPage(vm: SeniorViewModel, page: String, onDeleted: () -> Unit) {
             "emparejar" -> PhoneSection(vm, detail, locationOn = draft.location.mode != "off")
             "suscripcion" -> SubscriptionSection(vm)
             "pantalla" -> ScreenSection(vm, draft.ui)
+            "pais" -> CountryField(vm)
             "conexiones" -> DeviceSection(vm, draft.device, detail.status)
             "pin" -> PinSection(vm, detail.config.hasPin)
             "avisos" -> AlertSettingsSection(vm, draft.alerts)
@@ -150,7 +153,7 @@ private fun PhoneSection(vm: SeniorViewModel, detail: SeniorDetail, locationOn: 
                 val fresh = vm.detail ?: continue
                 // Al usarse, el servidor borra el código. Si ya había otro móvil, que no sea que ha caducado sin más.
                 if (fresh.paired && fresh.pairCode == null && (!wasPaired || System.currentTimeMillis() < expires)) {
-                    vm.toast("¡Móvil emparejado!")
+                    vm.toast(str(R.string.settings_paired_toast))
                     break
                 }
             }
@@ -177,7 +180,7 @@ private fun PhoneSection(vm: SeniorViewModel, detail: SeniorDetail, locationOn: 
             try {
                 FamilyApi.unpair(vm.seniorId)
                 vm.reload()
-                vm.toast("Móvil desemparejado")
+                vm.toast(str(R.string.settings_unpaired_toast))
             } finally {
                 busy = false
             }
@@ -190,9 +193,9 @@ private fun PhoneSection(vm: SeniorViewModel, detail: SeniorDetail, locationOn: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusDot(detail.online)
                 Spacer(Modifier.width(10.dp))
-                Text(detail.device?.model ?: "Móvil emparejado", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                Text(detail.device?.model ?: stringResource(R.string.settings_paired_phone), Modifier.weight(1f), fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(8.dp))
-                Hint("Visto ${ago(detail.lastSeen)}")
+                Hint(stringResource(R.string.common_last_seen, ago(detail.lastSeen)))
             }
             detail.status?.let { StatusPills(it, locationOn) }
         }
@@ -200,13 +203,9 @@ private fun PhoneSection(vm: SeniorViewModel, detail: SeniorDetail, locationOn: 
         // El código: siempre que no esté emparejado y, si lo está, mientras se cambia de móvil
         if (!detail.paired || code != null) {
             if (detail.paired) {
-                Text("Para cambiar de móvil, instala Grandpa en el nuevo y, en el asistente, introduce este código. El actual sigue funcionando hasta entonces.")
+                Text(stringResource(R.string.settings_pair_change_hint))
             } else {
-                Text(buildAnnotatedString {
-                    append("Instala la app ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Grandpa") }
-                    append(" en su móvil y, en el asistente, introduce este código:")
-                })
+                Text(boldPart(stringResource(R.string.settings_pair_install, "Grandpa"), "Grandpa"))
             }
             if (code != null && expires != null) {
                 if (now < expires) {
@@ -221,40 +220,42 @@ private fun PhoneSection(vm: SeniorViewModel, detail: SeniorDetail, locationOn: 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Hint("Esperando a que su móvil lo use…")
+                        Hint(stringResource(R.string.settings_pair_waiting))
                     }
                     // Por si se le dicta por teléfono o WhatsApp a quien esté con él
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        TextButton(onClick = { shareCode(context, code) }) { Text("Compartir el código") }
+                        TextButton(onClick = { shareCode(context, code) }) { Text(stringResource(R.string.settings_share_code)) }
                     }
                 } else {
-                    Hint("El código ha caducado. Genera otro.")
+                    Hint(stringResource(R.string.settings_code_expired))
                 }
             }
         }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (detail.paired && code == null) {
-                OutlinedButton(onClick = { ask = PhoneAsk.NEW_CODE }, enabled = !busy) { Text("Emparejar otro móvil") }
+                OutlinedButton(onClick = { ask = PhoneAsk.NEW_CODE }, enabled = !busy) { Text(stringResource(R.string.settings_pair_other)) }
             } else {
-                Button(onClick = { newCode() }, enabled = !busy) { Text(if (code != null) "Generar otro código" else "Generar código") }
+                Button(onClick = { newCode() }, enabled = !busy) {
+                    Text(stringResource(if (code != null) R.string.settings_generate_other else R.string.settings_generate_code))
+                }
             }
-            if (detail.paired) DangerButton("Desemparejar", enabled = !busy) { ask = PhoneAsk.UNPAIR }
+            if (detail.paired) DangerButton(stringResource(R.string.settings_unpair), enabled = !busy) { ask = PhoneAsk.UNPAIR }
         }
     }
 
     when (ask) {
         PhoneAsk.NEW_CODE -> ConfirmDialog(
-            title = "¿Emparejar otro móvil?",
-            text = "El móvil actual dejará de estar conectado en cuanto se empareje el nuevo.",
-            confirm = "Generar código",
+            title = stringResource(R.string.settings_pair_other_title),
+            text = stringResource(R.string.settings_pair_other_body),
+            confirm = stringResource(R.string.settings_generate_code),
             onConfirm = { ask = null; newCode() },
             onDismiss = { ask = null },
         )
         PhoneAsk.UNPAIR -> ConfirmDialog(
-            title = "¿Desemparejar el móvil?",
-            text = "El móvil dejará de recibir cambios y de enviar su ubicación. Para volver a conectarlo hará falta un código nuevo.",
-            confirm = "Desemparejar",
+            title = stringResource(R.string.settings_unpair_title),
+            text = stringResource(R.string.settings_unpair_body),
+            confirm = stringResource(R.string.settings_unpair),
             danger = true,
             onConfirm = { ask = null; unpair() },
             onDismiss = { ask = null },
@@ -268,11 +269,11 @@ private fun PhoneSection(vm: SeniorViewModel, detail: SeniorDetail, locationOn: 
 @Composable
 private fun StatusPills(st: DeviceStatus, locationOn: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Pill(if (st.isDefaultHome) "Pantalla de inicio ✓" else "No es la pantalla de inicio", st.isDefaultHome)
-        Pill(if (st.isDefaultDialer) "App de teléfono ✓" else "No es la app de teléfono", st.isDefaultDialer)
+        Pill(stringResource(if (st.isDefaultHome) R.string.status_home_ok else R.string.status_not_home), st.isDefaultHome)
+        Pill(stringResource(if (st.isDefaultDialer) R.string.status_dialer_ok else R.string.status_not_dialer), st.isDefaultDialer)
         if (locationOn) {
             val ok = st.locationPermission == "always" && st.locationEnabled
-            Pill(if (ok) "Ubicación ✓" else "Problema con la ubicación", ok)
+            Pill(stringResource(if (ok) R.string.status_location_ok else R.string.status_location_problem), ok)
         }
         if (st.appVersion.isNotBlank()) Pill("v${st.appVersion}", null)
     }
@@ -305,26 +306,36 @@ private fun spacedCode(code: String) = code.chunked(3).joinToString(" ")
 /** "Caduca en 25 min" (el código dura media hora). */
 private fun expiresIn(expires: Long, now: Long): String {
     val min = ((expires - now + 59_999) / 60_000).coerceAtLeast(1)
-    return if (min < 60) "Caduca en $min min" else "Caduca a las ${SimpleDateFormat("HH:mm", spanish).format(Date(expires))}"
+    return if (min < 60) str(R.string.settings_code_expires_in, min) else str(R.string.settings_code_expires_at, clockFmt(expires))
 }
 
 private fun shareCode(context: Context, code: String) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
-        .putExtra(Intent.EXTRA_TEXT, "Instala la app Grandpa en el móvil y, en el asistente, introduce este código: ${spacedCode(code)}")
-    context.startActivity(Intent.createChooser(send, "Compartir el código"))
+        .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.settings_share_text, spacedCode(code)))
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.settings_share_code)))
+}
+
+/** [text] con [bold] en negrita (el nombre de la app, la palabra que hay que escribir…), esté donde esté en la frase. */
+private fun boldPart(text: String, bold: String): AnnotatedString = buildAnnotatedString {
+    val i = text.indexOf(bold)
+    if (i < 0) {
+        append(text)
+        return@buildAnnotatedString
+    }
+    append(text.substring(0, i))
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }
+    append(text.substring(i + bold.length))
 }
 
 // ---------------------------------------------------------------- Pantalla
 
 @Composable
 private fun ScreenSection(vm: SeniorViewModel, ui: UiConfig) {
-    SectionTitle("Pantalla")
+    SectionTitle(stringResource(R.string.menu_screen))
     SectionCard {
-        Text(buildAnnotatedString {
-            append("Tamaño del texto: ")
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${(ui.fontScale * 100).roundToInt()} %") }
-        })
+        val size = stringResource(R.string.common_percent, (ui.fontScale * 100).roundToInt())
+        Text(boldPart(stringResource(R.string.settings_text_size, size), size))
         Slider(
             value = ui.fontScale,
             // De 0,1 en 0,1 y redondeado, para que no se guarde 1.2000001
@@ -336,20 +347,20 @@ private fun ScreenSection(vm: SeniorViewModel, ui: UiConfig) {
             steps = 7,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Hint("80 %")
-            Hint("160 %")
+            Hint(stringResource(R.string.common_percent, 80))
+            Hint(stringResource(R.string.common_percent, 160))
         }
         HorizontalDivider()
-        SwitchRow("Alto contraste", "Fondo negro y letras blancas, para quien ve poco.", ui.highContrast) { v ->
+        SwitchRow(stringResource(R.string.settings_high_contrast), stringResource(R.string.settings_high_contrast_hint), ui.highContrast) { v ->
             vm.edit { it.copy(ui = it.ui.copy(highContrast = v)) }
         }
-        SwitchRow("Mostrar la fecha completa bajo la hora", null, ui.showDate) { v ->
+        SwitchRow(stringResource(R.string.settings_show_date), null, ui.showDate) { v ->
             vm.edit { it.copy(ui = it.ui.copy(showDate = v)) }
         }
         // Los botones «Contactos» y «Mensajes» del inicio están ahora en Ajustes → «Botones» (ButtonsPage.kt)
         SwitchRow(
-            "Rueda ⚙ del «Menú de la familia» en Aplicaciones",
-            "Quítala cuando ya esté todo configurado. El menú se sigue abriendo manteniendo pulsada la hora 3 segundos (con el PIN, si lo hay).",
+            stringResource(R.string.settings_menu_button),
+            stringResource(R.string.settings_menu_button_hint),
             ui.showMenuButton,
         ) { v -> vm.edit { it.copy(ui = it.ui.copy(showMenuButton = v)) } }
     }
@@ -366,56 +377,63 @@ private fun ScreenSection(vm: SeniorViewModel, ui: UiConfig) {
 private fun DeviceSection(vm: SeniorViewModel, d: DeviceConfig, st: DeviceStatus?) {
     fun change(update: (DeviceConfig) -> DeviceConfig) = vm.edit { it.copy(device = update(it.device)) }
     SectionTitle(CONNECTIONS_TITLE)
-    Hint("Lo que Grandpa mantiene bien en su móvil. Android no deja que ninguna app encienda el Wi-Fi, los datos o el NFC: si los apaga, le sale en el inicio un aviso grande con un botón para volver a encenderlos.")
+    Hint(stringResource(R.string.settings_device_hint))
     Spacer(Modifier.height(12.dp))
     SectionCard {
         if (st?.wifiEnabled != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (st.airplaneMode == true) Pill("✈️ Modo avión", false)
-                Pill(if (st.wifiEnabled == true) "Wi-Fi ✓" else "Wi-Fi apagado", st.wifiEnabled)
-                Pill(if (st.mobileDataEnabled == true) "Datos ✓" else "Datos apagados", st.mobileDataEnabled)
-                st.nfcEnabled?.let { Pill(if (it) "NFC ✓" else "NFC apagado", it) }
-                if (st.quietActive == true) Pill("🌙 No molestar", null)
+                if (st.airplaneMode == true) Pill(stringResource(R.string.status_airplane), false)
+                Pill(stringResource(if (st.wifiEnabled == true) R.string.status_wifi_on else R.string.status_wifi_off), st.wifiEnabled)
+                Pill(stringResource(if (st.mobileDataEnabled == true) R.string.status_data_on else R.string.status_data_off), st.mobileDataEnabled)
+                st.nfcEnabled?.let { Pill(stringResource(if (it) R.string.status_nfc_on else R.string.status_nfc_off), it) }
+                if (st.quietActive == true) Pill(stringResource(R.string.status_quiet), null)
             }
         }
         SwitchRow(
-            "Ubicación siempre encendida",
-            if (st?.secureSettings == true) "Si la apaga, se vuelve a encender sola." else "Si la apaga, le sale un aviso para encenderla con un toque.",
+            stringResource(R.string.settings_keep_location),
+            stringResource(if (st?.secureSettings == true) R.string.settings_keep_location_auto else R.string.settings_keep_location_notice),
             d.keepLocationOn,
         ) { v -> change { it.copy(keepLocationOn = v) } }
         SwitchRow(
-            "Avisarle si se queda sin internet",
-            "Si apaga el Wi-Fi y los datos, o pone el modo avión: así no os quedáis sin saber de su móvil.",
+            stringResource(R.string.settings_warn_internet),
+            stringResource(R.string.settings_warn_internet_hint),
             d.warnNoInternet,
         ) { v -> change { it.copy(warnNoInternet = v) } }
         SwitchRow(
-            "Paga con el móvil (NFC)",
-            "Aviso si apaga el NFC, que es lo que hace falta para pagar acercando el móvil.",
+            stringResource(R.string.settings_warn_nfc),
+            stringResource(R.string.settings_warn_nfc_hint),
             d.warnNfc,
         ) { v -> change { it.copy(warnNfc = v) } }
         SwitchRow(
-            "Volumen siempre al máximo",
-            "Timbre, llamadas, vídeos y alarmas, y sin modo silencio (salvo con «No molestar»).",
+            stringResource(R.string.settings_volume_max),
+            stringResource(R.string.settings_volume_max_hint),
             d.volumeMax,
         ) { v -> change { it.copy(volumeMax = v) } }
         SwitchRow(
-            "Accesos rápidos sencillos",
-            "Al deslizar desde arriba solo queda la linterna, para que no apague sin querer la ubicación ni ponga el modo avión. " +
-                "Solo en móviles preparados con el ordenador" + if (st?.secureSettings == false) " (el suyo no lo está)." else ".",
+            stringResource(R.string.settings_quick_settings),
+            stringResource(
+                if (st?.secureSettings == false) R.string.settings_quick_settings_hint_not_ready else R.string.settings_quick_settings_hint,
+            ),
             d.simpleQuickSettings,
         ) { v -> change { it.copy(simpleQuickSettings = v) } }
         HorizontalDivider()
-        Text("Brillo de la pantalla", style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.settings_brightness), style = MaterialTheme.typography.bodyLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (listOf(0, 40, 60, 80, 100) + listOfNotNull(d.brightness.takeIf { it > 0 })).distinct().sorted().forEach { v ->
                 FilterChip(
                     selected = d.brightness == v,
                     onClick = { change { it.copy(brightness = v) } },
-                    label = { Text(if (v == 0) "El suyo" else "$v %") },
+                    label = { Text(if (v == 0) stringResource(R.string.settings_brightness_own) else stringResource(R.string.common_percent, v)) },
                 )
             }
         }
-        Hint(if (d.brightness == 0) "No se toca: el que tenga puesto (o el automático)." else "Siempre al ${d.brightness} %" + if (d.brightness == 100) ": gasta más batería." else ".")
+        Hint(
+            when (d.brightness) {
+                0 -> stringResource(R.string.settings_brightness_untouched)
+                100 -> stringResource(R.string.settings_brightness_max, d.brightness)
+                else -> stringResource(R.string.settings_brightness_fixed, d.brightness)
+            },
+        )
     }
 }
 
@@ -453,20 +471,23 @@ private fun PinSection(vm: SeniorViewModel, hasPin: Boolean) {
                 FamilyApi.setPin(vm.seniorId, pin)
                 pin = ""
                 vm.reload()
-                vm.toast("PIN guardado")
+                vm.toast(str(R.string.settings_pin_saved))
             } finally {
                 busy = false
             }
         }
     }
 
-    SectionTitle("PIN de ajustes")
+    SectionTitle(stringResource(R.string.menu_pin))
     val warn = MaterialTheme.colorScheme.secondary
+    val intro = stringResource(R.string.settings_pin_intro)
+    val state = stringResource(if (hasPin) R.string.settings_pin_set else R.string.settings_pin_none)
     Text(
         buildAnnotatedString {
-            append("Protege la salida del launcher y los ajustes del móvil. ")
-            if (hasPin) append("Ya hay un PIN puesto.")
-            else withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = warn)) { append("Aún no hay PIN: cualquiera puede salir del launcher.") }
+            append(intro)
+            append(" ")
+            if (hasPin) append(state)
+            else withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = warn)) { append(state) }
         },
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -478,15 +499,17 @@ private fun PinSection(vm: SeniorViewModel, hasPin: Boolean) {
                 value = pin,
                 onValueChange = { pin = it.filter(Char::isDigit).take(8) },
                 modifier = Modifier.weight(1f),
-                label = { Text(if (hasPin) "Nuevo PIN" else "PIN") },
-                placeholder = { Text("4 a 8 números") },
+                label = { Text(stringResource(if (hasPin) R.string.settings_pin_new else R.string.settings_pin)) },
+                placeholder = { Text(stringResource(R.string.settings_pin_placeholder)) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { send() }),
             )
             Spacer(Modifier.width(8.dp))
-            Button(onClick = { send() }, enabled = valid && !busy) { Text(if (hasPin) "Cambiar PIN" else "Poner PIN") }
+            Button(onClick = { send() }, enabled = valid && !busy) {
+                Text(stringResource(if (hasPin) R.string.settings_pin_change else R.string.settings_pin_put))
+            }
         }
     }
 }
@@ -495,12 +518,12 @@ private fun PinSection(vm: SeniorViewModel, hasPin: Boolean) {
 
 @Composable
 private fun AlertSettingsSection(vm: SeniorViewModel, alerts: AlertsConfig) {
-    SectionTitle("Avisos")
+    SectionTitle(stringResource(R.string.menu_alerts))
     SectionCard {
-        NumberRow("Avisar con la batería por debajo de (%)", alerts.lowBatteryPercent, 5..50) { v ->
+        NumberRow(stringResource(R.string.settings_low_battery), alerts.lowBatteryPercent, 5..50) { v ->
             vm.edit { it.copy(alerts = it.alerts.copy(lowBatteryPercent = v)) }
         }
-        NumberRow("Avisar si el móvil no conecta en (horas)", alerts.offlineHours, 1..72) { v ->
+        NumberRow(stringResource(R.string.settings_offline_hours), alerts.offlineHours, 1..72) { v ->
             vm.edit { it.copy(alerts = it.alerts.copy(offlineHours = v)) }
         }
     }
@@ -522,7 +545,7 @@ private fun NumberRow(label: String, value: Int, range: IntRange, onChange: (Int
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label)
             Text(
-                if (ok) "De ${range.first} a ${range.last}" else "Tiene que estar entre ${range.first} y ${range.last}",
+                stringResource(if (ok) R.string.settings_range else R.string.settings_range_error, range.first, range.last),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
@@ -563,28 +586,31 @@ private fun MembersSection(vm: SeniorViewModel, detail: SeniorDetail) {
                 FamilyApi.addMember(vm.seniorId, email)
                 email = ""
                 vm.reload()
-                vm.toast("Familiar añadido")
+                vm.toast(str(R.string.settings_member_added))
             } finally {
                 busy = false
             }
         }
     }
 
-    SectionTitle("Familiares con acceso")
+    SectionTitle(stringResource(R.string.menu_family))
     SectionCard {
         detail.members.forEach { m ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(m.name + if (me.equals(m.email, ignoreCase = true)) " (tú)" else "", fontWeight = FontWeight.Medium)
+                    Text(
+                        if (me.equals(m.email, ignoreCase = true)) stringResource(R.string.settings_member_you, m.name) else m.name,
+                        fontWeight = FontWeight.Medium,
+                    )
                     Hint(m.email)
                 }
                 when {
-                    m.role == "owner" -> Pill("Responsable", null)
+                    m.role == "owner" -> Pill(stringResource(R.string.settings_member_owner), null)
                     // Solo quien lo creó puede quitar a los demás
                     detail.isOwner -> TextButton(
                         onClick = { removing = m },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text("Quitar") }
+                    ) { Text(stringResource(R.string.common_remove)) }
                 }
             }
         }
@@ -594,29 +620,29 @@ private fun MembersSection(vm: SeniorViewModel, detail: SeniorDetail) {
                 value = email,
                 onValueChange = { email = it.trim() },
                 modifier = Modifier.weight(1f),
-                label = { Text("Email de otro familiar") },
+                label = { Text(stringResource(R.string.settings_member_email)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { invite() }),
             )
             Spacer(Modifier.width(8.dp))
-            Button(onClick = { invite() }, enabled = valid && !busy) { Text("Invitar") }
+            Button(onClick = { invite() }, enabled = valid && !busy) { Text(stringResource(R.string.settings_member_invite)) }
         }
-        Hint("La otra persona tiene que haber creado antes su cuenta en Find My Grandpa (o en el panel web).")
+        Hint(stringResource(R.string.settings_member_hint))
     }
 
     removing?.let { m ->
         ConfirmDialog(
-            title = "¿Quitar a ${m.name}?",
-            text = "Dejará de ver a ${detail.name} y de recibir sus avisos.",
-            confirm = "Quitar",
+            title = stringResource(R.string.settings_member_remove_title, m.name),
+            text = stringResource(R.string.settings_member_remove_body, detail.name),
+            confirm = stringResource(R.string.common_remove),
             danger = true,
             onConfirm = {
                 removing = null
                 vm.launch {
                     FamilyApi.removeMember(vm.seniorId, m.id)
                     vm.reload()
-                    vm.toast("${m.name} ya no tiene acceso")
+                    vm.toast(str(R.string.settings_member_removed, m.name))
                 }
             },
             onDismiss = { removing = null },
@@ -641,14 +667,14 @@ private fun NameSection(vm: SeniorViewModel, name: String) {
             try {
                 FamilyApi.rename(vm.seniorId, text)
                 vm.reload()
-                vm.toast("Nombre cambiado")
+                vm.toast(str(R.string.settings_name_changed))
             } finally {
                 busy = false
             }
         }
     }
 
-    SectionTitle("Nombre")
+    SectionTitle(stringResource(R.string.menu_name))
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -660,7 +686,7 @@ private fun NameSection(vm: SeniorViewModel, name: String) {
                 keyboardActions = KeyboardActions(onDone = { rename() }),
             )
             Spacer(Modifier.width(8.dp))
-            Button(onClick = { rename() }, enabled = canSave) { Text("Cambiar") }
+            Button(onClick = { rename() }, enabled = canSave) { Text(stringResource(R.string.settings_name_change)) }
         }
     }
 }
@@ -670,35 +696,32 @@ private fun NameSection(vm: SeniorViewModel, name: String) {
 @Composable
 private fun DangerSection(vm: SeniorViewModel, name: String, onDeleted: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
-    SectionTitle("Zona peligrosa")
+    SectionTitle(stringResource(R.string.settings_danger_zone))
     SectionCard {
-        DangerButton("Eliminar a $name y todos sus datos", Modifier.fillMaxWidth()) { asking = true }
+        DangerButton(stringResource(R.string.settings_delete_senior, name), Modifier.fillMaxWidth()) { asking = true }
     }
     if (asking) DeleteDialog(vm, name, onDismiss = { asking = false }, onDeleted = onDeleted)
 }
 
-/** Hay que escribir ELIMINAR, como en el panel: no se puede deshacer. */
+/** Hay que escribir ELIMINAR (en inglés, DELETE: la palabra va en strings.xml), como en el panel: no se puede deshacer. */
 @Composable
 private fun DeleteDialog(vm: SeniorViewModel, name: String, onDismiss: () -> Unit, onDeleted: () -> Unit) {
     var typed by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    val ok = typed.trim() == "ELIMINAR"
+    val word = stringResource(R.string.settings_delete_word)
+    val ok = typed.trim() == word
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("¿Eliminar a $name?") },
+        title = { Text(stringResource(R.string.settings_delete_title, name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Se borrarán sus contactos, sus ajustes, el historial de ubicaciones y los avisos, y su móvil dejará de estar conectado. No se puede deshacer.")
-                Text(buildAnnotatedString {
-                    append("Escribe ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("ELIMINAR") }
-                    append(" para confirmar:")
-                })
+                Text(stringResource(R.string.settings_delete_body))
+                Text(boldPart(stringResource(R.string.settings_delete_type, word), word))
                 OutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it },
                     singleLine = true,
-                    placeholder = { Text("ELIMINAR") },
+                    placeholder = { Text(word) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
                 )
             }
@@ -719,9 +742,9 @@ private fun DeleteDialog(vm: SeniorViewModel, name: String, onDismiss: () -> Uni
                         }
                     }
                 },
-            ) { Text("Eliminar") }
+            ) { Text(stringResource(R.string.settings_delete)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -776,6 +799,6 @@ private fun ConfirmDialog(
                 else ButtonDefaults.textButtonColors(),
             ) { Text(confirm) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }

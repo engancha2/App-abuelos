@@ -60,11 +60,11 @@ android {
     productFlavors {
         create("directa") {
             dimension = "canal"
-            buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("boolean", "DIRECTA", "true")
         }
         create("play") {
             dimension = "canal"
-            buildConfigField("boolean", "SELF_UPDATE", "false")
+            buildConfigField("boolean", "DIRECTA", "false")
         }
     }
     compileOptions {

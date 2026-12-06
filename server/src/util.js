@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { RINGTONE_IDS } from './ringtones.js';
+import { countryCode } from './countries.js';
 
 export const now = () => Date.now();
 export const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -38,10 +39,34 @@ export function haversineMeters(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-/** Igual que Phone.matchKey en Android: compara por los últimos 9 dígitos (+34 600 11 22 33 == 600112233). */
+/** Prefijos de país de dos cifras; los de una son el 1 y el 7, y el resto tienen tres (ninguno empieza como otro). */
+const TWO_DIGIT_CODES = new Set(['20', '27', '30', '31', '32', '33', '34', '36', '39', '40', '41', '43', '44', '45', '46', '47',
+  '48', '49', '51', '52', '53', '54', '55', '56', '57', '58', '60', '61', '62', '63', '64', '65', '66', '81', '82', '84', '86',
+  '90', '91', '92', '93', '94', '95', '98']);
+
+/**
+ * Igual que Phone.matchKey en Android: la clave para saber si dos teléfonos son el mismo, en cualquier país.
+ * Sin el prefijo de país (+34, 0052…) ni los ceros de delante, los últimos 9 dígitos: +34 600 11 22 33 == 600112233,
+ * +502 5123 4567 == 5123 4567 (Guatemala, 8 cifras), +44 7911 123456 == 07911 123456 (Reino Unido, con su 0).
+ */
 export function phoneKey(number) {
-  const digits = String(number ?? '').replace(/\D/g, '');
-  return digits.length < 3 ? null : digits.slice(-9);
+  const raw = String(number ?? '').trim();
+  let digits = raw.replace(/\D/g, '');
+  if (digits.length < 3) return null;
+  const intl = raw.startsWith('+') ? digits : digits.startsWith('00') ? digits.slice(2) : null;
+  if (intl) digits = intl.slice('17'.includes(intl[0]) ? 1 : TWO_DIGIT_CODES.has(intl.slice(0, 2)) ? 2 : 3);
+  // El 0 de delante (el de llamar dentro del país) fuera, pero no en los números cortos (091, 016…)
+  const national = digits.length >= 7 ? digits.replace(/^0+/, '') : digits;
+  return national.length < 3 ? null : national.slice(-9);
+}
+
+/** El prefijo de país de un número internacional ("+52 55…" → "52"); null si no lo lleva. */
+export function callingCodeOf(number) {
+  const raw = String(number ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
+  const intl = raw.startsWith('+') ? digits : digits.startsWith('00') ? digits.slice(2) : null;
+  if (!intl || intl.length < 4) return null;
+  return intl.slice(0, '17'.includes(intl[0]) ? 1 : TWO_DIGIT_CODES.has(intl.slice(0, 2)) ? 2 : 3);
 }
 
 /** Si la versión de la app ("1.0.3") es esa o más nueva. Sin versión (o rara), false. */
@@ -299,6 +324,7 @@ export function sanitizeConfig(input, defaults) {
       .map((n) => phoneKey(n)).filter(Boolean))].slice(0, 500),
     ui: sanitizeUi(c.ui),
     sos: sanitizeSos(c.sos),
+    country: countryCode(c.country),
     pinHash: typeof c.pinHash === 'string' && /^[a-f0-9]{64}$/.test(c.pinHash) ? c.pinHash : null,
     alerts: {
       lowBatteryPercent: clampInt(c.alerts?.lowBatteryPercent, 5, 50, defaults.alerts.lowBatteryPercent),

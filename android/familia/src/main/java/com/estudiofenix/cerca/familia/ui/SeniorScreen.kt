@@ -1,6 +1,7 @@
 package com.estudiofenix.cerca.familia.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,10 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.estudiofenix.cerca.familia.R
 import com.estudiofenix.cerca.familia.data.SeniorDetail
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.ui.tabs.AlertsTab
 import com.estudiofenix.cerca.familia.ui.tabs.AppsTab
 import com.estudiofenix.cerca.familia.ui.tabs.ButtonsPage
@@ -76,11 +80,11 @@ import com.estudiofenix.cerca.familia.ui.tabs.pageTitle
  * El menú de abajo: lo que pasa (Mapa, Avisos), lo que tiene su móvil y lo que se le configura.
  * «Su móvil» y «Ajustes» abren un menú; cada fila, una página («movil/registro», «ajustes/pantalla»…).
  */
-private enum class Section(val key: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
-    MAPA("mapa", "Mapa", Icons.Outlined.Map, Icons.Filled.Map),
-    AVISOS("avisos", "Avisos", Icons.Outlined.Notifications, Icons.Filled.Notifications),
-    MOVIL("movil", "Su móvil", Icons.Outlined.PhoneAndroid, Icons.Filled.PhoneAndroid),
-    AJUSTES("ajustes", "Ajustes", Icons.Outlined.Settings, Icons.Filled.Settings),
+private enum class Section(val key: String, @StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
+    MAPA("mapa", R.string.menu_map, Icons.Outlined.Map, Icons.Filled.Map),
+    AVISOS("avisos", R.string.menu_alerts, Icons.Outlined.Notifications, Icons.Filled.Notifications),
+    MOVIL("movil", R.string.menu_their_phone, Icons.Outlined.PhoneAndroid, Icons.Filled.PhoneAndroid),
+    AJUSTES("ajustes", R.string.menu_settings, Icons.Outlined.Settings, Icons.Filled.Settings),
 }
 
 /** Las pestañas de antes (estado guardado de una versión vieja…) a su sitio nuevo. */
@@ -124,11 +128,11 @@ fun SeniorScreen(seniorId: Long, tab: String, onTab: (String) -> Unit, onBack: (
                     title = { TopTitle(page, detail) },
                     navigationIcon = {
                         IconButton(onClick = { if (page != null) onTab(section.key) else leave() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                         }
                     },
                     actions = {
-                        IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, contentDescription = "Actualizar") }
+                        IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.common_refresh)) }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
@@ -150,7 +154,9 @@ fun SeniorScreen(seniorId: Long, tab: String, onTab: (String) -> Unit, onBack: (
         Box(Modifier.fillMaxSize().padding(padding)) {
             CompositionLocalProvider(LocalPageTitle provides page) {
                 when {
-                    detail == null && vm.loadError != null -> EmptyState("No se ha podido cargar", vm.loadError, "Reintentar") { vm.refresh() }
+                    detail == null && vm.loadError != null -> EmptyState(
+                        stringResource(R.string.common_load_failed), vm.loadError, stringResource(R.string.common_retry),
+                    ) { vm.refresh() }
                     detail == null || vm.draft == null -> Loading()
                     else -> when (route) {
                         "avisos" -> AlertsTab(vm)
@@ -177,10 +183,12 @@ fun SeniorScreen(seniorId: Long, tab: String, onTab: (String) -> Unit, onBack: (
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
-            title = { Text("Tienes cambios sin guardar") },
-            text = { Text("Si sales ahora, no llegarán a su móvil.") },
-            confirmButton = { TextButton(onClick = { confirmLeave = false; vm.save() }) { Text("Guardar") } },
-            dismissButton = { TextButton(onClick = { confirmLeave = false; vm.discard(); onBack() }) { Text("Salir sin guardar") } },
+            title = { Text(stringResource(R.string.senior_unsaved_title)) },
+            text = { Text(stringResource(R.string.senior_unsaved_body)) },
+            confirmButton = { TextButton(onClick = { confirmLeave = false; vm.save() }) { Text(stringResource(R.string.common_save)) } },
+            dismissButton = {
+                TextButton(onClick = { confirmLeave = false; vm.discard(); onBack() }) { Text(stringResource(R.string.senior_leave_without_saving)) }
+            },
         )
     }
 }
@@ -204,9 +212,9 @@ private fun TopTitle(page: String?, detail: SeniorDetail?) {
 }
 
 private fun statusLine(d: SeniorDetail): String {
-    if (!d.paired) return "Móvil sin emparejar"
-    val battery = d.status?.let { st -> st.battery?.let { " · 🔋 $it %" + if (st.charging) " ⚡" else "" } }.orEmpty()
-    return (if (d.online) "Conectado" else "Visto ${ago(d.lastSeen)}") + battery
+    if (!d.paired) return str(R.string.senior_not_paired)
+    val battery = d.status?.let { st -> st.battery?.let { " · 🔋 " + str(R.string.common_percent, it) + if (st.charging) " ⚡" else "" } }.orEmpty()
+    return (if (d.online) str(R.string.common_connected) else str(R.string.common_last_seen, ago(d.lastSeen))) + battery
 }
 
 @Composable
@@ -223,7 +231,7 @@ private fun BottomMenu(current: Section, pending: Int, onSelect: (Section) -> Un
                     if (s == Section.AVISOS && pending > 0) BadgedBox(badge = { Badge { Text("$pending") } }) { Icon(icon, contentDescription = null) }
                     else Icon(icon, contentDescription = null)
                 },
-                label = { Text(s.label) },
+                label = { Text(stringResource(s.label)) },
                 colors = NavigationBarItemDefaults.colors(
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -243,12 +251,12 @@ private fun SaveBar(vm: SeniorViewModel) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                "Sin guardar", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                stringResource(R.string.senior_unsaved), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            OutlinedButton(onClick = { vm.discard() }, enabled = !vm.saving) { Text("Descartar") }
+            OutlinedButton(onClick = { vm.discard() }, enabled = !vm.saving) { Text(stringResource(R.string.senior_discard)) }
             Button(onClick = { vm.save() }, enabled = !vm.saving) {
-                if (vm.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Guardar y enviar")
+                if (vm.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.senior_save_send))
             }
         }
     }

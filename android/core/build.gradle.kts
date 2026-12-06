@@ -22,4 +22,5 @@ android {
 
 dependencies {
     api(libs.kotlinx.serialization.json)
+    testImplementation("junit:junit:4.13.2") // ./gradlew :core:testDebugUnitTest
 }

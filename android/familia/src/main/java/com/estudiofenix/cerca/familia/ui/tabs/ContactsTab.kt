@@ -59,6 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,8 +75,11 @@ import coil.compose.AsyncImage
 import com.estudiofenix.cerca.data.BookContact
 import com.estudiofenix.cerca.data.Config
 import com.estudiofenix.cerca.data.Contact
+import com.estudiofenix.cerca.data.Countries
 import com.estudiofenix.cerca.data.Phone
+import com.estudiofenix.cerca.familia.R
 import com.estudiofenix.cerca.familia.data.FamilyApi
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.ui.EmptyState
 import com.estudiofenix.cerca.familia.ui.FamiliaColors
 import com.estudiofenix.cerca.familia.ui.Hint
@@ -164,9 +169,9 @@ fun ContactsTab(vm: SeniorViewModel) {
                 vm.reload()
                 vm.toast(
                     when {
-                        r.needsUpdate -> "Foto guardada. Le saldrá en su móvil cuando tenga la versión nueva de Grandpa."
-                        r.live -> "Foto puesta en su agenda"
-                        else -> "Foto guardada: se le pondrá en cuanto su móvil se conecte"
+                        r.needsUpdate -> str(R.string.contacts_photo_needs_update)
+                        r.live -> str(R.string.contacts_photo_set)
+                        else -> str(R.string.contacts_photo_pending)
                     },
                 )
             } finally {
@@ -182,7 +187,7 @@ fun ContactsTab(vm: SeniorViewModel) {
         scope.launch {
             val picked = readAgendaPhone(context.applicationContext, uri)
             if (picked == null) {
-                vm.toast("No se ha podido leer ese contacto")
+                vm.toast(str(R.string.contacts_pick_failed))
             } else {
                 val (name, phone) = picked
                 form = (form ?: ContactForm()).copy(name = name.trim().take(MAX_NAME), phone = phone.trim())
@@ -194,13 +199,13 @@ fun ContactsTab(vm: SeniorViewModel) {
         try {
             pickFromAgenda.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
         } catch (e: ActivityNotFoundException) {
-            vm.toast("No hay ninguna agenda de contactos en este móvil")
+            vm.toast(str(R.string.contacts_no_agenda))
         }
     }
 
     fun saveForm(f: ContactForm) {
         if (f.id == null && contacts.size >= MAX_CONTACTS) {
-            vm.toast("Máximo $MAX_CONTACTS contactos")
+            vm.toast(str(R.string.contacts_max, MAX_CONTACTS))
             return
         }
         val name = f.name.trim().take(MAX_NAME)
@@ -212,17 +217,17 @@ fun ContactsTab(vm: SeniorViewModel) {
         }
         form = null
         // Venía de su agenda: lo siguiente es la foto (y no olvidar guardar)
-        if (f.id == null && f.options.isNotEmpty()) vm.toast("$name ya está en la lista. Ponle una foto con «Foto» y pulsa «Guardar y enviar».")
+        if (f.id == null && f.options.isNotEmpty()) vm.toast(str(R.string.contacts_added_from_book, name))
     }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Hint("Aparecen como botones grandes en la pantalla de inicio, en este orden. Máximo $MAX_CONTACTS; lo ideal son 4–6.")
+        Hint(stringResource(R.string.contacts_hint, MAX_CONTACTS))
 
         if (contacts.isEmpty()) SectionCard {
-            EmptyState("Aún no hay contactos.", "Añade a las personas a las que más llama: hijos, nietos, el médico…")
+            EmptyState(stringResource(R.string.contacts_empty_title), stringResource(R.string.contacts_empty_body))
         }
 
         contacts.forEachIndexed { i, c ->
@@ -247,14 +252,14 @@ fun ContactsTab(vm: SeniorViewModel) {
         }
 
         if (full) Text(
-            "Ya hay $MAX_CONTACTS contactos, el máximo. Quita alguno para añadir otro.",
+            stringResource(R.string.contacts_full, MAX_CONTACTS),
             color = FamiliaColors.warning, style = MaterialTheme.typography.bodyMedium,
         )
         Button(onClick = { form = ContactForm() }, enabled = !full, modifier = Modifier.fillMaxWidth()) {
-            Text("＋  Añadir contacto")
+            Text(stringResource(R.string.contacts_add_button))
         }
         OutlinedButton(onClick = { openAgenda() }, enabled = !full, modifier = Modifier.fillMaxWidth()) {
-            Text("Elegir de mi agenda")
+            Text(stringResource(R.string.contacts_pick_from_mine))
         }
 
         // La agenda de SU móvil: para pasar al inicio (con foto) a quien ya tiene guardado
@@ -277,7 +282,7 @@ fun ContactsTab(vm: SeniorViewModel) {
                 }),
                 onHide = { entry ->
                     vm.edit { cfg -> cfg.copy(hiddenContacts = (cfg.hiddenContacts + entry.numbers.mapNotNull { Phone.matchKey(it) }).distinct()) }
-                    vm.toast("${entry.name} oculto. Pulsa «Guardar y enviar» para que deje de salirle.")
+                    vm.toast(str(R.string.contacts_hidden_toast, entry.name))
                 },
                 onShow = { entry ->
                     val keys = entry.numbers.mapNotNull { Phone.matchKey(it) }.toSet()
@@ -291,12 +296,9 @@ fun ContactsTab(vm: SeniorViewModel) {
     deletingBook?.let { entry ->
         AlertDialog(
             onDismissRequest = { deletingBook = null },
-            title = { Text("¿Borrar a ${entry.name} de su agenda?") },
+            title = { Text(stringResource(R.string.contacts_delete_title, entry.name)) },
             text = {
-                Text(
-                    "Se borra de la agenda de su móvil (y de su cuenta de Google, si la tiene sincronizada). " +
-                        "No se puede deshacer. Si su móvil no está conectado, se borrará en cuanto se conecte.",
-                )
+                Text(stringResource(R.string.contacts_delete_text))
             },
             confirmButton = {
                 TextButton(
@@ -308,17 +310,17 @@ fun ContactsTab(vm: SeniorViewModel) {
                             vm.reload()
                             vm.toast(
                                 when {
-                                    r.needsUpdate -> "Se borrará cuando su móvil tenga la versión nueva de Grandpa"
-                                    r.live -> "${entry.name} borrado de su agenda"
-                                    else -> "Se borrará de su agenda en cuanto su móvil se conecte"
+                                    r.needsUpdate -> str(R.string.contacts_delete_needs_update)
+                                    r.live -> str(R.string.contacts_deleted, entry.name)
+                                    else -> str(R.string.contacts_delete_pending)
                                 },
                             )
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Borrar") }
+                ) { Text(stringResource(R.string.common_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deletingBook = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { deletingBook = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 
@@ -330,11 +332,13 @@ fun ContactsTab(vm: SeniorViewModel) {
         ContactFormDialog(
             form = f,
             title = when {
-                f.id == null -> "Añadir contacto"
-                editing != null -> "Editar a ${editing.name}"
-                else -> "Editar contacto"
+                f.id == null -> stringResource(R.string.contacts_add)
+                editing != null -> stringResource(R.string.contacts_edit_name, editing.name)
+                else -> stringResource(R.string.contacts_edit)
             },
             duplicateOf = duplicate?.name,
+            // Un número de ejemplo con el prefijo de su país
+            phoneExample = Countries.of(vm.draft?.country)?.let { "+${it.dial} …" } ?: "+34 600 000 000",
             onChange = { form = it },
             onAgenda = if (f.id == null) ({ openAgenda() }) else null,
             onSave = { saveForm(f) },
@@ -348,13 +352,13 @@ fun ContactsTab(vm: SeniorViewModel) {
         val nextSos = if (id == sosId) contacts.firstOrNull { it.id != id } else null
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("¿Quitar a ${c.name}?") },
+            title = { Text(stringResource(R.string.contacts_remove_title, c.name)) },
             text = {
                 Text(
-                    "Dejará de salir en su pantalla de inicio." + when {
+                    stringResource(R.string.contacts_remove_text) + when {
                         id != sosId -> ""
-                        nextSos != null -> " El botón SOS pasará a llamar a ${nextSos.name}."
-                        else -> " Es el contacto del SOS y no queda ningún otro."
+                        nextSos != null -> " " + stringResource(R.string.contacts_remove_sos_next, nextSos.name)
+                        else -> " " + stringResource(R.string.contacts_remove_sos_last)
                     },
                 )
             },
@@ -368,9 +372,9 @@ fun ContactsTab(vm: SeniorViewModel) {
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Quitar") }
+                ) { Text(stringResource(R.string.common_remove)) }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
@@ -407,18 +411,20 @@ private fun ContactCard(
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onUp, enabled = canUp, modifier = Modifier.semantics { contentDescription = "Subir" }) {
+            val up = stringResource(R.string.contacts_move_up)
+            val down = stringResource(R.string.contacts_move_down)
+            IconButton(onClick = onUp, enabled = canUp, modifier = Modifier.semantics { contentDescription = up }) {
                 Text("↑", style = MaterialTheme.typography.titleLarge)
             }
-            IconButton(onClick = onDown, enabled = canDown, modifier = Modifier.semantics { contentDescription = "Bajar" }) {
+            IconButton(onClick = onDown, enabled = canDown, modifier = Modifier.semantics { contentDescription = down }) {
                 Text("↓", style = MaterialTheme.typography.titleLarge)
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ContactAction(if (uploading) "Subiendo…" else "Foto", onPhoto, enabled = !uploading)
-            ContactAction("Editar", onEdit)
-            if (!isSos) ContactAction("Usar para SOS", onSos)
-            ContactAction("Quitar", onRemove, danger = true)
+            ContactAction(stringResource(if (uploading) R.string.contacts_uploading else R.string.contacts_photo), onPhoto, enabled = !uploading)
+            ContactAction(stringResource(R.string.contacts_edit_button), onEdit)
+            if (!isSos) ContactAction(stringResource(R.string.contacts_use_for_sos), onSos)
+            ContactAction(stringResource(R.string.common_remove), onRemove, danger = true)
         }
     }
 }
@@ -483,17 +489,11 @@ private fun PhoneBookSection(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     SectionCard {
-        Text("Su agenda", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.contacts_book_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         when {
-            book == null && contactsAllowed == false -> Hint(
-                "Su móvil no deja ver su agenda: falta el permiso de Contactos. En su móvil, toca «Contactos» en el " +
-                    "inicio y pulsa «Permitir».",
-            )
-            book == null -> Hint(
-                "Aún no ha llegado. Llega sola en cuanto su móvil se conecte (en unos minutos si está encendido y " +
-                    "con internet). Si tarda, en su móvil abre la pantalla de inicio.",
-            )
-            book.isEmpty() -> Hint("En su móvil no hay ningún contacto guardado.")
+            book == null && contactsAllowed == false -> Hint(stringResource(R.string.contacts_book_no_permission))
+            book == null -> Hint(stringResource(R.string.contacts_book_not_yet))
+            book.isEmpty() -> Hint(stringResource(R.string.contacts_book_empty))
             else -> {
                 fun isHidden(e: BookContact) = e.numbers.any { Phone.matchKey(it) in hidden }
                 val favoriteKeys = favorites.mapNotNull { Phone.matchKey(it.phone) }.toSet()
@@ -503,40 +503,42 @@ private fun PhoneBookSection(
                 val shown = if (needle.isEmpty()) pending else pending.filter { e ->
                     normalize(e.name).contains(needle) || e.numbers.any { it.filter(Char::isDigit).contains(needle.filter(Char::isDigit).ifEmpty { "-" }) }
                 }
-                Hint(
-                    "Los ${book.size} contactos de su móvil (actualizada ${ago(updatedAt)}). Pasa al inicio a quien " +
-                        "más llama, ponle una foto u oculta los que sobran (⋮).",
-                )
+                Hint(pluralStringResource(R.plurals.contacts_book_hint, book.size, book.size, ago(updatedAt)))
                 if (pending.size > 8) OutlinedTextField(
                     value = query,
                     onValueChange = { query = it.take(40) },
-                    label = { Text("Buscar en su agenda") },
+                    label = { Text(stringResource(R.string.contacts_book_search)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 when {
-                    pending.isEmpty() -> Hint("Todos sus contactos ya están en el inicio o ocultos.")
-                    shown.isEmpty() -> Hint("No hay nadie así en su agenda.")
+                    pending.isEmpty() -> Hint(stringResource(R.string.contacts_book_all_done))
+                    shown.isEmpty() -> Hint(stringResource(R.string.contacts_book_no_match))
                 }
+                val toHome = stringResource(R.string.contacts_book_to_home)
+                val addPhoto = stringResource(R.string.contacts_book_add_photo)
+                val hide = stringResource(R.string.contacts_book_hide)
+                val delete = stringResource(R.string.contacts_book_delete)
                 shown.take(BOOK_SHOWN).forEach { entry ->
                     BookRow(
                         entry, uploading = entry.key != null && "book:${entry.key}" in uploading,
-                        primary = "Al inicio" to { onAdd(entry) }, primaryEnabled = !full,
+                        primary = toHome to { onAdd(entry) }, primaryEnabled = !full,
                         menu = buildList {
                             // Sin clave (su móvil tiene una versión vieja) no se puede tocar el contacto en su móvil
-                            if (onPhoto != null && entry.key != null) add("Poner foto" to { onPhoto(entry) })
-                            add("Ocultar en su móvil" to { onHide(entry) })
-                            if (onDelete != null && entry.key != null) add("Borrar de su agenda…" to { onDelete(entry) })
+                            if (onPhoto != null && entry.key != null) add(addPhoto to { onPhoto(entry) })
+                            add(hide to { onHide(entry) })
+                            if (onDelete != null && entry.key != null) add(delete to { onDelete(entry) })
                         },
                     )
                 }
-                if (shown.size > BOOK_SHOWN) Hint("Y ${shown.size - BOOK_SHOWN} más: búscalos por el nombre.")
+                if (shown.size > BOOK_SHOWN) Hint(stringResource(R.string.contacts_book_more, shown.size - BOOK_SHOWN))
                 if (hiddenEntries.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text("Ocultos en su móvil (${hiddenEntries.size})", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Hint("No le salen en «Contactos». Siguen en su móvil: puedes volver a mostrarlos.")
+                    Text(stringResource(R.string.contacts_book_hidden_title, hiddenEntries.size), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Hint(stringResource(R.string.contacts_book_hidden_hint))
+                    val show = stringResource(R.string.contacts_book_show)
                     hiddenEntries.forEach { entry ->
-                        BookRow(entry, uploading = false, primary = "Mostrar" to { onShow(entry) }, primaryEnabled = true, menu = emptyList())
+                        BookRow(entry, uploading = false, primary = show to { onShow(entry) }, primaryEnabled = true, menu = emptyList())
                     }
                 }
             }
@@ -572,7 +574,8 @@ private fun BookRow(
             Text(entry.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurface)
             Text(
-                entry.numbers.joinToString(" · ") + if (entry.photo == null && entry.hasPhoto == true) " · con foto" else "",
+                entry.numbers.joinToString(" · ") +
+                    if (entry.photo == null && entry.hasPhoto == true) " · " + stringResource(R.string.contacts_book_has_photo) else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -582,7 +585,8 @@ private fun BookRow(
             Text(primary.first)
         }
         if (menu.isNotEmpty()) Box {
-            IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Más opciones de ${entry.name}" }) {
+            val moreOptions = stringResource(R.string.contacts_book_more_options, entry.name)
+            IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = moreOptions }) {
                 Text("⋮", style = MaterialTheme.typography.titleLarge)
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -602,6 +606,7 @@ private fun ContactFormDialog(
     form: ContactForm,
     title: String,
     duplicateOf: String?,
+    phoneExample: String,
     onChange: (ContactForm) -> Unit,
     onAgenda: (() -> Unit)?,
     onSave: () -> Unit,
@@ -614,20 +619,20 @@ private fun ContactFormDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onAgenda != null) OutlinedButton(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) {
-                    Text("Elegir de mi agenda")
+                    Text(stringResource(R.string.contacts_pick_from_mine))
                 }
                 OutlinedTextField(
                     value = form.name,
                     onValueChange = { onChange(form.copy(name = it.take(MAX_NAME))) },
-                    label = { Text("Nombre que verá") },
-                    supportingText = { Text("Corto: «Xavi», «Marta hija» · ${form.name.length}/$MAX_NAME") },
+                    label = { Text(stringResource(R.string.contacts_form_name)) },
+                    supportingText = { Text(stringResource(R.string.contacts_form_name_hint, form.name.length, MAX_NAME)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 // De su agenda, con varios números: se elige cuál
                 if (form.options.size > 1) {
-                    Hint("Tiene ${form.options.size} números. ¿Cuál usa?")
+                    Hint(pluralStringResource(R.plurals.contacts_form_numbers, form.options.size, form.options.size))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         form.options.forEach { n ->
                             FilterChip(
@@ -641,10 +646,10 @@ private fun ContactFormDialog(
                 OutlinedTextField(
                     value = form.phone,
                     onValueChange = { onChange(form.copy(phone = it)) },
-                    label = { Text("Teléfono") },
-                    placeholder = { Text("+34 600 000 000") },
+                    label = { Text(stringResource(R.string.contacts_form_phone)) },
+                    placeholder = { Text(phoneExample) },
                     supportingText = if (duplicateOf != null) {
-                        { Text("Este número ya está en la lista: $duplicateOf", color = FamiliaColors.warning) }
+                        { Text(stringResource(R.string.contacts_form_duplicate, duplicateOf), color = FamiliaColors.warning) }
                     } else null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
@@ -659,14 +664,14 @@ private fun ContactFormDialog(
                     Checkbox(checked = form.whatsapp, onCheckedChange = null)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("Tiene WhatsApp", color = MaterialTheme.colorScheme.onSurface)
-                        Hint("Muestra también un botón para abrir su chat.")
+                        Text(stringResource(R.string.contacts_form_whatsapp), color = MaterialTheme.colorScheme.onSurface)
+                        Hint(stringResource(R.string.contacts_form_whatsapp_hint))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onSave, enabled = valid) { Text("Guardar contacto") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        confirmButton = { TextButton(onClick = onSave, enabled = valid) { Text(stringResource(R.string.contacts_form_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 

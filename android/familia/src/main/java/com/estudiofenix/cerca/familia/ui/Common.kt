@@ -28,26 +28,42 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.text.format.DateFormat
+import com.estudiofenix.cerca.familia.FamiliaApp
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-val spanish = Locale.forLanguageTag("es-ES")
-
-/** "hace 5 min", "hace 2 h"… igual que el panel web. */
+/** "hace 5 min", "hace 2 h"… igual que el panel web, en el idioma del móvil. */
 fun ago(ts: Long?): String {
-    if (ts == null || ts <= 0) return "nunca"
+    if (ts == null || ts <= 0) return str(R.string.common_never)
     val s = (System.currentTimeMillis() - ts) / 1000
     return when {
-        s < 60 -> "hace un momento"
-        s < 3600 -> "hace ${s / 60} min"
-        s < 86400 -> "hace ${s / 3600} h"
-        else -> SimpleDateFormat("d MMM, HH:mm", spanish).format(Date(ts))
+        s < 60 -> str(R.string.common_just_now)
+        s < 3600 -> str(R.string.common_minutes_ago, s / 60)
+        s < 86400 -> str(R.string.common_hours_ago, s / 3600)
+        else -> dateFmt(ts, "dMMM", withTime = true)
     }
 }
 
-/** "lun 20 oct, 21:30" */
-fun timeFmt(ts: Long): String = SimpleDateFormat("EEE d MMM, HH:mm", spanish).format(Date(ts))
+/** "lun, 20 oct, 21:30" (en inglés, "Mon, Oct 20, 21:30") */
+fun timeFmt(ts: Long): String = dateFmt(ts, "EEEdMMM", withTime = true)
+
+/**
+ * Una fecha como la escribe el móvil en su idioma. [skeleton] dice qué lleva ("dMMM" = "20 oct",
+ * "EEEEdMMMM" = "lunes, 20 de octubre") y el idioma pone el orden y las palabras; con [withTime], también la hora,
+ * con el reloj de 12 o 24 horas que tenga puesto el móvil (como en la app Grandpa).
+ */
+fun dateFmt(ts: Long, skeleton: String, withTime: Boolean = false): String {
+    val locale = Locale.getDefault()
+    val hour = if (!withTime) "" else if (DateFormat.is24HourFormat(FamiliaApp.app)) "HHmm" else "hmm"
+    return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton + hour), locale).format(Date(ts))
+}
+
+/** Solo la hora: "21:30" (o "9:30 PM" en un móvil con reloj de 12 horas). */
+fun clockFmt(ts: Long): String = dateFmt(ts, "", withTime = true)
 
 /** Punto verde (conectado ahora) o gris. */
 @Composable

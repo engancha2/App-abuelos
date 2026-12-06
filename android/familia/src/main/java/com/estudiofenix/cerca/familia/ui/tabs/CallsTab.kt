@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -47,15 +48,15 @@ import com.estudiofenix.cerca.familia.ui.Hint
 import com.estudiofenix.cerca.familia.ui.PremiumLock
 import com.estudiofenix.cerca.familia.ui.SectionCard
 import com.estudiofenix.cerca.familia.ui.SectionTitle
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
 
 /** Las tres opciones del filtro de llamadas entrantes: valor, título y explicación (las del panel). */
-internal val CALL_FILTERS = listOf(
-    Triple("all", "Todo el mundo", "Suenan todas las llamadas, como en un móvil normal."),
-    Triple("silence_unknown", "Desconocidos en silencio",
-        "Las llamadas de números que no están en Contactos entran sin sonar. Quedan en el registro."),
-    Triple("block_unknown", "Solo contactos",
-        "Se rechazan las llamadas de números desconocidos. La mejor protección contra estafas telefónicas."),
+internal val CALL_FILTERS: List<Triple<String, String, String>> get() = listOf(
+    Triple("all", str(R.string.calls_filter_all), str(R.string.calls_filter_all_desc)),
+    Triple("silence_unknown", str(R.string.calls_filter_silence), str(R.string.calls_filter_silence_desc)),
+    Triple("block_unknown", str(R.string.calls_filter_block), str(R.string.calls_filter_block_desc)),
 )
 
 /**
@@ -68,8 +69,8 @@ fun CallsTab(vm: SeniorViewModel) {
     fun change(update: (CallsConfig) -> CallsConfig) = vm.edit { it.copy(calls = update(it.calls)) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
-        SectionTitle("¿Quién puede llamar?")
-        Hint("Se aplica a las llamadas entrantes. Los contactos del inicio siempre suenan.")
+        SectionTitle(stringResource(R.string.calls_who_can_call))
+        Hint(stringResource(R.string.calls_who_hint))
         Spacer(Modifier.height(12.dp))
         SectionCard(Modifier.selectableGroup()) {
             CALL_FILTERS.forEach { (value, title, desc) ->
@@ -87,23 +88,22 @@ fun CallsTab(vm: SeniorViewModel) {
                 Checkbox(checked = calls.allowRepeated, onCheckedChange = null)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Dejar pasar si insiste", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Hint("Si un número desconocido llama 2 veces en 5 minutos, la segunda suena (por si es una urgencia: médico, hospital, vecino…).")
+                    Text(stringResource(R.string.calls_repeated), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Hint(stringResource(R.string.calls_repeated_hint))
                 }
             }
         }
 
         NumbersSection(vm) {}
 
-        SectionTitle("Si no contesta")
+        SectionTitle(stringResource(R.string.calls_no_answer_title))
+        val autoAnswerText = stringResource(R.string.calls_auto_answer_text)
+        val autoAnswerConsent = stringResource(R.string.calls_auto_answer_consent)
         Text(
             buildAnnotatedString {
-                append(
-                    "Por si se cae y no llega al móvil: si alguien de Contactos le llama varias veces seguidas (en 15 minutos) " +
-                        "y no contesta, la última se contesta sola con manos libres y el volumen al máximo. Antes suena unos " +
-                        "segundos, pita al abrir el micrófono y os llega un aviso. ",
-                )
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Actívalo solo con su permiso.") }
+                append(autoAnswerText)
+                append(" ")
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(autoAnswerConsent) }
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -111,19 +111,20 @@ fun CallsTab(vm: SeniorViewModel) {
         Spacer(Modifier.height(12.dp))
         // De pago: sin plan no le llega a su móvil (lo elegido se guarda para cuando se suscriban)
         if (!vm.premium) {
-            PremiumLock(vm, "Contestar sola", "Si alguien de Contactos insiste y no contesta, la llamada se contesta sola en manos libres.")
-            SectionTitle("Timbre")
-            PremiumLock(vm, "Timbres fuertes", "Timbres que se oyen bien y siempre a todo volumen. Ahora suena el timbre normal de su móvil.")
+            PremiumLock(vm, stringResource(R.string.calls_auto_answer_lock_title), stringResource(R.string.calls_auto_answer_lock_text))
+            SectionTitle(stringResource(R.string.calls_ringtone_title))
+            PremiumLock(vm, stringResource(R.string.calls_ringtone_lock_title), stringResource(R.string.calls_ringtone_lock_text))
             return@Column
         }
         SectionCard(Modifier.selectableGroup()) {
-            Text("Contestar sola en manos libres", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.calls_auto_answer_title), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             // 0 = nunca; de 2 a 5 como en el panel. El servidor admite hasta 10: si ya hay otro valor, también sale.
             val current = calls.autoAnswerOnCall
             val options = (listOf(0, 2, 3, 4, 5) + listOfNotNull(current.takeIf { it >= 2 })).distinct().sorted()
             options.forEach { n ->
                 CallChoice(
-                    title = if (n == 0) "Nunca (desactivado)" else "A la ${n}ª llamada seguida (tras ${n - 1} sin respuesta)",
+                    title = if (n == 0) stringResource(R.string.calls_auto_answer_never)
+                    else stringResource(R.string.calls_auto_answer_on, n, n - 1),
                     desc = null,
                     selected = current == n,
                 ) { change { it.copy(autoAnswerOnCall = n) } }
@@ -157,24 +158,24 @@ private fun RingtoneSection(vm: SeniorViewModel, calls: CallsConfig, change: ((C
             setDataSource(FamilyApi.ringtoneUrl(id))
             setOnPreparedListener { it.start() }
             setOnCompletionListener { stop() }
-            setOnErrorListener { _, _, _ -> stop(); vm.toast("No se ha podido reproducir el timbre"); true }
+            setOnErrorListener { _, _, _ -> stop(); vm.toast(str(R.string.calls_ringtone_play_failed)); true }
             prepareAsync()
         }
     }
 
-    SectionTitle("Timbre")
-    Hint("Timbres fuertes y fáciles de oír. Su móvil lo pone como tono de llamada en cuanto recibe el cambio.")
+    SectionTitle(stringResource(R.string.calls_ringtone_title))
+    Hint(stringResource(R.string.calls_ringtone_hint))
     if (vm.detail?.status?.ringtoneAllowed == false && calls.ringtone != "system") {
         Spacer(Modifier.height(8.dp))
         Text(
-            "Falta un permiso en su móvil: menú de la familia → Asistente → «8. Timbre» → activar «Modificar ajustes del sistema».",
+            stringResource(R.string.calls_ringtone_permission),
             color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold,
         )
     }
     Spacer(Modifier.height(12.dp))
     SectionCard(Modifier.selectableGroup()) {
         val list = tones
-        if (list == null) Hint("Cargando timbres…")
+        if (list == null) Hint(stringResource(R.string.calls_ringtones_loading))
         list?.forEach { tone ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -184,7 +185,7 @@ private fun RingtoneSection(vm: SeniorViewModel, calls: CallsConfig, change: ((C
                 }
                 if (tone.id != "system") {
                     OutlinedButton(onClick = { if (playing == tone.id) stop() else play(tone.id) }) {
-                        Text(if (playing == tone.id) "■ Parar" else "▶ Escuchar")
+                        Text(stringResource(if (playing == tone.id) R.string.calls_ringtone_stop else R.string.calls_ringtone_listen))
                     }
                 }
             }
@@ -201,21 +202,21 @@ private fun RingtoneSection(vm: SeniorViewModel, calls: CallsConfig, change: ((C
             Checkbox(checked = calls.ringMax, onCheckedChange = null)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Siempre a todo volumen", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                Hint("Su móvil sube el timbre al máximo cada vez que se sincroniza, aunque lo hayan bajado o puesto en silencio.")
+                Text(stringResource(R.string.calls_ring_max), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Hint(stringResource(R.string.calls_ring_max_hint))
             }
         }
         Button(
             onClick = {
-                if (vm.dirty) vm.toast("Guarda antes los cambios: suena el timbre ya guardado")
+                if (vm.dirty) vm.toast(str(R.string.calls_ring_test_save_first))
                 else vm.launch {
                     val r = FamilyApi.ringTest(vm.seniorId)
-                    vm.toast(if (r.live || r.pushed) "Sonando en su móvil…" else "Su móvil no está conectado ahora mismo")
+                    vm.toast(str(if (r.live || r.pushed) R.string.calls_ring_test_ringing else R.string.calls_ring_test_offline))
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("🔔  Hacerlo sonar en su móvil") }
-        Hint("Suena unos segundos el timbre guardado, para comprobar que lo oye.")
+        ) { Text(stringResource(R.string.calls_ring_test)) }
+        Hint(stringResource(R.string.calls_ring_test_hint))
     }
 }
 

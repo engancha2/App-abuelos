@@ -6,10 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.ContactsContract
-import android.telephony.TelephonyManager
 import android.widget.Toast
 import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.data.Apps
+import com.estudiofenix.cerca.data.HomeCountry
 import com.estudiofenix.cerca.data.Phone
 import com.estudiofenix.cerca.data.PhoneBook
 
@@ -164,26 +164,18 @@ object Messengers {
     }
 
     /**
-     * El número con su prefijo de país, solo cifras ("34600112233"). Si se guardó sin prefijo, se pone el del país
-     * de su tarjeta SIM (sin el 0 de delante que se marca dentro del país, salvo en Italia, que lo conserva).
+     * El número con su prefijo de país, solo cifras ("34600112233"). Si se guardó sin prefijo, se pone el de su país
+     * (el elegido en el asistente o el de su SIM), sin el 0 de delante que se marca dentro del país, salvo en Italia,
+     * que lo conserva.
      */
     fun international(ctx: Context, number: String): String {
         val n = number.trim()
         val digits = n.filter { it.isDigit() }
         if (n.startsWith("+")) return digits
         if (n.startsWith("00")) return digits.drop(2)
-        val iso = runCatching { ctx.getSystemService(TelephonyManager::class.java)?.simCountryIso?.lowercase() }.getOrNull()
-        val code = COUNTRY_CODES[iso ?: ""] ?: "34"
-        val national = if (iso != "it" && digits.startsWith("0")) digits.drop(1) else digits
-        return code + national
+        val country = HomeCountry.current(ctx)
+        val national = if (country?.code != "IT" && digits.startsWith("0")) digits.drop(1) else digits
+        return (country?.dial ?: "34") + national
     }
 
-    // Los países más probables (Europa y América); los demás, como España
-    private val COUNTRY_CODES = mapOf(
-        "es" to "34", "pt" to "351", "fr" to "33", "it" to "39", "de" to "49", "gb" to "44", "ie" to "353",
-        "nl" to "31", "be" to "32", "ch" to "41", "at" to "43", "ad" to "376", "us" to "1", "ca" to "1",
-        "mx" to "52", "ar" to "54", "co" to "57", "cl" to "56", "pe" to "51", "ve" to "58", "ec" to "593",
-        "uy" to "598", "py" to "595", "bo" to "591", "do" to "1", "cu" to "53", "br" to "55", "ma" to "212",
-        "ro" to "40", "pl" to "48",
-    )
 }

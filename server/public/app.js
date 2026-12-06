@@ -16,32 +16,33 @@ const state = {
 
 // ---------------------------------------------------------------- API
 async function api(method, url, body) {
-  const opts = { method, headers: {} };
+  // Con el idioma del panel (i18n.js): el servidor contesta los errores en ese idioma
+  const opts = { method, headers: { 'Accept-Language': LANG } };
   if (body instanceof FormData) opts.body = body;
   else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
   const res = await fetch(url, opts);
   const data = res.status === 204 ? null : await res.json().catch(() => null);
-  if (res.status === 401 && !url.startsWith('/api/auth') && url !== '/api/me') { state.me = null; location.hash = '#/login'; throw new Error('Sesión caducada'); }
-  if (!res.ok) throw new Error(data?.error ?? `Error ${res.status}`);
+  if (res.status === 401 && !url.startsWith('/api/auth') && url !== '/api/me') { state.me = null; location.hash = '#/login'; throw new Error(t('common_session_expired')); }
+  if (!res.ok) throw new Error(data?.error ?? t('common_error_status', { status: res.status }));
   return data;
 }
 
 function toast(msg, error = false) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.className = `toast${error ? ' error' : ''}`;
-  t.hidden = false;
+  const box = $('#toast');
+  box.textContent = msg;
+  box.className = `toast${error ? ' error' : ''}`;
+  box.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => (t.hidden = true), error ? 5000 : 2500);
+  toast.timer = setTimeout(() => (box.hidden = true), error ? 5000 : 2500);
 }
 
 const ago = (ts) => {
-  if (!ts) return 'nunca';
+  if (!ts) return t('common_ago_never');
   const s = Math.round((Date.now() - ts) / 1000);
-  if (s < 60) return 'hace un momento';
-  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
-  if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
-  return new Date(ts).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+  if (s < 60) return t('common_ago_now');
+  if (s < 3600) return t('common_ago_min', { n: Math.round(s / 60) });
+  if (s < 86400) return t('common_ago_h', { n: Math.round(s / 3600) });
+  return new Date(ts).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
 };
 // ---- Panel nuevo publicado: si este se quedó abierto (o instalado como app), se recarga solo al volver a él
 async function checkPanelVersion() {
@@ -49,7 +50,7 @@ async function checkPanelVersion() {
     const meta = await api('GET', '/api/meta');
     if (!state.meta?.panelVersion || !meta.panelVersion || meta.panelVersion === state.meta.panelVersion) return;
     if (!state.dirty) location.reload();
-    else toast('Hay una versión nueva del panel: guarda los cambios y recarga la página', true);
+    else toast(t('common_new_version'), true);
   } catch { /* sin conexión: ya se mirará la próxima vez */ }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkPanelVersion(); });
@@ -68,9 +69,9 @@ const outdatedPhone = (min) => {
   const v = state.senior?.status?.appVersion;
   return v && !versionAtLeast(v, min) ? v : null;
 };
-const updatePhoneHint = (v) => `Su móvil tiene Grandpa ${esc(v)}. Instálale la versión nueva: en su móvil, abre <b>${esc(location.host)}/descargas</b> y descarga «Grandpa» (se instala encima, sin perder nada).`;
+const updatePhoneHint = (v) => t('common_update_phone_hint', { version: esc(v), url: `${esc(location.host)}/descargas` });
 
-const timeFmt = (ts) => new Date(ts).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const timeFmt = (ts) => new Date(ts).toLocaleString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 // ---------------------------------------------------------------- Router
@@ -82,7 +83,7 @@ $('#discard').onclick = () => { state.draft = structuredClone(state.senior.confi
 window.addEventListener('beforeunload', (e) => { if (state.dirty) e.preventDefault(); });
 
 function confirmLeave() {
-  return !state.dirty || confirm('Tienes cambios sin guardar. ¿Salir sin guardar?');
+  return !state.dirty || confirm(t('common_confirm_leave'));
 }
 
 function cleanup() {
@@ -135,18 +136,19 @@ function renderAuth(mode) {
   const reg = mode === 'register';
   view.innerHTML = `
     <div class="auth card">
-      <h2>${reg ? 'Crear cuenta' : 'Panel familiar'}</h2>
-      <p class="hint" style="text-align:center">Configura el móvil de tu familiar y recibe avisos.</p>
+      <h2>${reg ? t('login_create_account') : t('login_title')}</h2>
+      <p class="hint" style="text-align:center">${t('login_intro')}</p>
       <form id="authform">
-        ${reg ? `<label class="field"><span>Tu nombre</span><input name="name" type="text" required autocomplete="name"></label>` : ''}
-        <label class="field"><span>Email</span><input name="email" type="email" required autocomplete="email"></label>
-        <label class="field"><span>Contraseña</span><input name="password" type="password" required minlength="${reg ? 8 : 1}" autocomplete="${reg ? 'new-password' : 'current-password'}"></label>
-        ${reg ? '<p class="hint">Al crear la cuenta aceptas la <a href="/privacidad" target="_blank">política de privacidad</a>.</p>' : ''}
-        <button class="btn primary" style="width:100%">${reg ? 'Crear cuenta' : 'Entrar'}</button>
+        ${reg ? `<label class="field"><span>${t('login_your_name')}</span><input name="name" type="text" required autocomplete="name"></label>` : ''}
+        <label class="field"><span>${t('login_email')}</span><input name="email" type="email" required autocomplete="email"></label>
+        <label class="field"><span>${t('login_password')}</span><input name="password" type="password" required minlength="${reg ? 8 : 1}" autocomplete="${reg ? 'new-password' : 'current-password'}"></label>
+        ${reg ? `<p class="hint">${t('login_accept_privacy', { href: t('common_privacy_path') })}</p>` : ''}
+        <button class="btn primary" style="width:100%">${reg ? t('login_create_account') : t('login_sign_in')}</button>
       </form>
-      ${state.meta.allowRegistration ? `<p style="text-align:center"><a href="${reg ? '#/login' : '#/register'}">${reg ? 'Ya tengo cuenta' : 'Crear una cuenta'}</a></p>` : ''}
+      ${state.meta.allowRegistration ? `<p style="text-align:center"><a href="${reg ? '#/login' : '#/register'}">${reg ? t('login_have_account') : t('login_create_link')}</a></p>` : ''}
     </div>
-    <p class="hint" style="text-align:center"><a href="/">Qué es Grandpa</a> · <a href="/privacidad">Privacidad</a></p>`;
+    <p class="hint" style="text-align:center"><a href="${t('common_site_path')}">${t('login_what_is')}</a> · <a href="${t('common_privacy_path')}">${t('common_privacy')}</a></p>
+    <p class="hint" style="text-align:center">${langSwitch()}</p>`;
   $('#authform').onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target));
@@ -165,19 +167,19 @@ async function renderHome() {
   setTitle('Find My Grandpa', false);
   const seniors = await api('GET', '/api/seniors');
   view.innerHTML = `
-    ${seniors.length ? '' : `<div class="empty"><p style="font-size:2.5rem;margin:0">👵👴</p><p>Añade a tu familiar para empezar.</p></div>`}
-    ${seniors.some((s) => s.lastLocation) ? `<h2>${seniors.length > 1 ? 'Dónde está cada uno' : 'Dónde está'}</h2>
+    ${seniors.length ? '' : `<div class="empty"><p style="font-size:2.5rem;margin:0">👵👴</p><p>${t('home_empty')}</p></div>`}
+    ${seniors.some((s) => s.lastLocation) ? `<h2>${seniors.length > 1 ? t('home_where_all') : t('home_where_one')}</h2>
     <div class="card" style="padding:0;overflow:hidden"><div id="familymap" style="height:300px"></div></div>` : ''}
     ${seniors.map((s) => {
       const st = s.status;
       return `
       <div class="card clickable" data-id="${s.id}">
         <div class="row">
-          <span class="dot ${s.online ? 'on' : ''}" title="${s.online ? 'Conectado' : 'Sin conexión en vivo'}"></span>
+          <span class="dot ${s.online ? 'on' : ''}" title="${s.online ? t('common_online') : t('home_offline')}"></span>
           <div class="grow">
             <b>${esc(s.name)}</b>
             <div class="muted" style="font-size:.9rem">
-              ${s.paired ? `Visto ${ago(s.lastSeen)}${st?.battery != null ? ` · 🔋 ${st.battery}%${st.charging ? ' ⚡' : ''}` : ''}` : 'Móvil sin emparejar'}
+              ${s.paired ? `${t('common_seen', { when: ago(s.lastSeen) })}${st?.battery != null ? ` · 🔋 ${st.battery}%${st.charging ? ' ⚡' : ''}` : ''}` : t('home_not_paired')}
             </div>
           </div>
           ${s.pendingAlerts ? `<span class="badge">${s.pendingAlerts}</span>` : ''}
@@ -185,11 +187,12 @@ async function renderHome() {
       </div>`;
     }).join('')}
     <form id="addform" class="card row">
-      <input name="name" type="text" placeholder="Nombre (p. ej. Abuela Rosa)" class="grow" required>
-      <button class="btn primary">Añadir</button>
+      <input name="name" type="text" placeholder="${t('home_add_placeholder')}" class="grow" required>
+      <button class="btn primary">${t('home_add')}</button>
     </form>
     <div id="pushbox"></div>
-    <p class="hint" style="text-align:center;margin-top:32px"><a href="/privacidad">Privacidad</a> · <a href="/borrar-cuenta">Borrar mi cuenta</a></p>`;
+    <p class="hint" style="text-align:center;margin-top:32px"><a href="${t('common_privacy_path')}">${t('common_privacy')}</a> · <a href="${t('common_delete_account_path')}">${t('home_delete_account')}</a></p>
+    <p class="hint" style="text-align:center">${langSwitch()}</p>`;
   view.querySelectorAll('[data-id]').forEach((el) => (el.onclick = () => (location.hash = `#/s/${el.dataset.id}`)));
   // Vista general: cada uno con su inicial y su nombre (verde si está conectado); tocar a uno abre su ficha
   const placed = seniors.filter((s) => s.lastLocation);
@@ -231,8 +234,8 @@ async function renderPushBox() {
   if (sub && Notification.permission === 'granted') { await sendSub(sub); return; }
   box.innerHTML = `
     <div class="card row">
-      <div class="grow"><b>Activa los avisos en este dispositivo</b><div class="muted" style="font-size:.9rem">SOS, salidas de zona, batería baja…</div></div>
-      <button class="btn primary" id="pushbtn">Activar</button>
+      <div class="grow"><b>${t('push_title')}</b><div class="muted" style="font-size:.9rem">${t('push_subtitle')}</div></div>
+      <button class="btn primary" id="pushbtn">${t('push_enable')}</button>
     </div>`;
   box.querySelector('#pushbtn').onclick = () => setupPush(true);
 }
@@ -241,15 +244,15 @@ async function setupPush(ask) {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
   if (!ask && Notification.permission !== 'granted') return;
   try {
-    if ((await Notification.requestPermission()) !== 'granted') return toast('No has dado permiso de notificaciones', true);
+    if ((await Notification.requestPermission()) !== 'granted') return toast(t('push_denied'), true);
     const reg = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({
       userVisibleOnly: true, applicationServerKey: b64ToBytes(state.meta.vapidPublicKey),
     });
     await sendSub(sub);
-    if (ask) { toast('Avisos activados'); const box = $('#pushbox'); if (box) box.innerHTML = ''; }
-  } catch (err) { toast(`No se pudieron activar los avisos: ${err.message}`, true); }
+    if (ask) { toast(t('push_enabled')); const box = $('#pushbox'); if (box) box.innerHTML = ''; }
+  } catch (err) { toast(t('push_failed', { error: err.message }), true); }
 }
 const sendSub = (sub) => api('POST', '/api/push/subscribe', sub.toJSON());
 function b64ToBytes(b64) {
@@ -258,9 +261,10 @@ function b64ToBytes(b64) {
 }
 
 // ---------------------------------------------------------------- Detalle
+// La clave es la de la dirección (#/s/1/mapa) y no se traduce; el nombre, sí
 const TABS = [
-  ['mapa', 'Mapa'], ['avisos', 'Avisos'], ['contactos', 'Contactos'], ['llamadas', 'Llamadas'],
-  ['ubicacion', 'Ubicación'], ['apps', 'Apps'], ['ajustes', 'Ajustes'],
+  ['mapa', t('tab_map')], ['avisos', t('tab_alerts')], ['contactos', t('tab_contacts')], ['llamadas', t('tab_calls')],
+  ['ubicacion', t('tab_location')], ['apps', t('tab_apps')], ['sms', t('tab_sms')], ['ajustes', t('tab_settings')],
 ];
 
 function renderDetail() {
@@ -270,12 +274,12 @@ function renderDetail() {
   view.innerHTML = `
     ${planBanner(s)}
     <nav class="tabs" role="tablist">
-      ${TABS.map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${label}${k === 'avisos' && s.pendingAlerts ? ` <span class="badge">${s.pendingAlerts}</span>` : ''}</button>`).join('')}
+      ${TABS.filter(([k]) => k !== 'sms' || s.role === 'owner').map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${label}${k === 'avisos' && s.pendingAlerts ? ` <span class="badge">${s.pendingAlerts}</span>` : ''}</button>`).join('')}
     </nav>
     <section id="tab"></section>`;
   view.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => (location.hash = `#/s/${s.id}/${b.dataset.tab}`)));
   const tab = $('#tab');
-  ({ mapa: tabMap, avisos: tabAlerts, contactos: tabContacts, llamadas: tabCalls, ubicacion: tabLocation, apps: tabApps, ajustes: tabSettings })[state.tab]?.(tab);
+  ({ mapa: tabMap, avisos: tabAlerts, contactos: tabContacts, llamadas: tabCalls, ubicacion: tabLocation, apps: tabApps, sms: tabSms, ajustes: tabSettings })[state.tab]?.(tab);
 }
 
 const change = (fn) => { fn(state.draft); setDirty(true); };
@@ -284,18 +288,18 @@ const change = (fn) => { fn(state.draft); setDirty(true); };
 // Aquí no se compra: la suscripción se contrata en la app de la familia (Google Play) y vale para toda la familia.
 const premium = () => state.senior?.plan?.premium !== false;
 const playUrl = () => `https://play.google.com/store/apps/details?id=${encodeURIComponent(state.meta?.billing?.packageName ?? '')}`;
-const dayFmt = (ts) => new Date(ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
-const subscribeHint = 'Suscríbete desde la app de la familia en Android: vale para toda la familia, también aquí.';
+const dayFmt = (ts) => new Date(ts).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
+const subscribeHint = t('plan_subscribe_hint');
 
 function planBanner(s) {
   const p = s.plan;
   if (!p?.billingEnabled) return '';
   if (p.status === 'free') {
-    return `<div class="card plan urgent"><b>Se ha acabado el mes gratis.</b> Su móvil sigue funcionando (llamadas, contactos, SOS y «¿dónde está ahora?»), pero las zonas seguras, el historial, contestar sola y los timbres fuertes están desactivados.
-      <div class="row" style="margin-top:8px"><a class="btn primary small" href="${playUrl()}" target="_blank" rel="noopener">Abrir la app en Google Play</a><span class="muted grow">${subscribeHint}</span></div></div>`;
+    return `<div class="card plan urgent">${t('plan_free_ended')}
+      <div class="row" style="margin-top:8px"><a class="btn primary small" href="${playUrl()}" target="_blank" rel="noopener">${t('plan_open_play')}</a><span class="muted grow">${subscribeHint}</span></div></div>`;
   }
   if (p.status === 'trial' && p.trialEndsAt && p.trialDaysLeft <= 7) {
-    return `<div class="card plan">⏳ Quedan <b>${p.trialDaysLeft} ${p.trialDaysLeft === 1 ? 'día' : 'días'}</b> del mes gratis. <span class="muted">${subscribeHint}</span></div>`;
+    return `<div class="card plan">${t('plan_trial_left', { n: p.trialDaysLeft })} <span class="muted">${subscribeHint}</span></div>`;
   }
   return '';
 }
@@ -303,7 +307,7 @@ function planBanner(s) {
 /** En lugar de una opción de pago, cuando no hay plan. Lo que hubiera configurado se guarda y vuelve al suscribirse. */
 function lockCard(title, text) {
   return `<div class="card lock"><b>🔒 ${title}</b><p class="hint" style="margin:6px 0 10px">${text}</p>
-    <a class="btn small" href="${playUrl()}" target="_blank" rel="noopener">Suscribirse en la app Android</a></div>`;
+    <a class="btn small" href="${playUrl()}" target="_blank" rel="noopener">${t('plan_subscribe_android')}</a></div>`;
 }
 
 function subscriptionSection(s) {
@@ -311,16 +315,17 @@ function subscriptionSection(s) {
   if (!p?.billingEnabled) return '';
   let body;
   if (p.status === 'premium') {
-    body = `<b>✅ Suscripción activa</b><p class="hint" style="margin:4px 0 0">${p.autoRenew ? `Se renueva sola el ${dayFmt(p.premiumUntil)}` : `Cancelada: sigue activa hasta el ${dayFmt(p.premiumUntil)}`}. La paga una persona y vale para toda la familia. Se gestiona en Google Play.</p>`;
+    const until = dayFmt(p.premiumUntil);
+    body = `<b>${t('plan_active')}</b><p class="hint" style="margin:4px 0 0">${t('plan_active_text', { status: p.autoRenew ? t('plan_renews', { date: until }) : t('plan_cancelled', { date: until }) })}</p>`;
   } else if (p.status === 'trial') {
     body = p.trialEndsAt
-      ? `<b>🎁 Mes gratis: quedan ${p.trialDaysLeft} días</b><p class="hint" style="margin:4px 0 0">Hasta el ${dayFmt(p.trialEndsAt)}. Sin tarjeta: al acabar decides si te suscribes. ${subscribeHint}</p>`
-      : '<b>🎁 Mes gratis</b><p class="hint" style="margin:4px 0 0">Empieza al conectar su móvil. Sin tarjeta: al acabar decides si te suscribes.</p>';
+      ? `<b>${t('plan_trial_days', { n: p.trialDaysLeft })}</b><p class="hint" style="margin:4px 0 0">${t('plan_trial_until', { date: dayFmt(p.trialEndsAt) })} ${subscribeHint}</p>`
+      : `<b>${t('plan_trial')}</b><p class="hint" style="margin:4px 0 0">${t('plan_trial_starts')}</p>`;
   } else {
-    body = `<b>Sin suscripción</b><p class="hint" style="margin:4px 0 8px">Su móvil sigue funcionando: llamadas, contactos, SOS y «¿dónde está ahora?». ${subscribeHint}</p>
-      <a class="btn primary small" href="${playUrl()}" target="_blank" rel="noopener">Abrir la app en Google Play</a>`;
+    body = `<b>${t('plan_none')}</b><p class="hint" style="margin:4px 0 8px">${t('plan_none_text')} ${subscribeHint}</p>
+      <a class="btn primary small" href="${playUrl()}" target="_blank" rel="noopener">${t('plan_open_play')}</a>`;
   }
-  return `<h2>Suscripción</h2><div class="card">${body}</div>`;
+  return `<h2>${t('plan_title')}</h2><div class="card">${body}</div>`;
 }
 
 async function saveConfig() {
@@ -328,7 +333,7 @@ async function saveConfig() {
     await api('PUT', `/api/seniors/${state.senior.id}/config`, state.draft);
     await reloadSenior();
     setDirty(false);
-    toast(state.senior.online ? 'Guardado y enviado al móvil' : 'Guardado. Le llegará al móvil cuando se conecte');
+    toast(state.senior.online ? t('common_saved_sent') : t('common_saved_later'));
     renderDetail();
   } catch (err) { toast(err.message, true); }
 }
@@ -356,11 +361,11 @@ function drawZones(map, zones, opts = {}) {
 // Lo que impide que su móvil mande la ubicación, según su último latido (igual que en la app de la familia)
 function locationProblem(st) {
   if (!st) return null;
-  if (st.locationEnabled === false) return 'La ubicación de su móvil está apagada: actívala en su móvil (deslizando desde arriba, «Ubicación»).';
-  const fix = 'Menú de la familia (la rueda ⚙) → «Asistente de configuración» → paso 5.';
-  if (st.locationPermission === 'none') return `Grandpa no tiene permiso de ubicación en su móvil. En su móvil: ${fix}`;
+  if (st.locationEnabled === false) return t('map_location_off');
+  const fix = t('map_fix');
+  if (st.locationPermission === 'none') return t('map_no_permission', { fix });
   if (st.locationPermission === 'foreground') {
-    return `En su móvil, el permiso de ubicación de Grandpa está en «Solo mientras se usa»: tiene que ser «Permitir siempre» para que llegue con la pantalla apagada. ${fix}`;
+    return t('map_foreground_only', { fix });
   }
   return null;
 }
@@ -368,49 +373,51 @@ function locationProblem(st) {
 // ---- Trayectos (los parte el servidor, src/trips.js): en el mapa solo se ve, en rojo, el que se toque
 const TRIP_COLOR = '#dc2626';
 const TRIPS_PAGE = 15;
-const tripClock = (ts) => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const tripClock = (ts) => new Date(ts).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 const tripDay = (ts) => {
   const d = new Date(ts);
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  if (d.toDateString() === new Date().toDateString()) return 'Hoy';
-  if (d.toDateString() === yesterday.toDateString()) return 'Ayer';
-  const text = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (d.toDateString() === new Date().toDateString()) return t('map_today');
+  if (d.toDateString() === yesterday.toDateString()) return t('map_yesterday');
+  const text = d.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   return text[0].toUpperCase() + text.slice(1);
 };
-const tripKm = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km`);
+const tripKm = (m) => (m < 1000 ? t('common_m', { n: Math.round(m / 10) * 10 })
+  : t('common_km', { n: (m / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 }) }));
 const tripDuration = (ms) => {
   const min = Math.max(1, Math.round(ms / 60_000));
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
+  if (min < 60) return t('common_min', { n: min });
+  return min % 60 ? t('common_h_min', { h: Math.floor(min / 60), m: min % 60 }) : t('common_h', { h: Math.floor(min / 60) });
 };
 /** "Sale de Casa", "Llega a Casa", "Casa → Parque"…; vacío si no sale ni llega a ninguna zona. */
-const tripPlaces = (t) => {
-  if (t.ongoing) return t.from ? `En camino desde ${esc(t.from)}` : 'En camino';
-  if (t.from && t.to) return `${esc(t.from)} → ${esc(t.to)}`;
-  if (t.from) return `Sale de ${esc(t.from)}`;
-  if (t.to) return `Llega a ${esc(t.to)}`;
+const tripPlaces = (trip) => {
+  if (trip.ongoing) return trip.from ? t('map_trip_ongoing_from', { place: esc(trip.from) }) : t('map_trip_ongoing');
+  if (trip.from && trip.to) return `${esc(trip.from)} → ${esc(trip.to)}`;
+  if (trip.from) return t('map_trip_leaves', { place: esc(trip.from) });
+  if (trip.to) return t('map_trip_arrives', { place: esc(trip.to) });
   return '';
 };
 
 async function tabMap(el) {
   const s = state.senior;
   if (!s.paired) {
-    el.innerHTML = `<div class="card empty">Primero empareja el móvil desde <a href="#/s/${s.id}/ajustes">Ajustes</a>.</div>`;
+    el.innerHTML = `<div class="card empty">${t('map_pair_first', { href: `#/s/${s.id}/ajustes` })}</div>`;
     return;
   }
   const problem = locationProblem(s.status);
   el.innerHTML = `
     <div class="card row">
       <div class="grow" id="mapstatus"></div>
-      <button class="btn primary" id="locate">¿Dónde está ahora?</button>
+      <button class="btn primary" id="locate">${t('map_locate')}</button>
       <!-- Ir hasta donde está: la ruta en Google Maps desde donde estés (en el móvil abre la app de Maps) -->
-      <a class="btn" id="directions" target="_blank" rel="noopener" hidden>🧭 Llévame hasta allí</a>
+      <a class="btn" id="directions" target="_blank" rel="noopener" hidden>${t('map_directions')}</a>
     </div>
     ${problem ? `<div class="card"><b class="warn">${esc(problem)}</b></div>` : ''}
     <div id="map" class="map"></div>
-    ${premium() ? `<div class="card" id="trips"><b>Trayectos</b><p class="hint" style="margin:6px 0 0">Cargando sus trayectos…</p></div>`
-      : lockCard('Trayectos', 'Por dónde ha ido en el último mes, trayecto a trayecto. Ahora solo se ve su última posición.')}
-    <p class="hint">Modo actual: <b>${modeLabel(s.config.location)}</b>. Lo cambias en <a href="#/s/${s.id}/ubicacion">Ubicación</a>.</p>`;
+    ${premium() ? `<div class="card" id="trips"><b>${t('map_trips')}</b><p class="hint" style="margin:6px 0 0">${t('map_trips_loading')}</p></div>`
+      : lockCard(t('map_trips'), t('map_trips_locked'))}
+    <p class="hint">${t('map_mode_now', { mode: modeLabel(s.config.location), href: `#/s/${s.id}/ubicacion` })}</p>`;
 
   const map = newMap($('#map'));
   drawZones(map, s.config.location.zones);
@@ -421,14 +428,14 @@ async function tabMap(el) {
   const drawRoute = (fit) => {
     route?.remove();
     route = null;
-    const t = trips.find((x) => x.start === picked);
-    if (!t) { picked = null; return; }
-    const line = L.polyline(t.path, { color: TRIP_COLOR, weight: 5, opacity: 0.85 });
-    const ends = [L.circleMarker(t.path[0], { radius: 7, color: TRIP_COLOR, weight: 3, fillColor: '#fff', fillOpacity: 1 })
-      .bindTooltip(`Sale a las ${tripClock(t.start)}`)];
-    if (!t.ongoing) {
-      ends.push(L.circleMarker(t.path.at(-1), { radius: 7, color: TRIP_COLOR, weight: 3, fillColor: TRIP_COLOR, fillOpacity: 1 })
-        .bindTooltip(`Llega a las ${tripClock(t.end)}`));
+    const trip = trips.find((x) => x.start === picked);
+    if (!trip) { picked = null; return; }
+    const line = L.polyline(trip.path, { color: TRIP_COLOR, weight: 5, opacity: 0.85 });
+    const ends = [L.circleMarker(trip.path[0], { radius: 7, color: TRIP_COLOR, weight: 3, fillColor: '#fff', fillOpacity: 1 })
+      .bindTooltip(t('map_trip_leaves_at', { time: tripClock(trip.start) }))];
+    if (!trip.ongoing) {
+      ends.push(L.circleMarker(trip.path.at(-1), { radius: 7, color: TRIP_COLOR, weight: 3, fillColor: TRIP_COLOR, fillOpacity: 1 })
+        .bindTooltip(t('map_trip_arrives_at', { time: tripClock(trip.end) })));
     }
     route = L.layerGroup([line, ...ends]).addTo(map);
     if (fit) map.fitBounds(line.getBounds(), { padding: [30, 30], maxZoom: 17 });
@@ -438,25 +445,25 @@ async function tabMap(el) {
     const box = $('#trips');
     if (!box) return;
     if (!trips.length) {
-      box.innerHTML = `<b>Trayectos</b><p class="hint" style="margin:6px 0 0">Aún no hay trayectos. Cada vez que vaya de un sitio a otro, saldrá aquí (se guardan ${s.config.location.retentionDays} días).</p>`;
+      box.innerHTML = `<b>${t('map_trips')}</b><p class="hint" style="margin:6px 0 0">${t('map_trips_empty', { days: s.config.location.retentionDays })}</p>`;
       return;
     }
     let day = null;
-    const rows = trips.slice(0, shown).map((t) => {
-      const d = tripDay(t.start);
+    const rows = trips.slice(0, shown).map((trip) => {
+      const d = tripDay(trip.start);
       const head = d === day ? '' : `<div class="tripday">${d}</div>`;
       day = d;
-      const when = t.ongoing ? `Desde las ${tripClock(t.start)}` : `${tripClock(t.start)} – ${tripClock(t.end)}`;
-      const places = tripPlaces(t);
-      return `${head}<button class="trip ${t.start === picked ? 'on' : ''}" data-start="${t.start}">
+      const when = trip.ongoing ? t('map_trip_since', { time: tripClock(trip.start) }) : `${tripClock(trip.start)} – ${tripClock(trip.end)}`;
+      const places = tripPlaces(trip);
+      return `${head}<button class="trip ${trip.start === picked ? 'on' : ''}" data-start="${trip.start}">
           <span class="grow"><b>${when}</b>${places ? `<br><span class="muted">${places}</span>` : ''}</span>
-          <span class="muted">${tripDuration((t.ongoing ? Date.now() : t.end) - t.start)} · ${tripKm(t.distance)}</span>
+          <span class="muted">${tripDuration((trip.ongoing ? Date.now() : trip.end) - trip.start)} · ${tripKm(trip.distance)}</span>
         </button>`;
     }).join('');
-    box.innerHTML = `<b>Trayectos</b>
-      <p class="hint" style="margin:4px 0 8px">Toca uno para verlo en el mapa (en rojo); tócalo otra vez para quitarlo.</p>
+    box.innerHTML = `<b>${t('map_trips')}</b>
+      <p class="hint" style="margin:4px 0 8px">${t('map_trips_hint')}</p>
       ${rows}
-      ${trips.length > shown ? `<button class="btn small" id="moretrips" style="margin-top:8px">Ver más (${trips.length - shown})</button>` : ''}`;
+      ${trips.length > shown ? `<button class="btn small" id="moretrips" style="margin-top:8px">${t('map_trips_more', { n: trips.length - shown })}</button>` : ''}`;
     box.querySelectorAll('.trip').forEach((b) => {
       b.onclick = () => {
         const start = Number(b.dataset.start);
@@ -487,10 +494,10 @@ async function tabMap(el) {
     $('#mapstatus').innerHTML = `
       <div class="row" style="gap:8px">
         <span class="dot ${state.senior.online ? 'on' : ''}"></span>
-        <b>${state.senior.online ? 'Conectado' : `Visto ${ago(state.senior.lastSeen)}`}</b>
+        <b>${state.senior.online ? t('common_online') : t('common_seen', { when: ago(state.senior.lastSeen) })}</b>
         ${st?.battery != null ? `<span class="pill">🔋 ${st.battery}%${st.charging ? ' ⚡' : ''}</span>` : ''}
       </div>
-      <div class="muted" style="font-size:.9rem">${last ? `Última posición ${ago(last.ts)}${last.accuracy ? ` · ±${Math.round(last.accuracy)} m` : ''}` : 'Aún no hay posiciones'}</div>`;
+      <div class="muted" style="font-size:.9rem">${last ? `${t('map_last_position', { when: ago(last.ts) })}${last.accuracy ? ` · ±${t('common_m', { n: Math.round(last.accuracy) })}` : ''}` : t('map_no_positions')}</div>`;
     const go = $('#directions');
     go.hidden = !last;
     if (last) go.href = `https://www.google.com/maps/dir/?api=1&destination=${last.lat.toFixed(6)},${last.lng.toFixed(6)}`;
@@ -508,7 +515,7 @@ async function tabMap(el) {
   $('#locate').onclick = async () => {
     try {
       const r = await api('POST', `/api/seniors/${s.id}/locate`);
-      toast(r.live || r.pushed ? 'Pidiendo la ubicación… aparecerá en unos segundos' : 'El móvil no está conectado ahora; se la pediremos en cuanto se conecte');
+      toast(r.live || r.pushed ? t('map_locating') : t('map_locate_later'));
     } catch (err) { toast(err.message, true); }
   };
   await refresh();
@@ -523,11 +530,73 @@ async function tabMap(el) {
 
 function modeLabel(loc) {
   return {
-    off: 'Desactivada',
-    continuous: `Continua (cada ${loc.continuousSeconds} s)`,
-    interval: `Cada ${loc.intervalMinutes} min`,
-    zone: 'Solo si sale de una zona',
+    off: t('location_mode_off'),
+    continuous: t('location_mode_continuous_label', { n: loc.continuousSeconds }),
+    interval: t('location_mode_interval_label', { n: loc.intervalMinutes }),
+    zone: t('location_mode_zone'),
   }[loc.mode];
+}
+
+// ---- Sus SMS (solo el titular: src/sms.js). Mientras se ve, se actualiza cada 10 s
+// Puede acabar la frase («es 482913.»), pero no ser parte de un número más largo («1.234,56», «10:30», «28/11»)
+const SMS_CODE = /(?<![\d.,/:])\d{4,8}(?!\d|[.,/:]\d)/;
+
+async function tabSms(el) {
+  const s = state.senior;
+  if (s.role !== 'owner') {
+    el.innerHTML = `<div class="card empty">${t('sms_owner_only')}</div>`;
+    return;
+  }
+  const render = (info) => {
+    if (!info.share) {
+      el.innerHTML = `
+        <div class="card stack">
+          <b>${t('sms_intro_title')}</b>
+          <p style="margin:0">${t('sms_intro')}</p>
+          <p class="hint" style="margin:0">${t('sms_intro_hint')}</p>
+          <div><button class="btn primary" id="smson">${t('sms_enable')}</button></div>
+        </div>`;
+      $('#smson').onclick = async () => {
+        if (!confirm(t('sms_confirm_enable', { name: s.name }))) return;
+        try { await api('POST', `/api/seniors/${s.id}/sms/share`, { on: true }); await load(); } catch (err) { toast(err.message, true); }
+      };
+      return;
+    }
+    const problem = info.allowed === false ? t('sms_no_permission')
+      : info.allowed == null ? t('sms_old_phone') : '';
+    el.innerHTML = `
+      ${problem ? `<div class="card"><b class="warn">${esc(problem)}</b></div>` : ''}
+      <p class="hint">${t('sms_hint')}</p>
+      ${info.messages.length ? '' : `<div class="card empty">${t('sms_empty')}</div>`}
+      ${info.messages.map((m) => {
+        const code = m.body.match(SMS_CODE)?.[0];
+        return `
+        <div class="card">
+          <div class="row" style="gap:8px"><b class="grow">${esc(m.sender)}</b><span class="muted" style="font-size:.88rem">${timeFmt(m.ts)}</span></div>
+          <div style="margin:6px 0;white-space:pre-wrap">${esc(m.body)}</div>
+          <div class="row" style="gap:8px">
+            ${code ? `<button class="btn small primary" data-copy="${code}">${t('sms_copy', { code })}</button>` : ''}
+            <button class="btn small" data-delsms="${m.id}" style="margin-left:auto">${t('common_delete')}</button>
+          </div>
+        </div>`;
+      }).join('')}
+      <button class="btn danger" id="smsoff" style="margin-top:8px">${t('sms_disable')}</button>`;
+    el.querySelectorAll('[data-copy]').forEach((b) => {
+      b.onclick = async () => {
+        try { await navigator.clipboard.writeText(b.dataset.copy); toast(t('sms_copied', { code: b.dataset.copy })); } catch { toast(t('sms_copy_failed'), true); }
+      };
+    });
+    el.querySelectorAll('[data-delsms]').forEach((b) => {
+      b.onclick = async () => { await api('DELETE', `/api/seniors/${s.id}/sms/${b.dataset.delsms}`).catch(() => {}); await load(); };
+    });
+    $('#smsoff').onclick = async () => {
+      if (!confirm(t('sms_confirm_disable'))) return;
+      try { await api('POST', `/api/seniors/${s.id}/sms/share`, { on: false }); await load(); } catch (err) { toast(err.message, true); }
+    };
+  };
+  const load = async () => render(await api('GET', `/api/seniors/${s.id}/sms`));
+  await load();
+  state.poll = setInterval(() => load().catch(() => {}), 10_000);
 }
 
 // ---- Avisos
@@ -541,19 +610,19 @@ async function tabAlerts(el) {
   const seen = alerts.filter((a) => a.acknowledged).length;
   el.innerHTML = `
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">
-      ${alerts.some((a) => !a.acknowledged) ? `<button class="btn" id="ack">Marcar todo como visto</button>` : ''}
-      ${seen ? `<button class="btn danger" id="clear">Borrar los vistos (${seen})</button>` : ''}
+      ${alerts.some((a) => !a.acknowledged) ? `<button class="btn" id="ack">${t('alerts_ack_all')}</button>` : ''}
+      ${seen ? `<button class="btn danger" id="clear">${t('alerts_clear_seen', { n: seen })}</button>` : ''}
     </div>
-    ${alerts.length ? '' : '<div class="card empty">Sin avisos. ¡Todo tranquilo!</div>'}
+    ${alerts.length ? '' : `<div class="card empty">${t('alerts_empty')}</div>`}
     ${alerts.map((a) => `
       <div class="card alert ${a.acknowledged ? '' : 'unread'}">
         <span class="ico">${icons[a.type] ?? '🔔'}</span>
         <div class="grow">
           <div>${esc(a.message)}</div>
           <div class="muted" style="font-size:.88rem">${timeFmt(a.ts)}
-            ${a.lat != null ? ` · <a href="https://www.google.com/maps?q=${a.lat},${a.lng}" target="_blank" rel="noopener">Ver en Google Maps</a>` : ''}</div>
+            ${a.lat != null ? ` · <a href="https://www.google.com/maps?q=${a.lat},${a.lng}" target="_blank" rel="noopener">${t('alerts_view_maps')}</a>` : ''}</div>
         </div>
-        <button class="btn small" data-del="${a.id}" title="Borrar este aviso" style="margin-left:auto;flex:none">Borrar</button>
+        <button class="btn small" data-del="${a.id}" title="${t('alerts_delete_title')}" style="margin-left:auto;flex:none">${t('common_delete')}</button>
       </div>`).join('')}`;
   // Tras cambiar algo: el contador de la pestaña (avisos sin ver) y la lista
   const done = async () => { await reloadSenior(); renderDetail(); };
@@ -562,7 +631,7 @@ async function tabAlerts(el) {
   const clear = $('#clear');
   if (clear) {
     clear.onclick = async () => {
-      if (!confirm(`¿Borrar los ${seen} avisos ya vistos? Se borran para toda la familia.`)) return;
+      if (!confirm(t('alerts_confirm_clear', { n: seen }))) return;
       try { await api('POST', `/api/seniors/${s.id}/alerts/clear`); await done(); } catch (err) { toast(err.message, true); }
     };
   }
@@ -578,8 +647,8 @@ async function tabAlerts(el) {
 function tabContacts(el) {
   const c = state.draft;
   el.innerHTML = `
-    <p class="hint">Aparecen como botones grandes en la pantalla de inicio, en este orden. Máximo 12; lo ideal son 4–6.</p>
-    ${c.contacts.length ? '' : '<div class="card empty">Aún no hay contactos.</div>'}
+    <p class="hint">${t('contacts_hint')}</p>
+    ${c.contacts.length ? '' : `<div class="card empty">${t('contacts_empty')}</div>`}
     ${c.contacts.map((x, i) => `
       <div class="card">
         <div class="contact">
@@ -592,19 +661,19 @@ function tabContacts(el) {
         <div class="contact actions" style="margin-top:10px">
           <button class="btn small" data-act="up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
           <button class="btn small" data-act="down" data-i="${i}" ${i === c.contacts.length - 1 ? 'disabled' : ''}>↓</button>
-          <label class="btn small">Foto<input type="file" accept="image/*" data-act="photo" data-i="${i}" hidden></label>
-          <button class="btn small" data-act="edit" data-i="${i}">Editar</button>
-          ${c.sosContactId === x.id ? '' : `<button class="btn small" data-act="sos" data-i="${i}">Usar para SOS</button>`}
-          <button class="btn small danger" data-act="del" data-i="${i}">Quitar</button>
+          <label class="btn small">${t('common_photo')}<input type="file" accept="image/*" data-act="photo" data-i="${i}" hidden></label>
+          <button class="btn small" data-act="edit" data-i="${i}">${t('contacts_edit')}</button>
+          ${c.sosContactId === x.id ? '' : `<button class="btn small" data-act="sos" data-i="${i}">${t('contacts_use_sos')}</button>`}
+          <button class="btn small danger" data-act="del" data-i="${i}">${t('common_remove')}</button>
         </div>
       </div>`).join('')}
     <form id="cform" class="card">
-      <h2 id="cformtitle">Añadir contacto</h2>
+      <h2 id="cformtitle">${t('contacts_add_title')}</h2>
       <input type="hidden" name="index" value="-1">
-      <label class="field"><span>Nombre que verá (corto: “Xavi”, “Marta hija”)</span><input name="name" type="text" maxlength="40" required></label>
-      <label class="field"><span>Teléfono</span><input name="phone" type="tel" required placeholder="+34 600 000 000"></label>
-      <label class="check"><input type="checkbox" name="whatsapp"><span>Tiene WhatsApp<small>Muestra también un botón para abrir su chat.</small></span></label>
-      <div class="row"><button class="btn primary">Guardar contacto</button><button type="button" class="btn ghost" id="ccancel" hidden>Cancelar</button></div>
+      <label class="field"><span>${t('contacts_name_label')}</span><input name="name" type="text" maxlength="40" required></label>
+      <label class="field"><span>${t('contacts_phone')}</span><input name="phone" type="tel" required placeholder="${esc(phonePlaceholder())}"></label>
+      <label class="check"><input type="checkbox" name="whatsapp"><span>${t('contacts_whatsapp')}<small>${t('contacts_whatsapp_hint')}</small></span></label>
+      <div class="row"><button class="btn primary">${t('contacts_save')}</button><button type="button" class="btn ghost" id="ccancel" hidden>${t('common_cancel')}</button></div>
     </form>
     ${state.senior.paired ? `<div class="card" id="book"></div>` : ''}`;
   renderBook(el);
@@ -631,13 +700,13 @@ function tabContacts(el) {
         case 'down': change(() => ([list[i + 1], list[i]] = [list[i], list[i + 1]])); break;
         case 'sos': change((d) => (d.sosContactId = list[i].id)); break;
         case 'del':
-          if (!confirm(`¿Quitar a ${list[i].name}?`)) return;
+          if (!confirm(t('contacts_confirm_remove', { name: list[i].name }))) return;
           change((d) => { const [gone] = d.contacts.splice(i, 1); if (d.sosContactId === gone.id) d.sosContactId = d.contacts[0]?.id ?? null; });
           break;
         case 'edit': {
           const f = $('#cform');
           f.index.value = i; f.name.value = list[i].name; f.phone.value = list[i].phone; f.whatsapp.checked = list[i].whatsapp;
-          $('#cformtitle').textContent = `Editar a ${list[i].name}`;
+          $('#cformtitle').textContent = t('contacts_edit_title', { name: list[i].name });
           $('#ccancel').hidden = false;
           f.scrollIntoView({ behavior: 'smooth' });
           return;
@@ -652,7 +721,7 @@ function tabContacts(el) {
     const f = e.target;
     const i = Number(f.index.value);
     const data = { name: f.name.value.trim(), phone: f.phone.value.trim(), whatsapp: f.whatsapp.checked };
-    if (i < 0 && state.draft.contacts.length >= 12) return toast('Máximo 12 contactos', true);
+    if (i < 0 && state.draft.contacts.length >= 12) return toast(t('contacts_max'), true);
     change((d) => {
       if (i >= 0) Object.assign(d.contacts[i], data);
       else d.contacts.push({ id: uid(), photo: null, ...data });
@@ -665,7 +734,29 @@ function tabContacts(el) {
 // «Su agenda»: los contactos guardados en su móvil que aún no están en el inicio, para pasarlos con un clic
 const BOOK_SHOWN = 40;
 const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase().trim();
-const phoneKey = (n) => { const d = String(n ?? '').replace(/\D/g, ''); return d.length < 3 ? null : d.slice(-9); };
+// ---- Países (src/countries.js): para elegir el suyo, con los nombres en el idioma del panel
+let COUNTRY_LIST = null;
+const loadCountries = async () => (COUNTRY_LIST ??= await api('GET', '/api/countries').catch(() => null));
+loadCountries();
+const regionNames = (() => { try { return new Intl.DisplayNames([LOCALE, 'en'], { type: 'region' }); } catch { return null; } })();
+const countryName = (code) => regionNames?.of(code) ?? code;
+const countryOf = (code) => COUNTRY_LIST?.find((c) => c.code === code) ?? null;
+/** Un teléfono de ejemplo con su prefijo, para los campos de número. */
+const phonePlaceholder = () => { const c = countryOf(state.draft?.country); return c ? `+${c.dial} …` : '+34 600 000 000'; };
+
+// Igual que phoneKey de src/util.js (y Phone.matchKey en Android): el mismo teléfono con o sin prefijo, en cualquier país
+const TWO_DIGIT_CODES = new Set(['20', '27', '30', '31', '32', '33', '34', '36', '39', '40', '41', '43', '44', '45', '46', '47',
+  '48', '49', '51', '52', '53', '54', '55', '56', '57', '58', '60', '61', '62', '63', '64', '65', '66', '81', '82', '84', '86',
+  '90', '91', '92', '93', '94', '95', '98']);
+const phoneKey = (n) => {
+  const raw = String(n ?? '').trim();
+  let d = raw.replace(/\D/g, '');
+  if (d.length < 3) return null;
+  const intl = raw.startsWith('+') ? d : d.startsWith('00') ? d.slice(2) : null;
+  if (intl) d = intl.slice('17'.includes(intl[0]) ? 1 : TWO_DIGIT_CODES.has(intl.slice(0, 2)) ? 2 : 3);
+  const national = d.length >= 7 ? d.replace(/^0+/, '') : d;
+  return national.length < 3 ? null : national.slice(-9);
+};
 
 function renderBook(el, query = '') {
   const box = $('#book', el);
@@ -674,13 +765,13 @@ function renderBook(el, query = '') {
   const book = s.phoneBook;
   let body;
   if (!book && s.status?.contactsAllowed === false) {
-    body = '<p class="hint">Su móvil no deja ver su agenda: falta el permiso de Contactos. En su móvil, toca «Contactos» en el inicio y pulsa «Permitir».</p>';
+    body = `<p class="hint">${t('contacts_book_no_permission')}</p>`;
   } else if (!book && outdatedPhone('1.0.2')) {
-    body = `<p class="hint warn">Su agenda aún no puede llegar: las versiones anteriores a la 1.0.2 no la envían. ${updatePhoneHint(outdatedPhone('1.0.2'))}</p>`;
+    body = `<p class="hint warn">${t('contacts_book_old', { update: updatePhoneHint(outdatedPhone('1.0.2')) })}</p>`;
   } else if (!book) {
-    body = '<p class="hint">Aún no ha llegado. Llega sola en cuanto su móvil se conecte (en unos minutos si está encendido y con internet). Si tarda, en su móvil abre la pantalla de inicio.</p>';
+    body = `<p class="hint">${t('contacts_book_waiting')}</p>`;
   } else if (!book.length) {
-    body = '<p class="hint">En su móvil no hay ningún contacto guardado.</p>';
+    body = `<p class="hint">${t('contacts_book_none')}</p>`;
   } else {
     // Ocultos: no le salen en «Contactos» (los de la operadora, por ejemplo, que a veces no se pueden borrar)
     const hidden = new Set(state.draft.hiddenContacts ?? []);
@@ -695,40 +786,40 @@ function renderBook(el, query = '') {
     const writable = s.status?.contactsWritable !== false;
     const avatar = (e) => (e.photo ? `<img class="avatar" src="${esc(e.photo)}" alt="">` : `<span class="avatar">${esc(e.name[0] ?? '?')}</span>`);
     body = `
-      <p class="hint">Los ${book.length} contactos de su móvil (actualizada ${esc(ago(s.phoneBookAt))}). Pasa al inicio a quien más llama, ponle una foto (se guarda en su móvil) u oculta los que sobran.</p>
-      ${pending.length > 8 ? `<label class="field"><span>Buscar en su agenda</span><input id="bookq" type="search" maxlength="40" value="${esc(query)}"></label>` : ''}
-      ${!pending.length ? '<p class="hint">Todos sus contactos ya están en el inicio u ocultos.</p>' : !shown.length ? '<p class="hint">No hay nadie así en su agenda.</p>' : ''}
+      <p class="hint">${t('contacts_book_intro', { n: book.length, when: esc(ago(s.phoneBookAt)) })}</p>
+      ${pending.length > 8 ? `<label class="field"><span>${t('contacts_book_search')}</span><input id="bookq" type="search" maxlength="40" value="${esc(query)}"></label>` : ''}
+      ${!pending.length ? `<p class="hint">${t('contacts_book_all_done')}</p>` : !shown.length ? `<p class="hint">${t('contacts_book_no_match')}</p>` : ''}
       <div id="booklist">
         ${shown.slice(0, BOOK_SHOWN).map((e, i) => `
           <div class="contact" style="margin-top:10px;flex-wrap:wrap">
             ${avatar(e)}
-            <div class="grow"><b>${esc(e.name)}</b><div class="muted">${e.numbers.map(esc).join(' · ')}${!e.photo && e.hasPhoto ? ' · con foto' : ''}</div></div>
-            ${e.numbers.map((n, j) => `<button class="btn small" data-book="${i}" data-num="${j}" ${full ? 'disabled' : ''}>${e.numbers.length > 1 ? `＋ ${esc(n)}` : 'Al inicio'}</button>`).join('')}
-            ${e.key && writable ? `<label class="btn small">Foto<input type="file" accept="image/*" data-bookphoto="${i}" hidden></label>` : ''}
-            <button class="btn small" data-hide="${i}">Ocultar</button>
-            ${e.key && writable ? `<button class="btn small danger" data-delbook="${i}">Borrar</button>` : ''}
+            <div class="grow"><b>${esc(e.name)}</b><div class="muted">${e.numbers.map(esc).join(' · ')}${!e.photo && e.hasPhoto ? ` · ${t('contacts_book_with_photo')}` : ''}</div></div>
+            ${e.numbers.map((n, j) => `<button class="btn small" data-book="${i}" data-num="${j}" ${full ? 'disabled' : ''}>${e.numbers.length > 1 ? `＋ ${esc(n)}` : t('contacts_book_to_home')}</button>`).join('')}
+            ${e.key && writable ? `<label class="btn small">${t('common_photo')}<input type="file" accept="image/*" data-bookphoto="${i}" hidden></label>` : ''}
+            <button class="btn small" data-hide="${i}">${t('contacts_book_hide')}</button>
+            ${e.key && writable ? `<button class="btn small danger" data-delbook="${i}">${t('common_delete')}</button>` : ''}
           </div>`).join('')}
       </div>
-      ${shown.length > BOOK_SHOWN ? `<p class="hint">Y ${shown.length - BOOK_SHOWN} más: búscalos por el nombre.</p>` : ''}
+      ${shown.length > BOOK_SHOWN ? `<p class="hint">${t('contacts_book_more', { n: shown.length - BOOK_SHOWN })}</p>` : ''}
       ${hiddenEntries.length ? `
-        <h3 style="margin:18px 0 4px">Ocultos en su móvil (${hiddenEntries.length})</h3>
-        <p class="hint" style="margin-top:0">No le salen en «Contactos». Siguen en su móvil: puedes volver a mostrarlos.</p>
+        <h3 style="margin:18px 0 4px">${t('contacts_book_hidden_title', { n: hiddenEntries.length })}</h3>
+        <p class="hint" style="margin-top:0">${t('contacts_book_hidden_hint')}</p>
         ${hiddenEntries.map((e, i) => `
           <div class="contact" style="margin-top:8px">
             ${avatar(e)}
             <div class="grow"><b>${esc(e.name)}</b><div class="muted">${e.numbers.map(esc).join(' · ')}</div></div>
-            <button class="btn small" data-show="${i}">Mostrar</button>
+            <button class="btn small" data-show="${i}">${t('contacts_book_show')}</button>
           </div>`).join('')}` : ''}`;
 
     // Mensaje después de una orden a su móvil
-    const sent = (r, live, later) => toast(r.needsUpdate ? 'Se hará cuando su móvil tenga la versión nueva de Grandpa' : r.live ? live : later);
+    const sent = (r, live, later) => toast(r.needsUpdate ? t('contacts_book_needs_update') : r.live ? live : later);
 
     box.onclick = async (ev) => {
       const hide = ev.target.closest('[data-hide]');
       if (hide) {
         const e = shown[Number(hide.dataset.hide)];
         change((d) => { d.hiddenContacts = [...new Set([...(d.hiddenContacts ?? []), ...e.numbers.map(phoneKey).filter(Boolean)])]; });
-        toast(`${e.name} oculto. Guarda los cambios para que deje de salirle.`);
+        toast(t('contacts_book_hidden_toast', { name: e.name }));
         renderBook(el, query);
         return;
       }
@@ -743,10 +834,10 @@ function renderBook(el, query = '') {
       if (del) {
         // Borrar de la agenda de su móvil (no de los contactos del inicio)
         const e = shown[Number(del.dataset.delbook)];
-        if (!confirm(`¿Borrar a ${e.name} de la agenda de su móvil?\n\nTambién de su cuenta de Google, si la tiene sincronizada. No se puede deshacer.\nSi es de la operadora y no se deja borrar, usa «Ocultar».`)) return;
+        if (!confirm(t('contacts_book_confirm_delete', { name: e.name }))) return;
         try {
           const r = await api('POST', `/api/seniors/${s.id}/phonebook/delete`, { key: e.key });
-          sent(r, `${e.name} borrado de su agenda`, 'Se borrará de su agenda en cuanto su móvil se conecte');
+          sent(r, t('contacts_book_deleted', { name: e.name }), t('contacts_book_delete_later'));
           await reloadSenior();
           renderBook(el, query);
         } catch (err) { toast(err.message, true); }
@@ -758,7 +849,7 @@ function renderBook(el, query = '') {
       // Rellena el formulario de arriba: se revisa el nombre (corto) y se guarda; luego, la foto
       const f = $('#cform');
       f.index.value = -1; f.name.value = e.name.slice(0, 40); f.phone.value = e.numbers[Number(b.dataset.num)]; f.whatsapp.checked = false;
-      $('#cformtitle').textContent = `Añadir a ${e.name}`;
+      $('#cformtitle').textContent = t('contacts_add_named', { name: e.name });
       $('#ccancel').hidden = false;
       f.scrollIntoView({ behavior: 'smooth' });
       f.name.focus();
@@ -773,13 +864,13 @@ function renderBook(el, query = '') {
         fd.append('photo', await resizeImage(input.files[0], 512), 'photo.jpg');
         const { photo } = await api('POST', `/api/seniors/${s.id}/photo`, fd);
         const r = await api('POST', `/api/seniors/${s.id}/phonebook/photo`, { key: e.key, photo });
-        sent(r, `Foto puesta a ${e.name} en su agenda`, 'Foto guardada: se le pondrá en cuanto su móvil se conecte');
+        sent(r, t('contacts_book_photo_set', { name: e.name }), t('contacts_book_photo_later'));
         await reloadSenior();
         renderBook(el, query);
       } catch (err) { toast(err.message, true); }
     };
   }
-  box.innerHTML = `<h2>Su agenda</h2>${body}`;
+  box.innerHTML = `<h2>${t('contacts_book_title')}</h2>${body}`;
   const input = $('#bookq', box);
   if (input) {
     input.oninput = () => {
@@ -800,10 +891,10 @@ function resizeImage(file, size) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = size;
       canvas.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo procesar la foto'))), 'image/jpeg', 0.85);
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t('common_photo_process_error')))), 'image/jpeg', 0.85);
       URL.revokeObjectURL(img.src);
     };
-    img.onerror = () => reject(new Error('No se pudo leer la imagen'));
+    img.onerror = () => reject(new Error(t('common_photo_read_error')));
     img.src = URL.createObjectURL(file);
   });
 }
@@ -827,37 +918,38 @@ function minutesUntil(t, date = new Date()) {
   const diff = mins(t) - (date.getHours() * 60 + date.getMinutes());
   return diff > 0 ? diff : diff + 24 * 60;
 }
-const clock = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const clock = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 function quietLine(q) {
   const manualAlive = q.manual && (q.manualUntil == null || q.manualUntil > Date.now());
   if (quietActive(q)) {
-    if (manualAlive) return `🌙 Puesto ahora ${q.manualUntil ? `hasta las ${clock(q.manualUntil)}` : 'hasta que lo quites'}`;
-    return `🌙 Puesto ahora, hasta las ${q.to} (horario)`;
+    if (manualAlive) return q.manualUntil ? t('calls_quiet_on_until', { time: clock(q.manualUntil) }) : t('calls_quiet_on_manual');
+    return t('calls_quiet_on_schedule', { time: q.to });
   }
-  if (manualAlive && q.manual === 'off') return `Quitado esta vez${q.manualUntil ? ` hasta las ${clock(q.manualUntil)}` : ''}: vuelve con el horario`;
-  return q.scheduled ? `Ahora no. Con horario: de ${q.from} a ${q.to}` : 'Ahora no está puesto';
+  if (manualAlive && q.manual === 'off') return q.manualUntil ? t('calls_quiet_skipped_until', { time: clock(q.manualUntil) }) : t('calls_quiet_skipped');
+  return q.scheduled ? t('calls_quiet_off_schedule', { from: q.from, to: q.to }) : t('calls_quiet_off');
 }
 
 // ---- Registro de llamadas (lo manda su móvil al acabar cada una)
 const CALL_RESULTS = {
-  answered: ['📞', 'Contestada'], missed: ['❗', 'Perdida'], rejected: ['↩️', 'Rechazada'],
-  silenced: ['🔕', 'Silenciada'], blocked: ['🚫', 'Bloqueada'],
+  answered: ['📞', t('calls_result_answered')], missed: ['❗', t('calls_result_missed')], rejected: ['↩️', t('calls_result_rejected')],
+  silenced: ['🔕', t('calls_result_silenced')], blocked: ['🚫', t('calls_result_blocked')],
 };
-const CALL_REASONS = { blocked_number: 'número bloqueado', unknown: 'desconocido', quiet: 'No molestar' };
-const durFmt = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`);
+const CALL_REASONS = { blocked_number: t('calls_reason_blocked_number'), unknown: t('calls_reason_unknown'), quiet: t('calls_quiet_title') };
+const durFmt = (s) => (s < 60 ? t('common_s', { n: s })
+  : s % 60 ? t('common_min_s', { m: Math.floor(s / 60), s: s % 60 }) : t('common_min', { n: Math.floor(s / 60) }));
 
 function callRow(r) {
-  const [icon, label] = r.direction === 'out' ? ['↗️', r.result === 'answered' ? 'Llamada suya' : 'Llamada suya sin respuesta'] : (CALL_RESULTS[r.result] ?? ['📞', r.result]);
-  const who = r.name ? `<b>${esc(r.name)}</b> <span class="muted">${esc(r.number)}</span>` : `<b>${r.number ? esc(r.number) : 'Número oculto'}</b>`;
+  const [icon, label] = r.direction === 'out' ? ['↗️', r.result === 'answered' ? t('calls_out_answered') : t('calls_out_unanswered')] : (CALL_RESULTS[r.result] ?? ['📞', r.result]);
+  const who = r.name ? `<b>${esc(r.name)}</b> <span class="muted">${esc(r.number)}</span>` : `<b>${r.number ? esc(r.number) : t('calls_hidden_number')}</b>`;
   const detail = [label + (r.reason ? ` (${CALL_REASONS[r.reason] ?? r.reason})` : ''), r.duration ? durFmt(r.duration) : null, timeFmt(r.ts)].filter(Boolean).join(' · ');
   const btn = (list, text) => `<button class="btn small" data-num="${esc(r.number)}" data-list="${list}">${text}</button>`;
   const actions = !r.number || r.known === 'family' ? '' : [
-    r.list === 'blocked' ? btn('', 'Desbloquear') : btn('blocked', '🚫 Bloquear'),
-    r.list === 'allowed' ? btn('', 'Quitar de permitidos') : r.list !== 'blocked' && !r.known ? btn('allowed', '✅ Permitir siempre') : '',
-    !r.known ? `<a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(r.number)}" target="_blank" rel="noopener noreferrer">¿Quién es?</a>` : '',
+    r.list === 'blocked' ? btn('', t('calls_unblock')) : btn('blocked', t('calls_block_btn')),
+    r.list === 'allowed' ? btn('', t('calls_unallow')) : r.list !== 'blocked' && !r.known ? btn('allowed', t('calls_allow_always')) : '',
+    !r.known ? `<a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(r.number)}" target="_blank" rel="noopener noreferrer">${t('calls_who_is')}</a>` : '',
   ].join('');
   return `<div class="stack" style="gap:4px;padding:8px 0;border-bottom:1px solid var(--line, #e5e5e5)">
-    <div class="row"><span>${icon}</span><span class="grow">${who}</span>${r.list === 'blocked' ? '<span class="pill bad">Bloqueado</span>' : r.list === 'allowed' ? '<span class="pill good">Permitido</span>' : ''}</div>
+    <div class="row"><span>${icon}</span><span class="grow">${who}</span>${r.list === 'blocked' ? `<span class="pill bad">${t('calls_blocked_pill')}</span>` : r.list === 'allowed' ? `<span class="pill good">${t('calls_allowed_pill')}</span>` : ''}</div>
     <div class="muted">${esc(detail)}</div>
     ${r.hints.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${r.hints.map((h) => `<span class="pill bad">⚠️ ${esc(h)}</span>`).join('')}</div>` : ''}
     ${actions ? `<div class="row" style="gap:6px;flex-wrap:wrap">${actions}</div>` : ''}
@@ -868,7 +960,7 @@ async function renderCallLog(el) {
   const box = $('#calllog', el);
   if (!box) return;
   const old = outdatedPhone('1.0.5');
-  if (old) { box.innerHTML = `<p class="hint">El registro llega desde la versión 1.0.5. ${updatePhoneHint(old)}</p>`; return; }
+  if (old) { box.innerHTML = `<p class="hint">${t('calls_log_old', { update: updatePhoneHint(old) })}</p>`; return; }
   let rows;
   try { rows = await api('GET', `/api/seniors/${state.senior.id}/calls?days=7`); }
   catch (err) { box.innerHTML = `<p class="hint">${esc(err.message)}</p>`; return; }
@@ -876,8 +968,8 @@ async function renderCallLog(el) {
   // Por número: el mismo pesado llamando tres veces es uno
   const suspects = new Set(rows.filter((r) => r.suspect && r.list !== 'blocked').map((r) => r.number || 'oculto')).size;
   box.innerHTML = !rows.length
-    ? '<p class="hint">Aún no hay llamadas. Salen aquí al acabar cada una, también las que su móvil silencia o bloquea.</p>'
-    : `${suspects ? `<p class="hint">⚠️ ${suspects === 1 ? 'Un número parece' : `${suspects} números parecen`} spam o sospechoso${suspects === 1 ? '' : 's'}: míralos y bloquéalos si no los conoces.</p>` : ''}
+    ? `<p class="hint">${t('calls_log_empty')}</p>`
+    : `${suspects ? `<p class="hint">⚠️ ${t('calls_suspects', { n: suspects })}</p>` : ''}
       <div class="card">${rows.slice(0, 100).map(callRow).join('')}</div>`;
   wireNumberButtons(box, el);
 }
@@ -891,7 +983,7 @@ async function setNumberList(number, list, el) {
   try {
     const r = await api('POST', `/api/seniors/${state.senior.id}/numbers`, { number, list });
     for (const cfg of [state.senior.config, state.draft]) Object.assign(cfg.calls, { blockedNumbers: r.blockedNumbers, allowedNumbers: r.allowedNumbers });
-    toast(list === 'blocked' ? 'Bloqueado: ya no le sonará' : list === 'allowed' ? 'Permitido: le sonará siempre' : 'Quitado de la lista');
+    toast(list === 'blocked' ? t('calls_blocked_toast') : list === 'allowed' ? t('calls_allowed_toast') : t('calls_removed_toast'));
     tabCalls(el);
   } catch (err) { toast(err.message, true); }
 }
@@ -901,7 +993,7 @@ async function setQuiet(manual, minutes, el) {
   try {
     const r = await api('POST', `/api/seniors/${state.senior.id}/quiet`, { manual, minutes });
     for (const cfg of [state.senior.config, state.draft]) Object.assign(cfg.quiet, { manual: r.quiet.manual, manualUntil: r.quiet.manualUntil });
-    toast(state.senior.online ? 'Hecho: ya está en su móvil' : 'Hecho. Le llegará al móvil cuando se conecte');
+    toast(state.senior.online ? t('calls_quiet_done') : t('calls_quiet_done_later'));
     tabCalls(el);
   } catch (err) { toast(err.message, true); }
 }
@@ -914,65 +1006,65 @@ function tabCalls(el) {
     <label class="option"><input type="radio" name="filter" value="${v}" ${c.filter === v ? 'checked' : ''}>
       <span><b>${title}</b><small>${desc}</small></span></label>`;
   const numList = (title, list) => `<div class="row" style="gap:6px;flex-wrap:wrap"><b>${title}</b>
-    ${list.length ? list.map((n) => `<span class="pill">${esc(n)} <button class="btn small" data-num="${esc(n)}" data-list="" title="Quitar">✕</button></span>`).join('') : '<span class="muted">Ninguno</span>'}</div>`;
-  const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+    ${list.length ? list.map((n) => `<span class="pill">${esc(n)} <button class="btn small" data-num="${esc(n)}" data-list="" title="${t('common_remove')}">✕</button></span>`).join('') : `<span class="muted">${t('calls_none')}</span>`}</div>`;
+  const DAYS = t('calls_days').split(' ');
   el.innerHTML = `
-    <h2>Registro de llamadas</h2>
-    <p class="hint">Las de los últimos 7 días. Las que parecen spam salen marcadas: bloquéalas y no le volverán a sonar.</p>
-    <div id="calllog"><p class="hint">Cargando…</p></div>
+    <h2>${t('calls_log_title')}</h2>
+    <p class="hint">${t('calls_log_hint')}</p>
+    <div id="calllog"><p class="hint">${t('common_loading')}</p></div>
 
-    <h2>No molestar</h2>
-    <p class="hint">Solo suenan los contactos del inicio y los números permitidos (y quien insiste, si está activado más abajo). Las demás llamadas entran en silencio y salen en el registro.</p>
+    <h2>${t('calls_quiet_title')}</h2>
+    <p class="hint">${t('calls_quiet_hint')}</p>
     <div class="card stack">
       <b>${quietLine(q)}</b>
       <div class="row" style="gap:6px;flex-wrap:wrap">
-        <select id="quietfor"><option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option><option value="0">Hasta que lo quite</option></select>
-        <button class="btn primary small" id="quieton">Activar ahora</button>
-        ${quietActive(q) ? '<button class="btn small" id="quietoff">Quitar ahora</button>' : ''}
+        <select id="quietfor"><option value="60">${t('calls_for_1h')}</option><option value="120">${t('calls_for_2h')}</option><option value="240">${t('calls_for_4h')}</option><option value="0">${t('calls_for_until')}</option></select>
+        <button class="btn primary small" id="quieton">${t('calls_quiet_on_now')}</button>
+        ${quietActive(q) ? `<button class="btn small" id="quietoff">${t('calls_quiet_off_now')}</button>` : ''}
       </div>
-      <label class="check"><input type="checkbox" id="qsch" ${q.scheduled ? 'checked' : ''}><span>Con horario<small>Los días marcados, a la misma hora. Si pasa de medianoche, cuenta el día en que empieza.</small></span></label>
+      <label class="check"><input type="checkbox" id="qsch" ${q.scheduled ? 'checked' : ''}><span>${t('calls_quiet_schedule')}<small>${t('calls_quiet_schedule_hint')}</small></span></label>
       <div class="row" style="gap:12px;flex-wrap:wrap">
-        <label class="field"><span>Desde</span><input type="time" id="qfrom" value="${esc(q.from)}"></label>
-        <label class="field"><span>Hasta</span><input type="time" id="qto" value="${esc(q.to)}"></label>
+        <label class="field"><span>${t('calls_from')}</span><input type="time" id="qfrom" value="${esc(q.from)}"></label>
+        <label class="field"><span>${t('calls_to')}</span><input type="time" id="qto" value="${esc(q.to)}"></label>
       </div>
       <div class="row" style="gap:10px;flex-wrap:wrap">${DAYS.map((d, i) => `<label class="row" style="gap:4px"><input type="checkbox" data-day="${i + 1}" ${q.days.includes(i + 1) ? 'checked' : ''}>${d}</label>`).join('')}</div>
-      ${st?.dndAccess === false ? '<p class="hint" style="margin:0">Las llamadas se silencian, pero los avisos (WhatsApp…) seguirán sonando: en su móvil falta el «Acceso a No molestar» de Grandpa.</p>' : ''}
+      ${st?.dndAccess === false ? `<p class="hint" style="margin:0">${t('calls_dnd_missing')}</p>` : ''}
       ${outdatedPhone('1.0.5') ? `<p class="hint" style="margin:0">${updatePhoneHint(outdatedPhone('1.0.5'))}</p>` : ''}
     </div>
 
-    <h2>¿Quién puede llamar?</h2>
-    <p class="hint">Se aplica a las llamadas entrantes. Los contactos del inicio siempre suenan.</p>
-    ${opt('all', 'Todo el mundo', 'Suenan todas las llamadas, como en un móvil normal.')}
-    ${opt('silence_unknown', 'Desconocidos en silencio', 'Las llamadas de números que no están en Contactos entran sin sonar. Quedan en el registro.')}
-    ${opt('block_unknown', 'Solo contactos', 'Se rechazan las llamadas de números desconocidos. La mejor protección contra estafas telefónicas.')}
+    <h2>${t('calls_who_title')}</h2>
+    <p class="hint">${t('calls_who_hint')}</p>
+    ${opt('all', t('calls_filter_all'), t('calls_filter_all_desc'))}
+    ${opt('silence_unknown', t('calls_filter_silence'), t('calls_filter_silence_desc'))}
+    ${opt('block_unknown', t('calls_filter_block'), t('calls_filter_block_desc'))}
     <div class="card">
       <label class="check"><input type="checkbox" id="rep" ${c.allowRepeated ? 'checked' : ''}>
-        <span>Dejar pasar si insiste<small>Si un número desconocido llama 2 veces en 5 minutos, la segunda suena (por si es una urgencia: médico, hospital, vecino…).</small></span></label>
+        <span>${t('calls_repeat')}<small>${t('calls_repeat_hint')}</small></span></label>
     </div>
 
-    <h2>Números bloqueados y permitidos</h2>
-    <p class="hint">Los bloqueados no suenan nunca: se rechazan. Los permitidos suenan siempre, también con «No molestar» y aunque no estén en Contactos (el médico, la farmacia…). Se aplican al momento.</p>
+    <h2>${t('calls_numbers_title')}</h2>
+    <p class="hint">${t('calls_numbers_hint')}</p>
     <div class="card stack" id="numbers">
-      ${numList('🚫 Bloqueados:', c.blockedNumbers)}
-      ${numList('✅ Permitidos:', c.allowedNumbers)}
+      ${numList(t('calls_blocked_list'), c.blockedNumbers)}
+      ${numList(t('calls_allowed_list'), c.allowedNumbers)}
       <form id="numform" class="row" style="gap:6px;flex-wrap:wrap">
-        <input name="num" type="tel" placeholder="Número de teléfono" class="grow" required maxlength="30">
-        <button class="btn" value="blocked">Bloquear</button><button class="btn" value="allowed">Permitir</button>
+        <input name="num" type="tel" placeholder="${t('calls_number_placeholder')}" class="grow" required maxlength="30">
+        <button class="btn" value="blocked">${t('calls_block')}</button><button class="btn" value="allowed">${t('calls_allow')}</button>
       </form>
     </div>
 
-    <h2>Si no contesta</h2>
-    ${premium() ? `<p class="hint">Por si se cae y no llega al móvil: si alguien de Contactos le llama varias veces seguidas (en 15 minutos) y no contesta, la última se contesta sola con manos libres y el volumen al máximo. Antes suena unos segundos, pita al abrir el micrófono y os llega un aviso. Actívalo solo con su permiso.</p>
+    <h2>${t('calls_autoanswer_title')}</h2>
+    ${premium() ? `<p class="hint">${t('calls_autoanswer_hint')}</p>
     <div class="card">
-      <label class="field"><span>Contestar sola en manos libres</span>
+      <label class="field"><span>${t('calls_autoanswer_label')}</span>
         <select id="autoans">
-          <option value="0" ${!c.autoAnswerOnCall ? 'selected' : ''}>Nunca (desactivado)</option>
-          ${[2, 3, 4, 5].map((n) => `<option value="${n}" ${c.autoAnswerOnCall === n ? 'selected' : ''}>A la ${n}ª llamada seguida (tras ${n - 1} sin respuesta)</option>`).join('')}
+          <option value="0" ${!c.autoAnswerOnCall ? 'selected' : ''}>${t('calls_autoanswer_never')}</option>
+          ${[2, 3, 4, 5].map((n) => `<option value="${n}" ${c.autoAnswerOnCall === n ? 'selected' : ''}>${t('calls_autoanswer_option', { n, prev: n - 1, ordinal: true })}</option>`).join('')}
         </select>
       </label>
-    </div>` : `${lockCard('Contestar sola', 'Si alguien de Contactos insiste y no contesta, la llamada se contesta sola en manos libres.')}
-    <h2>Timbre</h2>
-    ${lockCard('Timbres fuertes', 'Timbres que se oyen bien y siempre a todo volumen. Ahora suena el timbre normal de su móvil.')}`}`;
+    </div>` : `${lockCard(t('calls_autoanswer_locked_title'), t('calls_autoanswer_locked_text'))}
+    <h2>${t('calls_ring_title')}</h2>
+    ${lockCard(t('calls_ring_locked_title'), t('calls_ring_locked_text'))}`}`;
   el.querySelectorAll('[name=filter]').forEach((r) => (r.onchange = () => change((d) => (d.calls.filter = r.value))));
   $('#rep').onchange = (e) => change((d) => (d.calls.allowRepeated = e.target.checked));
   // No molestar: lo de ahora va al momento; el horario, con «Guardar»
@@ -1010,17 +1102,17 @@ async function renderRingtones(el) {
   const c = state.draft.calls;
   const st = state.senior.status;
   box.innerHTML = `
-    <h2>Timbre</h2>
-    <p class="hint">Timbres fuertes y fáciles de oír. Su móvil lo pone como tono de llamada al recibir el cambio.</p>
-    ${st?.ringtoneAllowed === false && c.ringtone !== 'system' ? `<div class="card" style="border:2px solid #c62828"><b>Falta un permiso en su móvil.</b> En su móvil: menú de la familia → Asistente → «Timbre» → permitir «Modificar ajustes del sistema».</div>` : ''}
-    ${tones.map((t) => `
-      <label class="option"><input type="radio" name="ring" value="${t.id}" ${c.ringtone === t.id ? 'checked' : ''}>
-        <span style="flex:1"><b>${esc(t.name)}</b><small>${esc(t.description)}</small></span>
-        ${t.id === 'system' ? '' : `<button type="button" class="btn small" data-play="${t.id}">▶ Escuchar</button>`}</label>`).join('')}
+    <h2>${t('calls_ring_title')}</h2>
+    <p class="hint">${t('calls_ring_hint')}</p>
+    ${st?.ringtoneAllowed === false && c.ringtone !== 'system' ? `<div class="card" style="border:2px solid #c62828">${t('calls_ring_permission')}</div>` : ''}
+    ${tones.map((tone) => `
+      <label class="option"><input type="radio" name="ring" value="${tone.id}" ${c.ringtone === tone.id ? 'checked' : ''}>
+        <span style="flex:1"><b>${esc(tone.name)}</b><small>${esc(tone.description)}</small></span>
+        ${tone.id === 'system' ? '' : `<button type="button" class="btn small" data-play="${tone.id}">${t('calls_ring_listen')}</button>`}</label>`).join('')}
     <div class="card">
-      <label class="check"><input type="checkbox" id="ringmax" ${c.ringMax ? 'checked' : ''}><span>Siempre a todo volumen<small>Su móvil sube el volumen del timbre al máximo cada vez que se sincroniza, aunque lo hayan bajado.</small></span></label>
-      <button type="button" class="btn" id="ringtest">🔔 Hacerlo sonar en su móvil</button>
-      <p class="hint" style="margin:6px 0 0">Suena unos segundos el timbre ya guardado, para comprobar que lo oye.</p>
+      <label class="check"><input type="checkbox" id="ringmax" ${c.ringMax ? 'checked' : ''}><span>${t('calls_ring_max')}<small>${t('calls_ring_max_hint')}</small></span></label>
+      <button type="button" class="btn" id="ringtest">${t('calls_ring_test')}</button>
+      <p class="hint" style="margin:6px 0 0">${t('calls_ring_test_hint')}</p>
     </div>`;
   let audio = null;
   box.querySelectorAll('[data-play]').forEach((b) => (b.onclick = (e) => {
@@ -1033,10 +1125,10 @@ async function renderRingtones(el) {
   box.querySelectorAll('[name=ring]').forEach((r) => (r.onchange = () => change((d) => (d.calls.ringtone = r.value))));
   $('#ringmax').onchange = (e) => change((d) => (d.calls.ringMax = e.target.checked));
   $('#ringtest').onclick = async () => {
-    if (state.dirty) return toast('Guarda antes los cambios: suena el timbre guardado', true);
+    if (state.dirty) return toast(t('calls_ring_save_first'), true);
     try {
       const r = await api('POST', `/api/seniors/${state.senior.id}/ring-test`);
-      toast(r.live || r.pushed ? 'Sonando en su móvil…' : 'Su móvil no está conectado ahora mismo', !(r.live || r.pushed));
+      toast(r.live || r.pushed ? t('calls_ring_ringing') : t('calls_ring_offline'), !(r.live || r.pushed));
     } catch (err) { toast(err.message, true); }
   };
 }
@@ -1051,24 +1143,24 @@ function tabLocation(el) {
     <label class="option"><input type="radio" name="mode" value="${v}" ${l.mode === v ? 'checked' : ''} ${locked && l.mode !== v ? 'disabled' : ''}>
       <span style="flex:1"><b>${locked ? '🔒 ' : ''}${title}</b><small>${desc}</small>${l.mode === v ? extra : ''}</span></label>`;
   el.innerHTML = `
-    <h2>¿Cuándo envía su ubicación?</h2>
-    ${opt('zone', 'Solo si sale de una zona', 'Avisa cuando sale de casa, del barrio… y mientras esté fuera envía su posición con frecuencia. Lo que menos batería gasta.',
-      paid ? `<label class="field" style="margin-top:10px"><span>Mientras está fuera, cada (segundos)</span><input type="number" id="outside" min="15" max="600" value="${l.outsideZoneSeconds}"></label>`
-        : '<p class="hint" style="margin:8px 0 0"><b>Sin suscripción este modo está desactivado y su móvil no envía la ubicación solo.</b> Elige otro modo o suscríbete para que vuelva tal y como estaba.</p>',
+    <h2>${t('location_when_title')}</h2>
+    ${opt('zone', t('location_mode_zone'), t('location_zone_desc'),
+      paid ? `<label class="field" style="margin-top:10px"><span>${t('location_outside_seconds')}</span><input type="number" id="outside" min="15" max="600" value="${l.outsideZoneSeconds}"></label>`
+        : `<p class="hint" style="margin:8px 0 0">${t('location_zone_locked')}</p>`,
       !paid)}
-    ${opt('interval', 'Cada cierto tiempo', 'Envía su posición periódicamente, esté donde esté.',
-      `<label class="field" style="margin-top:10px"><span>Cada (minutos)</span><input type="number" id="interval" min="1" max="240" value="${l.intervalMinutes}"></label>`)}
-    ${opt('continuous', 'Continuamente', 'Seguimiento casi en tiempo real. Gasta bastante batería: útil en momentos concretos (si se ha perdido).',
-      `<label class="field" style="margin-top:10px"><span>Cada (segundos)</span><input type="number" id="cont" min="10" max="300" value="${l.continuousSeconds}"></label>`)}
-    ${opt('off', 'Desactivada', 'No se envía ninguna ubicación. El SOS sí incluye la posición si la hay.')}
+    ${opt('interval', t('location_mode_interval'), t('location_interval_desc'),
+      `<label class="field" style="margin-top:10px"><span>${t('location_every_minutes')}</span><input type="number" id="interval" min="1" max="240" value="${l.intervalMinutes}"></label>`)}
+    ${opt('continuous', t('location_mode_continuous'), t('location_continuous_desc'),
+      `<label class="field" style="margin-top:10px"><span>${t('location_every_seconds')}</span><input type="number" id="cont" min="10" max="300" value="${l.continuousSeconds}"></label>`)}
+    ${opt('off', t('location_mode_off'), t('location_off_desc'))}
 
-    <h2>Zonas seguras</h2>
-    ${paid ? `<p class="hint">Toca el mapa para añadir una zona. En los modos "cada cierto tiempo" y "continuo" también te avisa si sale de ellas.</p>
+    <h2>${t('location_zones_title')}</h2>
+    ${paid ? `<p class="hint">${t('location_zones_hint')}</p>
     <div id="zmap" class="map small"></div>
-    <div id="zlist"></div>` : lockCard('Zonas seguras', `Aviso al momento si sale de casa, del barrio o del centro de día.${l.zones.length ? ` Tus ${l.zones.length} zonas están guardadas y vuelven al suscribirte.` : ''}`)}
+    <div id="zlist"></div>` : lockCard(t('location_zones_title'), `${t('location_zones_locked')}${l.zones.length ? ` ${t('location_zones_saved', { n: l.zones.length })}` : ''}`)}
 
-    <h2>Privacidad</h2>
-    <label class="field"><span>Borrar el historial de posiciones pasados (días)</span>
+    <h2>${t('common_privacy')}</h2>
+    <label class="field"><span>${t('location_retention')}</span>
       <input type="number" id="retention" min="1" max="90" value="${l.retentionDays}"></label>`;
 
   el.querySelectorAll('[name=mode]').forEach((r) => (r.onchange = () => { change((d) => (d.location.mode = r.value)); tabLocation(el); }));
@@ -1085,17 +1177,17 @@ function tabLocation(el) {
     circles = drawZones(map, l.zones);
     $('#zlist').innerHTML = l.zones.map((z, i) => `
       <div class="card row">
-        <div class="grow"><b>${esc(z.name)}</b><div class="muted" style="font-size:.9rem">Radio ${z.radius} m</div></div>
-        <input type="number" min="100" max="20000" step="50" value="${z.radius}" data-r="${i}" style="width:110px" aria-label="Radio en metros">
-        <button class="btn small danger" data-z="${i}">Quitar</button>
-      </div>`).join('') || '<div class="card empty">Sin zonas todavía.</div>';
+        <div class="grow"><b>${esc(z.name)}</b><div class="muted" style="font-size:.9rem">${t('location_zone_radius', { n: z.radius })}</div></div>
+        <input type="number" min="100" max="20000" step="50" value="${z.radius}" data-r="${i}" style="width:110px" aria-label="${t('location_radius_aria')}">
+        <button class="btn small danger" data-z="${i}">${t('common_remove')}</button>
+      </div>`).join('') || `<div class="card empty">${t('location_zones_empty')}</div>`;
     el.querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => { change((d) => d.location.zones.splice(Number(b.dataset.z), 1)); renderZones(); }));
     el.querySelectorAll('[data-r]').forEach((inp) => (inp.onchange = () => {
       change((d) => (d.location.zones[Number(inp.dataset.r)].radius = Math.max(100, Number(inp.value)))); renderZones();
     }));
   };
   map.on('click', (e) => {
-    const name = prompt('Nombre de la zona (p. ej. Casa, Barrio, Centro de día):', l.zones.length ? '' : 'Casa');
+    const name = prompt(t('location_zone_prompt'), l.zones.length ? '' : t('location_zone_default'));
     if (!name) return;
     change((d) => d.location.zones.push({ id: uid(), name: name.slice(0, 40), lat: e.latlng.lat, lng: e.latlng.lng, radius: 300 }));
     renderZones();
@@ -1271,39 +1363,39 @@ function tabApps(el) {
     });
   };
   const addFolder = (thenPut) => {
-    const name = prompt('Nombre de la carpeta («Juegos», «Fotos», «Bancos»…)')?.trim().slice(0, 30);
+    const name = prompt(t('apps_folder_prompt'))?.trim().slice(0, 30);
     if (!name) return null;
     const id = uid();
     const order = [...now().map((x) => x.key), FOLDER + id];
     change((d) => { ensure(d); d.appFolders.push({ id, name, apps: [] }); d.appOrder = order; });
     if (thenPut) putInFolder(thenPut, id);
-    else toast('Carpeta creada: arrastra aplicaciones encima para meterlas y guarda los cambios');
+    else toast(t('apps_folder_created'));
     return id;
   };
   const renameFolder = (id) => {
     const f = state.draft.appFolders.find((x) => x.id === id);
-    const name = prompt('Nombre de la carpeta', f.name)?.trim().slice(0, 30);
+    const name = prompt(t('apps_folder_rename_prompt'), f.name)?.trim().slice(0, 30);
     if (name) change(() => { f.name = name; });
   };
   const deleteFolder = (id) => {
     const f = folders.find((x) => x.folder.id === id);
-    if (!confirm(`¿Borrar la carpeta «${f.folder.name}»? Las aplicaciones de dentro no se borran: vuelven a la lista.`)) return false;
+    if (!confirm(t('apps_folder_confirm_delete', { name: f.folder.name }))) return false;
     const order = now().flatMap((x) => (x.folder?.id === id ? x.apps : [x.key]));
     change((d) => { d.appFolders = d.appFolders.filter((x) => x.id !== id); d.appOrder = order; });
     return true;
   };
   const uninstall = async (pkg) => {
-    if (!confirm(`¿Desinstalar «${label(pkg)}» de su móvil?\n\nAndroid no deja hacerlo sin preguntar: en su móvil saldrá «¿Quieres desinstalar esta aplicación?» y alguien tiene que tocar «Aceptar» (puedes llamarla y decírselo).`)) return;
+    if (!confirm(t('apps_confirm_uninstall', { name: label(pkg) }))) return;
     try {
       const r = await api('POST', `/api/seniors/${s.id}/uninstall`, { pkg });
-      toast(r.needsUpdate ? 'Le saldrá la pregunta cuando su móvil tenga la versión nueva de Grandpa'
-        : r.live ? 'En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar»' : 'Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte');
+      toast(r.needsUpdate ? t('apps_uninstall_needs_update')
+        : r.live ? t('apps_uninstall_live') : t('apps_uninstall_later'));
     } catch (err) { toast(err.message, true); }
   };
 
   const appTile = (pkg) => `<button type="button" class="apptile" data-key="${esc(pkg)}" data-pkg="${esc(pkg)}" title="${esc(label(pkg))}">
       ${appIconHtml(s, byPkg.get(pkg), label(pkg))}<span class="applabel">${esc(label(pkg))}</span></button>`;
-  const folderTile = (x) => `<button type="button" class="apptile folder${x.folder.id === openFolderId ? ' open' : ''}" data-key="${esc(x.key)}" data-folder="${esc(x.folder.id)}" title="Carpeta ${esc(x.folder.name)}">
+  const folderTile = (x) => `<button type="button" class="apptile folder${x.folder.id === openFolderId ? ' open' : ''}" data-key="${esc(x.key)}" data-folder="${esc(x.folder.id)}" title="${t('apps_folder_title', { name: esc(x.folder.name) })}">
       <span class="appicon foldericon">${x.apps.slice(0, 4).map((p) => appIconHtml(s, byPkg.get(p), label(p))).join('')}</span>
       <span class="applabel">${esc(x.folder.name)}</span></button>`;
   const withoutIcons = apps.length && apps.every((a) => !a.icon);
@@ -1311,41 +1403,40 @@ function tabApps(el) {
   // Hasta la 1.0.3 su móvil no conoce el orden ni las carpetas (ni desinstalar), y la 1.0.1 a veces no mandaba la lista
   const old = outdatedPhone('1.0.3');
   el.innerHTML = `
-    <p class="hint">Así salen en «Aplicaciones» de su móvil. <b>Arrastra</b> una para cambiarla de sitio (desde el móvil, mantenla pulsada)
-      o suéltala encima de una carpeta para meterla. <b>Tócala</b> para ocultarla, sacarla de una carpeta o desinstalarla. Las que instale más adelante saldrán al final.</p>
+    <p class="hint">${t('apps_hint')}</p>
     ${old ? `<div class="card"><p class="warn" style="margin:0">${apps.length
-      ? 'Lo que ordenes y las carpetas se guardan, pero su móvil no los enseñará (ni podrá desinstalar) hasta que tenga la versión 1.0.3.'
-      : 'Su móvil aún no ha mandado su lista de aplicaciones: la versión que tiene a veces no la manda.'} ${updatePhoneHint(old)}</p></div>` : ''}
+      ? t('apps_old_with_apps')
+      : t('apps_old_no_apps')} ${updatePhoneHint(old)}</p></div>` : ''}
     ${apps.length ? `
     <div class="row" style="margin-bottom:12px">
-      <button class="btn small" id="newfolder">＋ Carpeta</button>
-      <button class="btn small" id="appsall" ${blocked.size ? '' : 'disabled'}>Mostrar todas</button>
-      <span class="muted grow" style="text-align:right">${visible.length} de ${apps.length} visibles${folders.length ? ` · ${folders.length} carpetas` : ''}</span>
+      <button class="btn small" id="newfolder">${t('apps_new_folder')}</button>
+      <button class="btn small" id="appsall" ${blocked.size ? '' : 'disabled'}>${t('apps_show_all')}</button>
+      <span class="muted grow" style="text-align:right">${t('apps_visible_count', { shown: visible.length, total: apps.length })}${folders.length ? ` · ${t('apps_folders_count', { n: folders.length })}` : ''}</span>
     </div>
-    ${withoutIcons ? `<p class="hint">Los iconos de sus apps llegan con la versión 1.0.8 de Grandpa. ${outdatedPhone('1.0.8') ? updatePhoneHint(outdatedPhone('1.0.8')) : 'Saldrán en cuanto su móvil se conecte.'}</p>` : ''}
+    ${withoutIcons ? `<p class="hint">${t('apps_icons_hint')} ${outdatedPhone('1.0.8') ? updatePhoneHint(outdatedPhone('1.0.8')) : t('apps_icons_soon')}</p>` : ''}
     <div class="card">
       ${slots.length ? `<div class="${phoneGrid(slots.filter((x) => !x.folder || x.apps.length).length)}" id="appgrid">${slots.map((x) => (x.pkg ? appTile(x.pkg) : folderTile(x))).join('')}</div>`
-        : '<p class="hint">Todas están ocultas: en su móvil, «Aplicaciones» sale vacía.</p>'}
+        : `<p class="hint">${t('apps_all_hidden')}</p>`}
     </div>
     ${open ? `
     <div class="card" id="folderbox">
       <div class="row" style="gap:6px;margin-bottom:8px">
-        <b class="grow">📁 ${esc(open.folder.name)} <small class="muted">${open.apps.length ? `${open.apps.length} apps` : 'vacía: en su móvil no sale'}</small></b>
-        <button class="btn small" id="renamefolder">Nombre</button>
-        <button class="btn small danger" id="delfolder">Borrar carpeta</button>
-        <button class="btn small" id="closefolder">Cerrar</button>
+        <b class="grow">📁 ${esc(open.folder.name)} <small class="muted">${open.apps.length ? t('apps_count', { n: open.apps.length }) : t('apps_folder_empty')}</small></b>
+        <button class="btn small" id="renamefolder">${t('apps_folder_rename')}</button>
+        <button class="btn small danger" id="delfolder">${t('apps_folder_delete')}</button>
+        <button class="btn small" id="closefolder">${t('common_close')}</button>
       </div>
       ${open.apps.length ? `<div class="${phoneGrid(open.apps.length)}" id="foldergrid">${open.apps.map(appTile).join('')}</div>`
-        : '<p class="hint">Arrastra aplicaciones encima de la carpeta para meterlas.</p>'}
+        : `<p class="hint">${t('apps_folder_drag_hint')}</p>`}
     </div>` : ''}
     ${hidden.length ? `
     <div class="card">
-      <h2>Ocultas (${hidden.length})</h2>
-      <p class="hint">No salen en su móvil. Toca una para que vuelva a salir.</p>
-      <div class="appgrid hiddenapps">${hidden.map((a) => `<button type="button" class="apptile" data-show="${esc(a.pkg)}" title="Volver a mostrar">
+      <h2>${t('apps_hidden_title', { n: hidden.length })}</h2>
+      <p class="hint">${t('apps_hidden_hint')}</p>
+      <div class="appgrid hiddenapps">${hidden.map((a) => `<button type="button" class="apptile" data-show="${esc(a.pkg)}" title="${t('apps_show_again')}">
         ${appIconHtml(s, a, a.label)}<span class="applabel">${esc(a.label)}</span></button>`).join('')}</div>
     </div>` : ''}
-    <dialog class="appsheet" id="appsheet"></dialog>` : old ? '' : '<div class="card empty">El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.</div>'}`;
+    <dialog class="appsheet" id="appsheet"></dialog>` : old ? '' : `<div class="card empty">${t('apps_none_yet')}</div>`}`;
 
   // Lo que se puede hacer con una app: ocultarla, cambiarla de carpeta, desinstalarla
   const sheet = (pkg) => {
@@ -1354,14 +1445,14 @@ function tabApps(el) {
     const inFolder = folders.find((x) => x.apps.includes(pkg))?.folder.id ?? '';
     d.innerHTML = `
       <div class="row" style="gap:12px;margin-bottom:12px">${appIconHtml(s, a, label(pkg))}<b class="grow">${esc(label(pkg))}</b></div>
-      <label class="field"><span>Carpeta</span><select id="sheetfolder">
-        <option value="" ${inFolder ? '' : 'selected'}>Sin carpeta</option>
+      <label class="field"><span>${t('apps_folder_label')}</span><select id="sheetfolder">
+        <option value="" ${inFolder ? '' : 'selected'}>${t('apps_no_folder')}</option>
         ${folders.map((x) => `<option value="${esc(x.folder.id)}" ${x.folder.id === inFolder ? 'selected' : ''}>📁 ${esc(x.folder.name)}</option>`).join('')}
-        <option value="__new">＋ Carpeta nueva…</option>
+        <option value="__new">${t('apps_new_folder_option')}</option>
       </select></label>
-      <button type="button" class="btn" id="sheethide">Ocultar en su móvil</button>
-      ${a?.removable === true ? '<button type="button" class="btn danger" id="sheetuninstall">Desinstalar…</button>' : ''}
-      <button type="button" class="btn" id="sheetclose">Cerrar</button>`;
+      <button type="button" class="btn" id="sheethide">${t('apps_hide')}</button>
+      ${a?.removable === true ? `<button type="button" class="btn danger" id="sheetuninstall">${t('apps_uninstall')}</button>` : ''}
+      <button type="button" class="btn" id="sheetclose">${t('common_close')}</button>`;
     d.showModal();
     const done = () => { d.close(); tabApps(el); };
     $('#sheetfolder', d).onchange = (e) => {
@@ -1415,16 +1506,16 @@ function tabApps(el) {
 // ---- Botones de su móvil: los del inicio (cuáles y en qué orden, también cualquier app suya) y los de dentro de un
 // contacto, con qué app se hacen las videollamadas y los chats. Como ButtonsPage.kt de la app de la familia.
 const HOME_FIXED = {
-  phone: ['Teléfono', 'El teclado para marcar un número'],
-  contacts: ['Contactos', 'La agenda completa de su móvil'],
-  apps: ['Aplicaciones', 'Todas sus aplicaciones (las que no hayáis ocultado)'],
-  sms: ['Mensajes', 'Los SMS, con la app de mensajes de su móvil'],
+  phone: [t('buttons_phone'), t('buttons_phone_desc')],
+  contacts: [t('buttons_contacts'), t('buttons_contacts_desc')],
+  apps: [t('buttons_apps'), t('buttons_apps_desc')],
+  sms: [t('buttons_sms'), t('buttons_sms_desc')],
 };
 const MAX_HOME_BUTTONS = 6;
 // Las de videollamada y mensajes que conocemos (como KNOWN_MESSENGERS en la app de la familia). Las de siempre con
 // su clave; las demás, «app:<paquete>», como cualquier otra app suya (su móvil busca lo que apunten en la agenda)
 const KNOWN_MESSENGERS = [
-  ['whatsapp', 'WhatsApp', ['com.whatsapp', 'com.whatsapp.w4b']], ['meet', 'Google Meet (la de Android)', ['com.google.android.apps.tachyon']],
+  ['whatsapp', 'WhatsApp', ['com.whatsapp', 'com.whatsapp.w4b']], ['meet', t('buttons_meet_name'), ['com.google.android.apps.tachyon']],
   ['telegram', 'Telegram', ['org.telegram.messenger', 'org.telegram.messenger.web']], ['signal', 'Signal', ['org.thoughtcrime.securesms']],
   ['viber', 'Viber', ['com.viber.voip']], ['app:com.facebook.orca', 'Messenger', ['com.facebook.orca']],
   ['app:com.tencent.mm', 'WeChat', ['com.tencent.mm']], ['app:com.tencent.mobileqq', 'QQ', ['com.tencent.mobileqq']],
@@ -1442,11 +1533,11 @@ const MESSENGER_PACKAGES = Object.fromEntries(KNOWN_MESSENGERS.map(([k, , p]) =>
 const VIDEO_APPS = ['whatsapp', 'meet', 'telegram', 'signal', 'viber'];
 const CHAT_APPS = ['whatsapp', 'telegram', 'signal', 'viber'];
 const CONTACT_BUTTONS = [
-  ['call', 'Llamar', 'El botón grande y verde.'],
-  ['video', 'Videollamada', null],
-  ['chat', 'Enviar mensaje', null],
-  ['sms', 'SMS', 'Con la app de mensajes de su móvil.'],
-  ['back', 'Volver', 'Sin él, para salir tiene que usar el botón o el gesto de «atrás» de su móvil.'],
+  ['call', t('buttons_call'), t('buttons_call_hint')],
+  ['video', t('buttons_video'), null],
+  ['chat', t('buttons_chat'), null],
+  ['sms', t('buttons_sms_label'), t('buttons_sms_hint')],
+  ['back', t('buttons_back'), t('buttons_back_hint')],
 ];
 // Sin elegir (configuraciones de antes): los de siempre, según «Contactos» y «Mensajes» (igual que sanitizeUi del servidor)
 const homeButtonsOf = (ui) => ui.homeButtons ?? [...(ui.showSms ? ['sms'] : []), 'apps', ...(ui.showContacts !== false ? ['contacts'] : []), 'phone'];
@@ -1471,7 +1562,7 @@ function renderButtons() {
   const sos = { show: true, call: 'emergency', number: '', ...(state.draft.sos ?? {}) };
   const sosName = (state.draft.contacts ?? []).find((c) => c.id === state.draft.sosContactId)?.name ?? state.draft.contacts?.[0]?.name;
   const oldSos = outdatedPhone('1.0.8');
-  const sortedApps = [...apps].sort((a, b) => a.label.localeCompare(b.label, 'es'));
+  const sortedApps = [...apps].sort((a, b) => a.label.localeCompare(b.label, LOCALE));
   const appOptions = (taken) => sortedApps.filter((a) => !taken.includes(`app:${a.pkg}`))
     .map((a) => `<option value="app:${esc(a.pkg)}">${esc(a.label)}</option>`).join('');
   // Las conocidas que tiene en su móvil (y la elegida); si su móvil aún no ha mandado sus apps, las de siempre
@@ -1482,53 +1573,54 @@ function renderButtons() {
   };
   const messengerSelect = (id, options, value, other) => `<select id="${id}">
       ${options.map((k) => `<option value="${k}" ${value === k ? 'selected' : ''}>${esc(MESSENGER_NAMES[k])}</option>`).join('')}
-      ${other && apps.length ? `<optgroup label="Otra app de su móvil">${sortedApps
+      ${other && apps.length ? `<optgroup label="${t('buttons_other_app_group')}">${sortedApps
         // Sin repetir las que ya salen arriba (ni WhatsApp, Telegram… con otro nombre)
         .filter((a) => !options.includes(`app:${a.pkg}`) && !KNOWN_MESSENGERS.some(([k, , p]) => !k.startsWith('app:') && p.includes(a.pkg)))
         .map((a) => `<option value="app:${esc(a.pkg)}" ${value === `app:${a.pkg}` ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</optgroup>` : ''}
       ${other && value.startsWith('app:') && !byPkg[value.slice(4)] ? `<option value="${esc(value)}" selected>${esc(value.slice(4))}</option>` : ''}
     </select>`;
   box.innerHTML = `
-    ${old ? `<p class="hint warn">Estos botones le llegan desde la versión 1.0.6. ${updatePhoneHint(old)} Hasta entonces, «Mensajes» y «Contactos» sí le cambian.</p>` : ''}
-    <b>Pantalla de inicio</b>
-    <p class="hint" style="margin:4px 0">Cada uno puede ocupar toda la fila (más grande, más fácil de leer) o ir de dos en dos.</p>
-    ${sos.show ? '<div class="btnpreview" style="margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0"><div><span class="sospreview">SOS · mantén pulsado</span></div></div>' : ''}
+    ${old ? `<p class="hint warn">${t('buttons_old', { update: updatePhoneHint(old) })}</p>` : ''}
+    <b>${t('buttons_home_title')}</b>
+    <p class="hint" style="margin:4px 0">${t('buttons_home_hint')}</p>
+    ${sos.show ? `<div class="btnpreview" style="margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0"><div><span class="sospreview">${t('buttons_sos_preview')}</span></div></div>` : ''}
     ${home.length ? `<div class="btnpreview" ${sos.show ? 'style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0"' : ''}>${rows.map((r) => `<div>${r.map((k) => `<span>${esc(label(k))}</span>`).join('')}</div>`).join('')}</div>`
-      : '<p class="hint">Ningún botón: solo sus contactos y el SOS.</p>'}
+      : `<p class="hint">${t('buttons_none')}</p>`}
     ${home.map((k, i) => `<div class="row" style="justify-content:space-between;gap:8px;margin:6px 0">
-        <span><b>${esc(label(k))}</b> <small class="muted">${k.startsWith('app:') && missing(k) ? 'Ya no está en su móvil: no sale' : esc(HOME_FIXED[k]?.[1] ?? 'Abre la app')}</small></span>
+        <span><b>${esc(label(k))}</b> <small class="muted">${k.startsWith('app:') && missing(k) ? t('buttons_app_missing') : esc(HOME_FIXED[k]?.[1] ?? t('buttons_opens_app'))}</small></span>
         <span class="row" style="gap:4px">
-          <button type="button" class="btn small ${wide.has(k) ? 'primary' : ''}" data-wide="${esc(k)}" title="Que ocupe toda la fila">Fila entera</button>
-          <button type="button" class="btn small" data-move="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="Subir">↑</button>
-          <button type="button" class="btn small" data-move="${i}" data-d="1" ${i === home.length - 1 ? 'disabled' : ''} title="Bajar">↓</button>
-          <button type="button" class="btn small danger" data-del="${i}" title="Quitar">✕</button>
+          <button type="button" class="btn small ${wide.has(k) ? 'primary' : ''}" data-wide="${esc(k)}" title="${t('buttons_full_row_title')}">${t('buttons_full_row')}</button>
+          <button type="button" class="btn small" data-move="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="${t('buttons_up')}">↑</button>
+          <button type="button" class="btn small" data-move="${i}" data-d="1" ${i === home.length - 1 ? 'disabled' : ''} title="${t('buttons_down')}">↓</button>
+          <button type="button" class="btn small danger" data-del="${i}" title="${t('common_remove')}">✕</button>
         </span></div>`).join('')}
     ${home.length < MAX_HOME_BUTTONS ? `<select id="addbtn" style="margin-top:6px">
-        <option value="">＋ Añadir un botón…</option>
+        <option value="">${t('buttons_add')}</option>
         ${Object.keys(HOME_FIXED).filter((k) => !home.includes(k)).map((k) => `<option value="${k}">${HOME_FIXED[k][0]}</option>`).join('')}
-        ${apps.length ? `<optgroup label="Una app de su móvil">${appOptions(home)}</optgroup>` : ''}
-      </select>` : `<p class="hint">Como mucho ${MAX_HOME_BUTTONS} botones, para que quepan grandes.</p>`}
-    ${home.includes('apps') ? '' : '<p class="hint">Sin «Aplicaciones» no podrá abrir sus apps desde el inicio (salvo las que pongas como botón). El menú de la familia sigue: mantener pulsada la hora.</p>'}
+        ${apps.length ? `<optgroup label="${t('buttons_app_group')}">${appOptions(home)}</optgroup>` : ''}
+      </select>` : `<p class="hint">${t('buttons_max', { n: MAX_HOME_BUTTONS })}</p>`}
+    ${home.includes('apps') ? '' : `<p class="hint">${t('buttons_no_apps_warning')}</p>`}
 
-    <b style="display:block;margin-top:16px">Botón SOS</b>
-    <p class="hint" style="margin:4px 0">Se mantiene pulsado 2 segundos. Siempre os llega un aviso con su ubicación.${oldSos ? ` Su móvil tiene una versión anterior a la 1.0.8: hasta entonces el SOS siempre llama a su contacto de emergencia y no se puede quitar. ${updatePhoneHint(oldSos)}` : ''}</p>
-    <label class="check"><input type="checkbox" id="sosshow" ${sos.show ? 'checked' : ''}><span>Mostrar el botón SOS<small>Debajo de sus contactos, en rojo.</small></span></label>
+    <b style="display:block;margin-top:16px">${t('sos_title')}</b>
+    <p class="hint" style="margin:4px 0">${t('sos_hint')}${oldSos ? ` ${t('sos_old', { update: updatePhoneHint(oldSos) })}` : ''}</p>
+    <label class="check"><input type="checkbox" id="sosshow" ${sos.show ? 'checked' : ''}><span>${t('sos_show')}<small>${t('sos_show_hint')}</small></span></label>
     ${sos.show ? `
-      <label class="check"><input type="radio" name="soscall" value="emergency" ${sos.call === 'emergency' ? 'checked' : ''}><span>Llamar a emergencias<small>Antes cuenta 5 segundos con un botón grande de «Cancelar», por si lo ha pulsado sin querer.</small></span></label>
-      <label class="check"><input type="radio" name="soscall" value="contact" ${sos.call === 'contact' ? 'checked' : ''}><span>${sosName ? `Llamar a ${esc(sosName)}` : 'Llamar a su contacto de emergencia'}<small>Su contacto de emergencia se elige en Contactos (el del SOS).</small></span></label>
-      <label class="check"><input type="radio" name="soscall" value="none" ${sos.call === 'none' ? 'checked' : ''}><span>No llamar a nadie<small>Solo os llega el aviso.</small></span></label>
-      ${sos.call === 'emergency' ? `<label class="field"><span>Número de emergencias (vacío = el de su país: 112 en Europa, 911 en América)</span>
-        <input id="sosnumber" inputmode="tel" value="${esc(sos.number)}" placeholder="112"></label>` : ''}` : ''}
+      <label class="check"><input type="radio" name="soscall" value="emergency" ${sos.call === 'emergency' ? 'checked' : ''}><span>${t('sos_call_emergency')}<small>${t('sos_call_emergency_hint')}</small></span></label>
+      <label class="check"><input type="radio" name="soscall" value="contact" ${sos.call === 'contact' ? 'checked' : ''}><span>${sosName ? t('sos_call_named', { name: esc(sosName) }) : t('sos_call_contact')}<small>${t('sos_contact_hint')}</small></span></label>
+      <label class="check"><input type="radio" name="soscall" value="none" ${sos.call === 'none' ? 'checked' : ''}><span>${t('sos_call_none')}<small>${t('sos_call_none_hint')}</small></span></label>
+      ${sos.call === 'emergency' ? `<label class="field"><span>${t('sos_number')}</span>
+        <input id="sosnumber" inputmode="tel" value="${esc(sos.number)}" placeholder="${esc(countryOf(state.draft.country)?.sos ?? '112')}"></label>
+        <p class="hint" style="margin:4px 0">${countryOf(state.draft.country) ? t('sos_number_hint', { country: esc(countryName(state.draft.country)), number: countryOf(state.draft.country).sos }) : t('sos_number_hint_none')}</p>` : ''}` : ''}
 
-    <b style="display:block;margin-top:16px">Dentro de un contacto</b>
-    <p class="hint" style="margin:4px 0">Lo que sale al tocar a alguien del inicio o de su agenda.</p>
+    <b style="display:block;margin-top:16px">${t('buttons_contact_title')}</b>
+    <p class="hint" style="margin:4px 0">${t('buttons_contact_hint')}</p>
     ${CONTACT_BUTTONS.map(([k, name, hint]) => `<label class="check"><input type="checkbox" data-cb="${k}" ${contact.includes(k) ? 'checked' : ''}><span>${name}<small>${
-      k === 'video' ? `Con ${esc(appName(ui.videoApp ?? 'whatsapp'))}.` : k === 'chat' ? `Abre su chat de ${esc(appName(ui.chatApp ?? 'whatsapp'))} para escribirle.` : hint}</small></span></label>`).join('')}
-    ${contact.includes('video') ? `<label class="field"><span>App para las videollamadas</span>${messengerSelect('videoapp', messengerOptions(true, ui.videoApp ?? 'whatsapp'), ui.videoApp ?? 'whatsapp', true)}</label>
-      ${missing(ui.videoApp ?? 'whatsapp') ? '<p class="hint warn">No está instalada en su móvil: hasta que la instales, este botón no sale.</p>' : ''}` : ''}
-    ${contact.includes('chat') ? `<label class="field"><span>App para enviar mensajes</span>${messengerSelect('chatapp', messengerOptions(false, ui.chatApp ?? 'whatsapp'), ui.chatApp ?? 'whatsapp', true)}</label>
-      ${missing(ui.chatApp ?? 'whatsapp') ? '<p class="hint warn">No está instalada en su móvil: hasta que la instales, este botón no sale.</p>' : ''}` : ''}
-    <p class="hint">Con WhatsApp, los botones solo salen en quien lo tenga (lo dice su agenda o lo marcas en Contactos). Para que la videollamada empiece directamente, la persona tiene que estar guardada en la agenda de su móvil; si no, se abre su chat y se pulsa la cámara.</p>`;
+      k === 'video' ? t('buttons_video_with', { app: esc(appName(ui.videoApp ?? 'whatsapp')) }) : k === 'chat' ? t('buttons_chat_with', { app: esc(appName(ui.chatApp ?? 'whatsapp')) }) : hint}</small></span></label>`).join('')}
+    ${contact.includes('video') ? `<label class="field"><span>${t('buttons_video_app')}</span>${messengerSelect('videoapp', messengerOptions(true, ui.videoApp ?? 'whatsapp'), ui.videoApp ?? 'whatsapp', true)}</label>
+      ${missing(ui.videoApp ?? 'whatsapp') ? `<p class="hint warn">${t('buttons_not_installed')}</p>` : ''}` : ''}
+    ${contact.includes('chat') ? `<label class="field"><span>${t('buttons_chat_app')}</span>${messengerSelect('chatapp', messengerOptions(false, ui.chatApp ?? 'whatsapp'), ui.chatApp ?? 'whatsapp', true)}</label>
+      ${missing(ui.chatApp ?? 'whatsapp') ? `<p class="hint warn">${t('buttons_not_installed')}</p>` : ''}` : ''}
+    <p class="hint">${t('buttons_whatsapp_hint')}</p>`;
 
   const setHome = (list) => { change((x) => (x.ui.homeButtons = list)); renderButtons(); };
   const setSos = (patch) => { change((x) => (x.sos = { ...sos, ...patch })); renderButtons(); };
@@ -1576,96 +1668,108 @@ function homeRows(keys, isWide) {
   return rows;
 }
 
+/** «País»: de él salen el número de emergencias, el prefijo y qué llamadas son del extranjero (src/countries.js). */
+function countryField(d) {
+  const list = (COUNTRY_LIST ?? []).map((c) => [c.code, countryName(c.code)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE));
+  return `<label class="field"><span>${t('settings_country')}</span>
+      <select id="country">
+        ${d.country ? '' : `<option value="">${t('settings_country_none')}</option>`}
+        ${list.map(([code, name]) => `<option value="${code}" ${code === d.country ? 'selected' : ''}>${esc(name)}</option>`).join('')}
+      </select></label>
+    <p class="hint" style="margin:0">${t('settings_country_hint')}</p>`;
+}
+
 function tabSettings(el) {
   const s = state.senior;
   const d = state.draft;
   const st = s.status;
   const pill = (ok, good, bad) => `<span class="pill ${ok ? 'good' : 'bad'}">${ok ? good : bad}</span>`;
   el.innerHTML = `
-    <h2>Móvil</h2>
+    <h2>${t('settings_phone_title')}</h2>
     <div class="card stack">
       ${s.paired ? `
-        <div class="row"><span class="dot ${s.online ? 'on' : ''}"></span><b class="grow">${esc(s.device?.model ?? 'Móvil emparejado')}</b><span class="muted">Visto ${ago(s.lastSeen)}</span></div>
+        <div class="row"><span class="dot ${s.online ? 'on' : ''}"></span><b class="grow">${esc(s.device?.model ?? t('settings_paired_phone'))}</b><span class="muted">${t('common_seen', { when: ago(s.lastSeen) })}</span></div>
         ${st ? `<div class="row" style="gap:6px">
-          ${pill(st.isDefaultHome, 'Pantalla de inicio ✓', 'No es la pantalla de inicio')}
-          ${pill(st.isDefaultDialer, 'App de teléfono ✓', 'No es la app de teléfono')}
-          ${d.location.mode === 'off' ? '' : pill(st.locationPermission === 'always' && st.locationEnabled, 'Ubicación ✓', 'Problema con la ubicación')}
+          ${pill(st.isDefaultHome, t('settings_home_ok'), t('settings_home_bad'))}
+          ${pill(st.isDefaultDialer, t('settings_dialer_ok'), t('settings_dialer_bad'))}
+          ${d.location.mode === 'off' ? '' : pill(st.locationPermission === 'always' && st.locationEnabled, t('settings_location_ok'), t('settings_location_bad'))}
           ${st.appVersion ? `<span class="pill">v${esc(st.appVersion)}</span>` : ''}
         </div>` : ''}
-        <div class="row"><button class="btn" id="newcode">Emparejar otro móvil</button><button class="btn danger" id="unpair">Desemparejar</button></div>
+        <div class="row"><button class="btn" id="newcode">${t('settings_pair_other')}</button><button class="btn danger" id="unpair">${t('settings_unpair')}</button></div>
+        ${countryField(d)}
       ` : `
-        <p style="margin:0">Instala la app <b>Grandpa</b> en su móvil y, en el asistente, introduce este código:</p>
-        <div id="codebox">${s.pairCode ? `<div class="paircode">${s.pairCode}</div><p class="hint" style="text-align:center">Caduca en ${Math.max(1, Math.round((s.pairExpires - Date.now()) / 60000))} min</p>` : ''}</div>
-        <button class="btn primary" id="newcode">${s.pairCode ? 'Generar otro código' : 'Generar código'}</button>
+        <p style="margin:0">${t('settings_install')}</p>
+        <div id="codebox">${s.pairCode ? `<div class="paircode">${s.pairCode}</div><p class="hint" style="text-align:center">${t('settings_code_expires', { n: Math.max(1, Math.round((s.pairExpires - Date.now()) / 60000)) })}</p>` : ''}</div>
+        <button class="btn primary" id="newcode">${s.pairCode ? t('settings_new_code') : t('settings_gen_code')}</button>
       `}
     </div>
 
     ${subscriptionSection(s)}
 
-    <h2>Pantalla</h2>
+    <h2>${t('settings_screen_title')}</h2>
     <div class="card">
-      <label class="field"><span>Tamaño del texto: <b id="fsv">${Math.round(d.ui.fontScale * 100)}%</b></span>
+      <label class="field"><span>${t('settings_text_size')} <b id="fsv">${Math.round(d.ui.fontScale * 100)}%</b></span>
         <input type="range" id="fs" min="0.8" max="1.6" step="0.1" value="${d.ui.fontScale}" style="width:100%"></label>
-      <label class="check"><input type="checkbox" id="hc" ${d.ui.highContrast ? 'checked' : ''}><span>Alto contraste<small>Fondo negro y letras blancas, para quien ve poco.</small></span></label>
-      <label class="check"><input type="checkbox" id="sd" ${d.ui.showDate ? 'checked' : ''}><span>Mostrar la fecha completa bajo la hora</span></label>
-      <label class="check"><input type="checkbox" id="sm" ${d.ui.showMenuButton !== false ? 'checked' : ''}><span>Rueda ⚙ del «Menú de la familia» en Aplicaciones<small>Quítala cuando ya esté todo configurado. El menú se sigue abriendo manteniendo pulsada la hora 3 segundos (con el PIN, si lo hay).</small></span></label>
+      <label class="check"><input type="checkbox" id="hc" ${d.ui.highContrast ? 'checked' : ''}><span>${t('settings_high_contrast')}<small>${t('settings_high_contrast_hint')}</small></span></label>
+      <label class="check"><input type="checkbox" id="sd" ${d.ui.showDate ? 'checked' : ''}><span>${t('settings_show_date')}</span></label>
+      <label class="check"><input type="checkbox" id="sm" ${d.ui.showMenuButton !== false ? 'checked' : ''}><span>${t('settings_menu_wheel')}<small>${t('settings_menu_wheel_hint')}</small></span></label>
     </div>
 
-    <h2>Botones</h2>
-    <p class="hint">Los de abajo del inicio, de dos en dos y en este orden (abajo del todo, donde mejor llega el dedo, lo que más usa), y los de dentro de un contacto.</p>
+    <h2>${t('settings_buttons_title')}</h2>
+    <p class="hint">${t('settings_buttons_hint')}</p>
     <div class="card" id="btns"></div>
 
-    <h2>Su móvil</h2>
-    <p class="hint">Lo que Grandpa mantiene bien en su móvil. Android no deja que ninguna app encienda el Wi-Fi, los datos o el NFC: si los apaga, le sale en el inicio un aviso grande con un botón para volver a encenderlos.</p>
+    <h2>${t('settings_device_title')}</h2>
+    <p class="hint">${t('settings_device_hint')}</p>
     <div class="card">
       ${st && st.wifiEnabled != null ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
-        ${st.airplaneMode ? '<span class="pill bad">✈️ Modo avión</span>' : ''}
-        ${pill(st.wifiEnabled, 'Wi-Fi ✓', 'Wi-Fi apagado')}
-        ${pill(st.mobileDataEnabled, 'Datos ✓', 'Datos apagados')}
-        ${st.nfcEnabled == null ? '' : pill(st.nfcEnabled, 'NFC ✓', 'NFC apagado')}
-        ${st.quietActive ? '<span class="pill">🌙 No molestar</span>' : ''}
+        ${st.airplaneMode ? `<span class="pill bad">${t('settings_airplane')}</span>` : ''}
+        ${pill(st.wifiEnabled, t('settings_wifi_ok'), t('settings_wifi_off'))}
+        ${pill(st.mobileDataEnabled, t('settings_data_ok'), t('settings_data_off'))}
+        ${st.nfcEnabled == null ? '' : pill(st.nfcEnabled, t('settings_nfc_ok'), t('settings_nfc_off'))}
+        ${st.quietActive ? `<span class="pill">🌙 ${t('calls_quiet_title')}</span>` : ''}
       </div>` : ''}
       ${outdatedPhone('1.0.5') ? `<p class="hint">${updatePhoneHint(outdatedPhone('1.0.5'))}</p>` : ''}
-      <label class="check"><input type="checkbox" id="dloc" ${d.device.keepLocationOn ? 'checked' : ''}><span>Ubicación siempre encendida<small>${st?.secureSettings ? 'Si la apaga, se vuelve a encender sola.' : 'Si la apaga, le sale un aviso para encenderla con un toque.'}</small></span></label>
-      <label class="check"><input type="checkbox" id="dnet" ${d.device.warnNoInternet ? 'checked' : ''}><span>Avisarle si se queda sin internet<small>Si apaga el Wi-Fi y los datos, o pone el modo avión: así no os quedáis sin saber de su móvil.</small></span></label>
-      <label class="check"><input type="checkbox" id="dnfc" ${d.device.warnNfc ? 'checked' : ''}><span>Paga con el móvil (NFC)<small>Aviso si apaga el NFC, que es lo que hace falta para pagar acercando el móvil.</small></span></label>
-      <label class="check"><input type="checkbox" id="dvol" ${d.device.volumeMax ? 'checked' : ''}><span>Volumen siempre al máximo<small>Timbre, llamadas, vídeos y alarmas, y sin modo silencio (salvo con «No molestar»).</small></span></label>
-      <label class="field"><span>Brillo de la pantalla</span>
+      <label class="check"><input type="checkbox" id="dloc" ${d.device.keepLocationOn ? 'checked' : ''}><span>${t('settings_keep_location')}<small>${st?.secureSettings ? t('settings_keep_location_auto') : t('settings_keep_location_notice')}</small></span></label>
+      <label class="check"><input type="checkbox" id="dnet" ${d.device.warnNoInternet ? 'checked' : ''}><span>${t('settings_warn_internet')}<small>${t('settings_warn_internet_hint')}</small></span></label>
+      <label class="check"><input type="checkbox" id="dnfc" ${d.device.warnNfc ? 'checked' : ''}><span>${t('settings_nfc')}<small>${t('settings_nfc_hint')}</small></span></label>
+      <label class="check"><input type="checkbox" id="dvol" ${d.device.volumeMax ? 'checked' : ''}><span>${t('settings_volume_max')}<small>${t('settings_volume_max_hint')}</small></span></label>
+      <label class="field"><span>${t('settings_brightness')}</span>
         <select id="dbri">
-          <option value="0" ${!d.device.brightness ? 'selected' : ''}>El suyo (no se toca)</option>
-          ${[...new Set([40, 60, 80, 100, d.device.brightness].filter(Boolean))].sort((a, b) => a - b).map((v) => `<option value="${v}" ${d.device.brightness === v ? 'selected' : ''}>Siempre al ${v}%${v === 100 ? ' (gasta más batería)' : ''}</option>`).join('')}
+          <option value="0" ${!d.device.brightness ? 'selected' : ''}>${t('settings_brightness_own')}</option>
+          ${[...new Set([40, 60, 80, 100, d.device.brightness].filter(Boolean))].sort((a, b) => a - b).map((v) => `<option value="${v}" ${d.device.brightness === v ? 'selected' : ''}>${t('settings_brightness_value', { n: v })}${v === 100 ? ` ${t('settings_brightness_battery')}` : ''}</option>`).join('')}
         </select></label>
-      <label class="check"><input type="checkbox" id="dqs" ${d.device.simpleQuickSettings ? 'checked' : ''}><span>Accesos rápidos sencillos<small>Al deslizar desde arriba solo queda la linterna, para que no apague sin querer la ubicación ni ponga el modo avión. Solo en móviles preparados con el ordenador${st?.secureSettings === false ? ' (el suyo no lo está)' : ''}.</small></span></label>
+      <label class="check"><input type="checkbox" id="dqs" ${d.device.simpleQuickSettings ? 'checked' : ''}><span>${t('settings_quick')}<small>${t('settings_quick_hint', { note: st?.secureSettings === false ? ` ${t('settings_quick_not_ready')}` : '' })}</small></span></label>
     </div>
 
-    <h2>PIN de ajustes</h2>
-    <p class="hint">Protege la salida del launcher y los ajustes del móvil. ${s.config.hasPin ? 'Ya hay un PIN puesto.' : '<b>Aún no hay PIN: cualquiera puede salir del launcher.</b>'}</p>
+    <h2>${t('settings_pin_title')}</h2>
+    <p class="hint">${t('settings_pin_hint')} ${s.config.hasPin ? t('settings_pin_set') : t('settings_pin_none')}</p>
     <form id="pinform" class="card row">
-      <input type="password" inputmode="numeric" pattern="\\d{4,8}" name="pin" placeholder="4 a 8 números" class="grow" required autocomplete="new-password">
-      <button class="btn primary">${s.config.hasPin ? 'Cambiar PIN' : 'Poner PIN'}</button>
+      <input type="password" inputmode="numeric" pattern="\\d{4,8}" name="pin" placeholder="${t('settings_pin_placeholder')}" class="grow" required autocomplete="new-password">
+      <button class="btn primary">${s.config.hasPin ? t('settings_pin_change') : t('settings_pin_put')}</button>
     </form>
 
-    <h2>Avisos</h2>
+    <h2>${t('tab_alerts')}</h2>
     <div class="card">
-      <label class="field"><span>Avisar con la batería por debajo de (%)</span><input type="number" id="lb" min="5" max="50" value="${d.alerts.lowBatteryPercent}"></label>
-      <label class="field"><span>Avisar si el móvil no conecta en (horas)</span><input type="number" id="oh" min="1" max="72" value="${d.alerts.offlineHours}"></label>
+      <label class="field"><span>${t('settings_low_battery')}</span><input type="number" id="lb" min="5" max="50" value="${d.alerts.lowBatteryPercent}"></label>
+      <label class="field"><span>${t('settings_offline_hours')}</span><input type="number" id="oh" min="1" max="72" value="${d.alerts.offlineHours}"></label>
     </div>
 
-    <h2>Familiares con acceso</h2>
+    <h2>${t('settings_members_title')}</h2>
     <div class="card stack">
       ${s.members.map((m) => `<div class="row"><span class="grow">${esc(m.name)} <span class="muted">${esc(m.email)}</span></span>
-        ${m.role === 'owner' ? '<span class="pill">Responsable</span>' : s.role === 'owner' ? `<button class="btn small danger" data-rm="${m.id}">Quitar</button>` : ''}</div>`).join('')}
-      <form id="memform" class="row"><input type="email" name="email" placeholder="Email de otro familiar" class="grow" required><button class="btn">Invitar</button></form>
-      <p class="hint" style="margin:0">La otra persona debe crear antes su cuenta en este panel.</p>
+        ${m.role === 'owner' ? `<span class="pill">${t('settings_owner')}</span>` : s.role === 'owner' ? `<button class="btn small danger" data-rm="${m.id}">${t('common_remove')}</button>` : ''}</div>`).join('')}
+      <form id="memform" class="row"><input type="email" name="email" placeholder="${t('settings_member_placeholder')}" class="grow" required><button class="btn">${t('settings_invite')}</button></form>
+      <p class="hint" style="margin:0">${t('settings_member_hint')}</p>
     </div>
 
-    <h2>Nombre</h2>
-    <form id="nameform" class="card row"><input type="text" name="name" value="${esc(s.name)}" class="grow" required maxlength="60"><button class="btn">Cambiar</button></form>
+    <h2>${t('settings_name_title')}</h2>
+    <form id="nameform" class="card row"><input type="text" name="name" value="${esc(s.name)}" class="grow" required maxlength="60"><button class="btn">${t('settings_rename')}</button></form>
 
-    ${s.role === 'owner' ? `<h2>Zona peligrosa</h2><div class="card"><button class="btn danger" id="del">Eliminar a ${esc(s.name)} y todos sus datos</button></div>` : ''}`;
+    ${s.role === 'owner' ? `<h2>${t('settings_danger')}</h2><div class="card"><button class="btn danger" id="del">${t('settings_delete_senior', { name: esc(s.name) })}</button></div>` : ''}`;
 
   $('#newcode').onclick = async () => {
-    if (s.paired && !confirm('El móvil actual dejará de funcionar con el panel en cuanto se empareje el nuevo. ¿Seguir?')) return;
+    if (s.paired && !confirm(t('settings_confirm_new_code'))) return;
     try {
       const { code, expires } = await api('POST', `/api/seniors/${s.id}/pair-code`);
       Object.assign(state.senior, { pairCode: code, pairExpires: expires, paired: false });
@@ -1673,9 +1777,13 @@ function tabSettings(el) {
       pollPairing();
     } catch (err) { toast(err.message, true); }
   };
+  const country = $('#country');
+  if (country) country.onchange = () => { change((x) => (x.country = country.value)); renderButtons(); };
+  // La lista de países llega aparte: si aún no estaba, se vuelve a pintar al llegar (si sigue abierta esta pestaña)
+  if (!COUNTRY_LIST) loadCountries().then((list) => { if (list && state.tab === 'ajustes' && el.isConnected) tabSettings(el); });
   const unpair = $('#unpair');
   if (unpair) unpair.onclick = async () => {
-    if (!confirm('El móvil dejará de recibir cambios y de enviar ubicación. ¿Desemparejar?')) return;
+    if (!confirm(t('settings_confirm_unpair'))) return;
     await api('POST', `/api/seniors/${s.id}/unpair`); await reloadSenior(); renderDetail();
   };
   if (!s.paired && s.pairCode) pollPairing();
@@ -1696,12 +1804,12 @@ function tabSettings(el) {
 
   $('#pinform').onsubmit = async (e) => {
     e.preventDefault();
-    try { await api('POST', `/api/seniors/${s.id}/pin`, { pin: e.target.pin.value }); e.target.reset(); await reloadSenior(); toast('PIN guardado'); tabSettings(el); }
+    try { await api('POST', `/api/seniors/${s.id}/pin`, { pin: e.target.pin.value }); e.target.reset(); await reloadSenior(); toast(t('settings_pin_saved')); tabSettings(el); }
     catch (err) { toast(err.message, true); }
   };
   $('#memform').onsubmit = async (e) => {
     e.preventDefault();
-    try { await api('POST', `/api/seniors/${s.id}/members`, { email: e.target.email.value }); await reloadSenior(); toast('Familiar añadido'); tabSettings(el); }
+    try { await api('POST', `/api/seniors/${s.id}/members`, { email: e.target.email.value }); await reloadSenior(); toast(t('settings_member_added')); tabSettings(el); }
     catch (err) { toast(err.message, true); }
   };
   el.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = async () => {
@@ -1713,7 +1821,8 @@ function tabSettings(el) {
   };
   const del = $('#del');
   if (del) del.onclick = async () => {
-    if (prompt(`Escribe ELIMINAR para borrar a ${s.name} y todo su historial:`) !== 'ELIMINAR') return;
+    const word = t('settings_delete_word');
+    if (prompt(t('settings_delete_prompt', { word, name: s.name })) !== word) return;
     await api('DELETE', `/api/seniors/${s.id}`); setDirty(false); state.senior = null; location.hash = '#/';
   };
 }
@@ -1730,7 +1839,7 @@ function pollPairing() {
       clearInterval(state.poll);
       state.senior = fresh;
       if (!state.dirty) state.draft = structuredClone(fresh.config);
-      toast('¡Móvil emparejado!');
+      toast(t('settings_paired_toast'));
       renderDetail();
     }
   }, 3000);

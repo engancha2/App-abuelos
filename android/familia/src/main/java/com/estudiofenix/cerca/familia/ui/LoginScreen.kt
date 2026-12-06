@@ -27,12 +27,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.estudiofenix.cerca.familia.R
 import com.estudiofenix.cerca.familia.data.FamilyApi
 import com.estudiofenix.cerca.familia.data.Session
 import com.estudiofenix.cerca.familia.data.friendlyError
@@ -57,25 +59,25 @@ fun LoginScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Find My Grandpa", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 32.dp))
         Text(
-            if (register) "Crea tu cuenta para cuidar del móvil de tu familiar." else "Entra con tu cuenta.",
+            stringResource(if (register) R.string.login_intro_register else R.string.login_intro_login),
             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         if (register) {
-            OutlinedTextField(name, { name = it }, label = { Text("Tu nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.login_your_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         }
         OutlinedTextField(
-            email, { email = it.trim() }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            email, { email = it.trim() }, label = { Text(stringResource(R.string.login_email)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
         OutlinedTextField(
-            password, { password = it }, label = { Text("Contraseña") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            password, { password = it }, label = { Text(stringResource(R.string.login_password)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            supportingText = { if (register) Text("Mínimo 8 caracteres") },
+            supportingText = { if (register) Text(stringResource(R.string.login_password_min)) },
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
 
@@ -97,17 +99,17 @@ fun LoginScreen() {
             },
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text(if (register) "Crear cuenta" else "Entrar")
+            else Text(stringResource(if (register) R.string.login_create_account else R.string.login_sign_in))
         }
         TextButton(onClick = { register = !register; error = null }) {
-            Text(if (register) "Ya tengo cuenta" else "Crear una cuenta")
+            Text(stringResource(if (register) R.string.login_have_account else R.string.login_create_an_account))
         }
         if (register) {
-            Text("Al crear la cuenta aceptas la política de privacidad.", style = MaterialTheme.typography.bodySmall,
+            Text(stringResource(R.string.login_privacy_accept), style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = { openUrl(context, Session.serverUrl + "/privacidad") }) {
-            Text("Política de privacidad", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.login_privacy_policy), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

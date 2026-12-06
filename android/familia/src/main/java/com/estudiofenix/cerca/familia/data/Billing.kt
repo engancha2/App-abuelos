@@ -12,6 +12,8 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import com.estudiofenix.cerca.familia.BuildConfig
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -49,10 +51,10 @@ object Billing {
     ) {
         val yearly: Boolean get() = period == "P1Y"
         val periodLabel: String get() = when (period) {
-            "P1M" -> "al mes"
-            "P3M" -> "cada 3 meses"
-            "P6M" -> "cada 6 meses"
-            "P1Y" -> "al año"
+            "P1M" -> str(R.string.billing_per_month)
+            "P3M" -> str(R.string.billing_every_3_months)
+            "P6M" -> str(R.string.billing_every_6_months)
+            "P1Y" -> str(R.string.billing_per_year)
             else -> period
         }
     }
@@ -71,7 +73,7 @@ object Billing {
                     BillingClient.BillingResponseCode.USER_CANCELED -> _events.tryEmit(Event.Cancelled)
                     // Ya la tenía (p. ej. compró en otro móvil): que se recupere
                     BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
-                        _events.tryEmit(Event.Failed("Ya tienes esta suscripción. Pulsa «Ya pagué: recuperar compra»."))
+                        _events.tryEmit(Event.Failed(str(R.string.billing_already_owned)))
                     else -> _events.tryEmit(Event.Failed(message(result)))
                 }
             }
@@ -98,7 +100,7 @@ object Billing {
 
     /** Los planes a la venta, el mensual primero. Lanza una excepción con un mensaje que se entiende si no se pueden ver. */
     suspend fun offers(): List<Offer> {
-        if (!ready()) throw IllegalStateException("No se puede conectar con Google Play. Comprueba que este móvil tiene Google Play y conexión.")
+        if (!ready()) throw IllegalStateException(str(R.string.billing_play_unavailable))
         val params = QueryProductDetailsParams.newBuilder().setProductList(
             listOf(
                 QueryProductDetailsParams.Product.newBuilder()
@@ -123,7 +125,7 @@ object Billing {
                     Offer(offer.basePlanId, phase.formattedPrice, phase.billingPeriod, phase.priceAmountMicros, offer.offerToken, product)
                 }
         }.sortedBy { if (it.yearly) 1 else 0 }
-            .ifEmpty { throw IllegalStateException("Las suscripciones aún no están disponibles. Inténtalo más tarde.") }
+            .ifEmpty { throw IllegalStateException(str(R.string.billing_not_available_yet)) }
     }
 
     /** Abre la ventana de pago de Google. El resultado llega por [events]. */
@@ -172,9 +174,9 @@ object Billing {
     private fun message(result: BillingResult): String = when (result.responseCode) {
         BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE,
         BillingClient.BillingResponseCode.SERVICE_DISCONNECTED,
-        BillingClient.BillingResponseCode.NETWORK_ERROR -> "No se puede conectar con Google Play. Comprueba la conexión a internet."
-        BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> "Google Play no permite pagar en este móvil o con esta cuenta."
-        BillingClient.BillingResponseCode.ITEM_UNAVAILABLE -> "Esta suscripción no está disponible ahora mismo."
-        else -> "No se ha podido completar el pago (${result.responseCode}). Inténtalo de nuevo."
+        BillingClient.BillingResponseCode.NETWORK_ERROR -> str(R.string.billing_network)
+        BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> str(R.string.billing_unavailable)
+        BillingClient.BillingResponseCode.ITEM_UNAVAILABLE -> str(R.string.billing_item_unavailable)
+        else -> str(R.string.billing_failed, result.responseCode)
     }
 }

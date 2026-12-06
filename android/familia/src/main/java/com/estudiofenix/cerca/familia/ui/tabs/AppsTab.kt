@@ -74,6 +74,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -91,21 +93,20 @@ import com.estudiofenix.cerca.data.AppFolder
 import com.estudiofenix.cerca.data.AppLayout
 import com.estudiofenix.cerca.data.AppSlot
 import com.estudiofenix.cerca.data.Config
+import com.estudiofenix.cerca.familia.R
 import com.estudiofenix.cerca.familia.data.FamilyApi
 import com.estudiofenix.cerca.familia.data.Session
 import com.estudiofenix.cerca.familia.ui.EmptyState
 import com.estudiofenix.cerca.familia.ui.Hint
 import com.estudiofenix.cerca.familia.ui.SectionCard
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
-import com.estudiofenix.cerca.familia.ui.spanish
 import kotlinx.coroutines.delay
 import java.text.Normalizer
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val APPS_HINT = "Así salen en «Aplicaciones» de su móvil. Mantén pulsada una app y arrástrala para " +
-    "cambiarla de sitio, o suéltala encima de una carpeta para meterla. Tócala para ocultarla, cambiarla de carpeta " +
-    "o desinstalarla. Las que instale más adelante saldrán al final."
 /** Las de buscar y las ocultas (no imitan su móvil). */
 private const val LIST_COLUMNS = 4
 
@@ -134,9 +135,9 @@ fun AppsTab(vm: SeniorViewModel) {
 
     if (apps.isEmpty()) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Hint(APPS_HINT)
+            Hint(stringResource(R.string.apps_hint))
             SectionCard {
-                EmptyState("Todavía sin aplicaciones", "El móvil aún no ha enviado su lista de aplicaciones. Aparecerá cuando se conecte.")
+                EmptyState(stringResource(R.string.apps_empty_title), stringResource(R.string.apps_empty_body))
             }
         }
         return
@@ -164,20 +165,20 @@ fun AppsTab(vm: SeniorViewModel) {
             OutlinedButton(onClick = { naming = FolderNaming(null, "") }, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Outlined.CreateNewFolder, null)
                 Spacer(Modifier.width(6.dp))
-                Text("Carpeta")
+                Text(stringResource(R.string.apps_folder))
             }
             OutlinedButton(onClick = { setBlocked(emptySet()) }, enabled = blocked.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                Text("Mostrar todas")
+                Text(stringResource(R.string.apps_show_all))
             }
         }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Buscar una app") },
+            placeholder = { Text(stringResource(R.string.apps_search)) },
             singleLine = true,
             trailingIcon = if (query.isNotEmpty()) {
-                { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Borrar la búsqueda") } }
+                { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.apps_clear_search)) } }
             } else null,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
@@ -185,12 +186,13 @@ fun AppsTab(vm: SeniorViewModel) {
         )
         Spacer(Modifier.height(8.dp))
         Hint(
-            if (query.isBlank()) APPS_HINT
-            else "${visible.size} de ${apps.size} visibles" + if (folders.isNotEmpty()) " · ${folders.size} carpetas" else "",
+            if (query.isBlank()) stringResource(R.string.apps_hint)
+            else stringResource(R.string.apps_visible_count, visible.size, apps.size) +
+                if (folders.isNotEmpty()) " · " + pluralStringResource(R.plurals.apps_folders_count, folders.size, folders.size) else "",
         )
         if (apps.none { it.icon != null }) {
             Spacer(Modifier.height(6.dp))
-            Hint("Los iconos llegan con la versión 1.0.8 de Grandpa en su móvil. Mientras, sale la inicial de cada una.")
+            Hint(stringResource(R.string.apps_icons_hint))
         }
         Spacer(Modifier.height(12.dp))
 
@@ -199,7 +201,7 @@ fun AppsTab(vm: SeniorViewModel) {
             val q = fold(query)
             val found = apps.filter { fold(it.label).contains(q) || it.pkg.contains(q, ignoreCase = true) }
             SectionCard {
-                if (found.isEmpty()) Hint("Ninguna aplicación coincide con «${query.trim()}».")
+                if (found.isEmpty()) Hint(stringResource(R.string.apps_no_match, query.trim()))
                 else StaticGrid(found.map { it.pkg }) { pkg ->
                     AppTile(vm, byPkg[pkg], label(pkg), dimmed = pkg in blocked) { options = pkg }
                 }
@@ -208,7 +210,7 @@ fun AppsTab(vm: SeniorViewModel) {
         }
 
         SectionCard {
-            if (slots.isEmpty()) Hint("Todas están ocultas: en su móvil, «Aplicaciones» sale vacía.")
+            if (slots.isEmpty()) Hint(stringResource(R.string.apps_all_hidden))
             else DraggableGrid(
                 keys = slots.map { it.key },
                 columns = columns,
@@ -240,17 +242,20 @@ fun AppsTab(vm: SeniorViewModel) {
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(open.folder.name, fontWeight = FontWeight.Bold)
-                        Hint(if (open.apps.isEmpty()) "Vacía: en su móvil no sale" else "${open.apps.size} aplicaciones")
+                        Hint(
+                            if (open.apps.isEmpty()) stringResource(R.string.apps_folder_empty)
+                            else pluralStringResource(R.plurals.apps_count, open.apps.size, open.apps.size),
+                        )
                     }
                     IconButton(onClick = { naming = FolderNaming(open.folder.id, open.folder.name) }) {
-                        Icon(Icons.Outlined.DriveFileRenameOutline, "Cambiar el nombre")
+                        Icon(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.apps_rename))
                     }
                     IconButton(onClick = { deletingFolder = open.folder }) {
-                        Icon(Icons.Outlined.DeleteOutline, "Borrar la carpeta", tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.apps_delete_folder_desc), tint = MaterialTheme.colorScheme.error)
                     }
-                    IconButton(onClick = { openFolder = null }) { Icon(Icons.Filled.Close, "Cerrar la carpeta") }
+                    IconButton(onClick = { openFolder = null }) { Icon(Icons.Filled.Close, stringResource(R.string.apps_close_folder)) }
                 }
-                if (open.apps.isEmpty()) Hint("Arrastra aplicaciones encima de la carpeta para meterlas.")
+                if (open.apps.isEmpty()) Hint(stringResource(R.string.apps_folder_drag_hint))
                 else DraggableGrid(
                     keys = open.apps,
                     columns = AppColumns.of(open.apps.size, scale),
@@ -267,8 +272,8 @@ fun AppsTab(vm: SeniorViewModel) {
 
         if (hidden.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
-            Text("Ocultas (${hidden.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Hint("No salen en su móvil. Toca una para que vuelva a salir.")
+            Text(stringResource(R.string.apps_hidden_title, hidden.size), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Hint(stringResource(R.string.apps_hidden_hint))
             Spacer(Modifier.height(8.dp))
             SectionCard {
                 StaticGrid(hidden.map { it.pkg }) { pkg ->
@@ -291,24 +296,24 @@ fun AppsTab(vm: SeniorViewModel) {
                 }
                 Spacer(Modifier.height(8.dp))
                 if (pkg in blocked) {
-                    SheetRow(Icons.Outlined.VisibilityOff, "Volver a mostrar en su móvil") { options = null; setBlocked(blocked - pkg) }
+                    SheetRow(Icons.Outlined.VisibilityOff, stringResource(R.string.apps_show_again)) { options = null; setBlocked(blocked - pkg) }
                 } else {
                     folders.filter { it.folder.id != current?.id }.forEach { f ->
-                        SheetRow(Icons.Outlined.Folder, "Meter en «${f.folder.name}»") {
+                        SheetRow(Icons.Outlined.Folder, stringResource(R.string.apps_move_to, f.folder.name)) {
                             options = null
                             edit { c, v -> putInFolder(c, v, pkg, f.folder.id) }
                         }
                     }
-                    SheetRow(Icons.Outlined.CreateNewFolder, "Meter en una carpeta nueva…") { options = null; naming = FolderNaming(null, "", thenPut = pkg) }
-                    if (current != null) SheetRow(Icons.Outlined.FolderOff, "Sacar de «${current.name}»") {
+                    SheetRow(Icons.Outlined.CreateNewFolder, stringResource(R.string.apps_move_to_new)) { options = null; naming = FolderNaming(null, "", thenPut = pkg) }
+                    if (current != null) SheetRow(Icons.Outlined.FolderOff, stringResource(R.string.apps_take_out, current.name)) {
                         options = null
                         edit { c, v -> putInFolder(c, v, pkg, null) }
                     }
-                    SheetRow(Icons.Outlined.VisibilityOff, "Ocultar en su móvil") { options = null; setBlocked(blocked + pkg) }
+                    SheetRow(Icons.Outlined.VisibilityOff, stringResource(R.string.apps_hide)) { options = null; setBlocked(blocked + pkg) }
                 }
                 if (app?.removable == true) {
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    SheetRow(Icons.Outlined.DeleteOutline, "Desinstalar de su móvil…", danger = true) { options = null; uninstalling = app }
+                    SheetRow(Icons.Outlined.DeleteOutline, stringResource(R.string.apps_uninstall_more), danger = true) { options = null; uninstalling = app }
                 }
             }
         }
@@ -318,12 +323,12 @@ fun AppsTab(vm: SeniorViewModel) {
     naming?.let { n ->
         AlertDialog(
             onDismissRequest = { naming = null },
-            title = { Text(if (n.id == null) "Carpeta nueva" else "Cambiar el nombre") },
+            title = { Text(stringResource(if (n.id == null) R.string.apps_new_folder else R.string.apps_rename)) },
             text = {
                 OutlinedTextField(
                     value = n.name,
                     onValueChange = { naming = n.copy(name = it.take(30)) },
-                    label = { Text("Nombre («Juegos», «Fotos», «Bancos»…)") },
+                    label = { Text(stringResource(R.string.apps_folder_name_label)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth(),
@@ -337,38 +342,34 @@ fun AppsTab(vm: SeniorViewModel) {
                         val (withFolder, id) = addFolder(c, v, n.name)
                         if (n.thenPut != null) putInFolder(withFolder, v, n.thenPut, id) else withFolder
                     }
-                    if (n.id == null && n.thenPut == null) vm.toast("Carpeta creada. Arrastra aplicaciones encima y pulsa «Guardar y enviar».")
-                }) { Text(if (n.id == null) "Crear" else "Guardar") }
+                    if (n.id == null && n.thenPut == null) vm.toast(str(R.string.apps_folder_created))
+                }) { Text(stringResource(if (n.id == null) R.string.apps_create else R.string.common_save)) }
             },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { naming = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 
     deletingFolder?.let { f ->
         AlertDialog(
             onDismissRequest = { deletingFolder = null },
-            title = { Text("¿Borrar la carpeta «${f.name}»?") },
-            text = { Text("Las aplicaciones de dentro no se borran: vuelven a la lista, donde estaba la carpeta.") },
+            title = { Text(stringResource(R.string.apps_delete_folder_title, f.name)) },
+            text = { Text(stringResource(R.string.apps_delete_folder_body)) },
             confirmButton = {
                 TextButton(
                     onClick = { deletingFolder = null; openFolder = null; edit { c, v -> deleteFolder(c, v, f.id) } },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Borrar carpeta") }
+                ) { Text(stringResource(R.string.apps_delete_folder)) }
             },
-            dismissButton = { TextButton(onClick = { deletingFolder = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { deletingFolder = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 
     uninstalling?.let { app ->
         AlertDialog(
             onDismissRequest = { uninstalling = null },
-            title = { Text("¿Desinstalar «${app.label}» de su móvil?") },
+            title = { Text(stringResource(R.string.apps_uninstall_title, app.label)) },
             text = {
-                Text(
-                    "Android no deja hacerlo sin preguntar: en su móvil saldrá «¿Quieres desinstalar esta aplicación?» y " +
-                        "alguien tiene que tocar «Aceptar» (puedes llamarla y decírselo). Si ahora no está conectado, " +
-                        "le saldrá en cuanto se conecte.",
-                )
+                Text(stringResource(R.string.apps_uninstall_body))
             },
             confirmButton = {
                 TextButton(
@@ -378,17 +379,17 @@ fun AppsTab(vm: SeniorViewModel) {
                             val r = FamilyApi.uninstall(vm.seniorId, app.pkg)
                             vm.toast(
                                 when {
-                                    r.needsUpdate -> "Le saldrá la pregunta cuando su móvil tenga la versión nueva de Grandpa."
-                                    r.live -> "En su móvil ha salido la pregunta: alguien tiene que tocar «Aceptar»."
-                                    else -> "Su móvil no está conectado: le saldrá la pregunta en cuanto se conecte."
+                                    r.needsUpdate -> str(R.string.apps_uninstall_needs_update)
+                                    r.live -> str(R.string.apps_uninstall_live)
+                                    else -> str(R.string.apps_uninstall_offline)
                                 },
                             )
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Desinstalar") }
+                ) { Text(stringResource(R.string.apps_uninstall)) }
             },
-            dismissButton = { TextButton(onClick = { uninstalling = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { uninstalling = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
@@ -643,7 +644,7 @@ private fun SheetRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text
 private val MARKS = Regex("\\p{Mn}+")
 
 /** Para buscar sin tildes ni mayúsculas: "cámara" encuentra "Camara" y al revés. */
-private fun fold(s: String): String = Normalizer.normalize(s.trim(), Normalizer.Form.NFD).replace(MARKS, "").lowercase(spanish)
+private fun fold(s: String): String = Normalizer.normalize(s.trim(), Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT)
 
 // ---------------------------------------------------------------- Cambios de carpetas
 // Todos parten de lo que se ve ahora (AppLayout) y guardan el orden completo: así las apps nuevas van al final.

@@ -15,9 +15,13 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class ApiException(val code: Int, message: String) : IOException(message)
+
+@kotlinx.serialization.Serializable
+class CountryResponse(val country: String? = null)
 
 object Api {
     val client: OkHttpClient = OkHttpClient.Builder()
@@ -40,6 +44,8 @@ object Api {
         auth: Boolean = true,
     ): T? = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(url(path))
+        // Los avisos y errores del servidor, en su idioma (sin esto, en castellano)
+        builder.header("Accept-Language", Locale.getDefault().toLanguageTag())
         if (auth) builder.header("Authorization", "Bearer ${Store.token ?: throw ApiException(401, "Sin emparejar")}")
         builder.method(method, body?.toRequestBody(JSON))
         client.newCall(builder.build()).execute().use { res ->
@@ -92,6 +98,15 @@ object Api {
             put("favorite", favorite)
         }.toString()
         call<Unit>("POST", "/api/device/favorites", body, null)
+    }
+
+    /** Su país ("ES"), desde el asistente. Con [ifEmpty], solo si aún no tiene. Devuelve el que queda guardado. */
+    suspend fun setCountry(country: String, ifEmpty: Boolean): String? {
+        val body = buildJsonObject {
+            put("country", country)
+            put("ifEmpty", ifEmpty)
+        }.toString()
+        return call("POST", "/api/device/country", body, CountryResponse.serializer())?.country
     }
 
     suspend fun download(path: String, dest: File) = withContext(Dispatchers.IO) {

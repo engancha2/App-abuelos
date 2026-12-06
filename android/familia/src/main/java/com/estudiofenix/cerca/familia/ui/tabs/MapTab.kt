@@ -42,6 +42,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -61,18 +64,19 @@ import com.estudiofenix.cerca.familia.ui.FamiliaColors
 import com.estudiofenix.cerca.familia.ui.Hint
 import com.estudiofenix.cerca.familia.ui.PremiumLock
 import com.estudiofenix.cerca.familia.ui.SectionCard
+import com.estudiofenix.cerca.familia.R
+import com.estudiofenix.cerca.familia.str
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
 import com.estudiofenix.cerca.familia.ui.StatusDot
 import com.estudiofenix.cerca.familia.ui.ago
-import com.estudiofenix.cerca.familia.ui.spanish
+import com.estudiofenix.cerca.familia.ui.clockFmt
+import com.estudiofenix.cerca.familia.ui.dateFmt
 import com.estudiofenix.cerca.familia.ui.timeFmt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -85,18 +89,18 @@ private const val FAST_WINDOW_MS = 60_000L
 
 /** "Modo actual: …", con las mismas etiquetas que el panel. */
 internal fun modeLabel(loc: LocationConfig): String = when (loc.mode) {
-    "continuous" -> "Continua (cada ${loc.continuousSeconds} s)"
-    "interval" -> "Cada ${loc.intervalMinutes} min"
-    "zone" -> "Solo si sale de una zona"
-    else -> "Desactivada"
+    "continuous" -> str(R.string.location_mode_continuous, loc.continuousSeconds)
+    "interval" -> str(R.string.location_mode_interval, loc.intervalMinutes)
+    "zone" -> str(R.string.location_mode_zone)
+    else -> str(R.string.location_mode_off)
 }
 
 /** Lo que impide que su móvil mande la ubicación, según su último latido; null si está bien (o aún no se sabe). */
 private fun locationProblem(status: DeviceStatus?): String? = when {
     status == null -> null
-    !status.locationEnabled -> "La ubicación de su móvil está apagada: actívala en su móvil (deslizando desde arriba, «Ubicación»)."
-    status.locationPermission == "none" -> "Grandpa no tiene permiso de ubicación en su móvil. En su móvil: menú de la familia (la rueda ⚙) → «Asistente de configuración» → paso 5."
-    status.locationPermission == "foreground" -> "En su móvil, el permiso de ubicación de Grandpa está en «Solo mientras se usa»: tiene que ser «Permitir siempre» para que llegue con la pantalla apagada. Menú de la familia (la rueda ⚙) → «Asistente de configuración» → paso 5."
+    !status.locationEnabled -> str(R.string.map_problem_location_off)
+    status.locationPermission == "none" -> str(R.string.map_problem_no_permission)
+    status.locationPermission == "foreground" -> str(R.string.map_problem_foreground)
     else -> null
 }
 
@@ -110,9 +114,9 @@ fun MapTab(vm: SeniorViewModel, onPair: () -> Unit) {
     val detail = vm.detail ?: return
     if (!detail.paired) {
         EmptyState(
-            "Su móvil aún no está emparejado",
-            "Instala Grandpa en su móvil y conéctalo con un código. Después verás aquí dónde está.",
-            "Emparejar su móvil",
+            stringResource(R.string.map_not_paired_title),
+            stringResource(R.string.map_not_paired_body),
+            stringResource(R.string.menu_pair),
             onPair,
         )
         return
@@ -193,8 +197,8 @@ fun MapTab(vm: SeniorViewModel, onPair: () -> Unit) {
             try {
                 val r = FamilyApi.locate(vm.seniorId)
                 vm.toast(
-                    if (r.live || r.pushed) "Pidiendo la ubicación… aparecerá en unos segundos"
-                    else "El móvil no está conectado ahora; se la pediremos en cuanto se conecte"
+                    if (r.live || r.pushed) str(R.string.map_locating)
+                    else str(R.string.map_locate_offline)
                 )
                 askedAfter = vm.detail?.lastLocation?.ts ?: 0L
                 now = System.currentTimeMillis()
@@ -206,12 +210,12 @@ fun MapTab(vm: SeniorViewModel, onPair: () -> Unit) {
     }
 
     val seen = remember(now, detail.online, detail.lastSeen) {
-        if (detail.online) "Conectado" else "Visto ${ago(detail.lastSeen)}"
+        if (detail.online) str(R.string.common_connected) else str(R.string.common_last_seen, ago(detail.lastSeen))
     }
     val fixText = remember(now, last) {
         last?.let { p ->
-            "Última posición ${ago(p.ts)}" + (p.accuracy?.takeIf { it > 0 }?.let { " · ±${it.roundToInt()} m" } ?: "")
-        } ?: "Aún no hay posiciones"
+            str(R.string.map_last_fix, ago(p.ts)) + (p.accuracy?.takeIf { it > 0 }?.let { " · ±${it.roundToInt()} m" } ?: "")
+        } ?: str(R.string.map_no_fix)
     }
     val waiting = askedAfter != null && now < fastUntil
     val scroll = rememberScrollState()
@@ -245,7 +249,7 @@ fun MapTab(vm: SeniorViewModel, onPair: () -> Unit) {
             if (waiting) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Hint("Esperando su posición…")
+                    Hint(stringResource(R.string.map_waiting))
                 }
             }
             // Por qué no llega su ubicación, si es por su móvil (lo dice en cada latido)
@@ -254,13 +258,13 @@ fun MapTab(vm: SeniorViewModel, onPair: () -> Unit) {
             }
             Button(onClick = locate, enabled = !locating, modifier = Modifier.fillMaxWidth()) {
                 if (locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("¿Dónde está ahora?")
+                else Text(stringResource(R.string.common_where_now))
             }
             // Ir hasta donde está: la ruta en Google Maps (o la app de mapas que haya) desde donde estés tú
             if (last != null) OutlinedButton(
-                onClick = { if (!openDirections(context, last, detail.name)) vm.toast("No hay ninguna app de mapas ni navegador en este móvil") },
+                onClick = { if (!openDirections(context, last, detail.name)) vm.toast(str(R.string.map_no_maps_app)) },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("🧭  Llévame hasta allí") }
+            ) { Text("🧭  " + stringResource(R.string.map_take_me_there)) }
         }
 
         // ---- El mapa
@@ -283,24 +287,24 @@ fun MapTab(vm: SeniorViewModel, onPair: () -> Unit) {
                     },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-                ) { Text("◎ Centrar") }
+                ) { Text("◎ " + stringResource(R.string.map_center)) }
             }
         }
 
         // ---- Trayectos (de pago: sin plan, solo la última posición)
         if (!vm.premium) {
-            PremiumLock(vm, "Trayectos", "Por dónde ha ido en el último mes, trayecto a trayecto. Ahora solo se ve su última posición.")
+            PremiumLock(vm, stringResource(R.string.map_trips), stringResource(R.string.map_trips_lock))
         } else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Trayectos", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.map_trips), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             val list = trips
             when {
-                list == null -> Hint("Cargando sus trayectos…")
-                list.isEmpty() -> Hint(
-                    "Aún no hay trayectos. Cada vez que vaya de un sitio a otro, saldrá aquí " +
-                        "(se guardan ${detail.config.location.retentionDays} días)."
-                )
+                list == null -> Hint(stringResource(R.string.map_trips_loading))
+                list.isEmpty() -> {
+                    val days = detail.config.location.retentionDays
+                    Hint(pluralStringResource(R.plurals.map_trips_empty, days, days))
+                }
                 else -> {
-                    Hint("Toca uno para verlo en el mapa (en rojo); tócalo otra vez para quitarlo.")
+                    Hint(stringResource(R.string.map_trips_hint))
                     var day: String? = null
                     list.take(shownTrips).forEach { t ->
                         val d = tripDay(t.start)
@@ -314,7 +318,9 @@ fun MapTab(vm: SeniorViewModel, onPair: () -> Unit) {
                         TripRow(t, selected = t.start == picked, now = now, onClick = { pick(t) })
                     }
                     if (list.size > shownTrips) {
-                        TextButton(onClick = { shownTrips += TRIPS_PAGE }) { Text("Ver más (${list.size - shownTrips})") }
+                        TextButton(onClick = { shownTrips += TRIPS_PAGE }) {
+                            Text(stringResource(R.string.map_trips_more, list.size - shownTrips))
+                        }
                     }
                 }
             }
@@ -323,12 +329,12 @@ fun MapTab(vm: SeniorViewModel, onPair: () -> Unit) {
         // ---- Modo de ubicación
         val saved = modeLabel(detail.config.location)
         val pending = vm.draft?.location?.let(::modeLabel)
+        val current = stringResource(R.string.map_mode_current, saved)
+        val unsaved = pending?.let { stringResource(R.string.map_mode_unsaved, it) }
         Text(
             buildAnnotatedString {
-                append("Modo actual: ")
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(saved) }
-                append(". Lo cambias en Ajustes → «Ubicación y zonas».")
-                if (pending != null && pending != saved) append(" Tienes sin guardar: $pending.")
+                append(boldPart(current, saved))
+                if (pending != null && pending != saved) append(" $unsaved")
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -342,7 +348,7 @@ private fun BatteryPill(battery: Int, charging: Boolean) {
     val low = battery <= 20 && !charging
     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
         Text(
-            "🔋 $battery %" + if (charging) " ⚡" else "",
+            "🔋 " + stringResource(R.string.common_percent, battery) + if (charging) " ⚡" else "",
             style = MaterialTheme.typography.labelLarge,
             color = if (low) FamiliaColors.danger else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
@@ -384,7 +390,7 @@ private fun TripRow(t: Trip, selected: Boolean, now: Long, onClick: () -> Unit) 
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (t.ongoing) "Desde las ${clock(t.start)}" else "${clock(t.start)} – ${clock(t.end)}",
+                    if (t.ongoing) stringResource(R.string.map_trip_since, clock(t.start)) else "${clock(t.start)} – ${clock(t.end)}",
                     fontWeight = FontWeight.Bold,
                 )
                 tripPlaces(t)?.let {
@@ -400,32 +406,49 @@ private fun TripRow(t: Trip, selected: Boolean, now: Long, onClick: () -> Unit) 
     }
 }
 
-private fun clock(ts: Long): String = SimpleDateFormat("HH:mm", spanish).format(Date(ts))
+/** La hora, con el reloj de 12 o 24 horas del móvil. */
+private fun clock(ts: Long): String = clockFmt(ts)
 
-/** "Hoy", "Ayer" o "Jueves 3 de diciembre". */
+/** "Hoy", "Ayer" o "Jueves, 3 de diciembre" (en el idioma del móvil). */
 private fun tripDay(ts: Long): String {
     val day = Calendar.getInstance().apply { timeInMillis = ts }
     val ref = Calendar.getInstance()
     fun same() = day.get(Calendar.YEAR) == ref.get(Calendar.YEAR) && day.get(Calendar.DAY_OF_YEAR) == ref.get(Calendar.DAY_OF_YEAR)
-    if (same()) return "Hoy"
+    if (same()) return str(R.string.map_today)
     ref.add(Calendar.DAY_OF_YEAR, -1)
-    if (same()) return "Ayer"
-    return SimpleDateFormat("EEEE d 'de' MMMM", spanish).format(Date(ts)).replaceFirstChar { it.titlecase(spanish) }
+    if (same()) return str(R.string.map_yesterday)
+    return dateFmt(ts, "EEEEdMMMM").replaceFirstChar { it.titlecase(Locale.getDefault()) }
 }
 
 private fun tripKm(meters: Int): String =
-    if (meters < 1000) "${(meters / 10.0).roundToInt() * 10} m" else String.format(spanish, "%.1f km", meters / 1000.0)
+    if (meters < 1000) "${(meters / 10.0).roundToInt() * 10} m" else String.format(Locale.getDefault(), "%.1f km", meters / 1000.0)
 
 private fun tripDuration(ms: Long): String {
     val min = (ms / 60_000.0).roundToInt().coerceAtLeast(1)
-    return if (min < 60) "$min min" else "${min / 60} h" + if (min % 60 > 0) " ${min % 60} min" else ""
+    return when {
+        min < 60 -> str(R.string.map_duration_min, min)
+        min % 60 > 0 -> str(R.string.map_duration_h_min, min / 60, min % 60)
+        else -> str(R.string.map_duration_h, min / 60)
+    }
 }
 
 /** "Sale de Casa", "Llega a Casa", "Casa → Parque"…; null si no sale ni llega a ninguna zona. */
 private fun tripPlaces(t: Trip): String? = when {
-    t.ongoing -> t.from?.let { "En camino desde $it" } ?: "En camino"
+    t.ongoing -> t.from?.let { str(R.string.map_trip_on_way_from, it) } ?: str(R.string.map_trip_on_way)
     t.from != null && t.to != null -> "${t.from} → ${t.to}"
-    t.from != null -> "Sale de ${t.from}"
-    t.to != null -> "Llega a ${t.to}"
+    t.from != null -> str(R.string.map_trip_leaves, t.from)
+    t.to != null -> str(R.string.map_trip_arrives, t.to)
     else -> null
+}
+
+/** [text] con [bold] en negrita (p. ej. el modo dentro de «Modo actual: …»), esté donde esté en la frase. */
+private fun boldPart(text: String, bold: String): AnnotatedString = buildAnnotatedString {
+    val i = text.indexOf(bold)
+    if (i < 0) {
+        append(text)
+        return@buildAnnotatedString
+    }
+    append(text.substring(0, i))
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }
+    append(text.substring(i + bold.length))
 }
