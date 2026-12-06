@@ -268,7 +268,7 @@
     <string name="setup_connect">Connect</string>
     <string name="setup_connect_failed">Couldn\'t connect</string>
     <string name="setup_unpair_confirm_title">Disconnect this phone?</string>
-    <string name="setup_unpair_confirm_body">The family\'s contacts and settings will be deleted from this phone. To connect it again you will need a new code from the panel.</string>
+    <string name="setup_unpair_confirm_body">It will stop sending alerts and location to the family, and the family won\'t be able to change it anymore. The home screen contacts and buttons stay as they are. To connect it again you will need a new code from the panel.</string>
     <string name="setup_disconnect">Disconnect</string>
     <string name="setup_step_country">2. Country and emergencies</string>
     <string name="setup_country_body">Their country sets the number the SOS button calls and the prefix for WhatsApp. It comes from the SIM card: check it is right.</string>

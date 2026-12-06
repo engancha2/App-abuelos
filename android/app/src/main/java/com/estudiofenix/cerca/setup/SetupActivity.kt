@@ -280,7 +280,7 @@ private fun PairStep(paired: Boolean) {
     StepCard(stringResource(R.string.setup_step_pair), paired) {
         if (paired) {
             Text(stringResource(R.string.setup_paired_as, Store.seniorName), fontSize = 16.sp)
-            // Se confirma: un toque sin querer borraría los contactos y ajustes de la familia
+            // Se confirma: un toque sin querer dejaría a la familia sin avisos ni ubicación (lo del inicio se queda)
             OutlinedButton(onClick = { confirmUnpair = true }) { Text(stringResource(R.string.setup_unpair)) }
         } else {
             Text(stringResource(R.string.setup_pair_instructions), fontSize = 16.sp)

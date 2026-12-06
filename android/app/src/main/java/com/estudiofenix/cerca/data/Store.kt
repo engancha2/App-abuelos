@@ -68,14 +68,24 @@ object Store {
 
     val isPaired get() = token != null
 
+    /**
+     * Desvincula el móvil (lo pide la familia o el servidor ya no lo reconoce). Lo que se ve en el inicio se queda,
+     * como si se hubiera puesto aquí (LocalConfig.detach): quien lo usa no se encuentra el inicio vacío, y si se
+     * vuelve a vincular se sube y se junta con lo de la familia. Lo demás vuelve a lo de siempre.
+     */
     @Synchronized
     fun unpair() {
+        val (kept, sections) = LocalConfig.detach(config.value)
         prefs.edit().remove("token").remove("seniorId").remove("configVersion").remove("zoneState")
             .remove("lastAppsHash").remove("lastBookHash").remove("pendingUninstall")
-            .remove("pendingSections").remove("pendingMerge").remove("pendingGen").apply()
-        saveConfig(Config())
-        // Sin contactos ya no hacen falta sus fotos
-        photosDir.listFiles()?.forEach { it.delete() }
+            .putString("pendingSections", sections.joinToString(","))
+            .putBoolean("pendingMerge", sections.isNotEmpty())
+            .putInt("pendingGen", pendingGen + 1)
+            .apply()
+        saveConfig(kept)
+        // Las fotos que ya no son de nadie (las que se quedan ya tienen su nombre de este móvil)
+        val keep = kept.contacts.mapNotNull { it.photo?.substringAfterLast('/') }.toSet()
+        photosDir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
     }
 
     @Synchronized

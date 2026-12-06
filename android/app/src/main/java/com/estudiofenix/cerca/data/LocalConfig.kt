@@ -117,6 +117,45 @@ object LocalConfig {
     }
 
     /**
+     * Al desvincular (Store.unpair), lo que se ve en el inicio se queda: contactos con sus fotos, botones, SOS, letra y
+     * colores, botones de un contacto, su país y el orden y las carpetas de «Aplicaciones». Lo demás (ubicación,
+     * filtro de llamadas, «No molestar», apps ocultas, PIN de la familia…) vuelve a lo de siempre: sin familia, nadie
+     * podría cambiarlo, y el PIN ya no se podría comprobar.
+     *
+     * Las fotos del servidor pasan a ser de este móvil («/local/…»): si se vuelve a vincular, se suben de nuevo.
+     * Devuelve también las partes que no son las de siempre, para subirlas (juntándolas) si se vuelve a vincular.
+     */
+    fun detach(cfg: Config): Pair<Config, Set<String>> {
+        val contacts = cfg.contacts.map { c ->
+            val photo = c.photo?.takeUnless(::isLocalPhoto) ?: return@map c
+            val file = Store.photoFile(photo) ?: return@map c.copy(photo = null)
+            val local = File(Store.photosDir, Favorites.LOCAL_PREFIX + file.name)
+            if (file.renameTo(local)) c.copy(photo = localPhoto(local)) else c.copy(photo = null)
+        }
+        val kept = Config(
+            contacts = contacts,
+            sosContactId = cfg.sosContactId,
+            ui = cfg.ui,
+            sos = cfg.sos,
+            country = cfg.country,
+            appOrder = cfg.appOrder,
+            appFolders = cfg.appFolders,
+        )
+        val d = Config()
+        val sections = buildSet {
+            if (kept.contacts.isNotEmpty()) add(CONTACTS)
+            if (kept.ui.home != d.ui.home || kept.ui.wide != d.ui.wide) add(HOME)
+            if (kept.ui.fontScale != d.ui.fontScale || kept.ui.highContrast != d.ui.highContrast) add(TEXT)
+            if (kept.ui.contact != d.ui.contact || kept.ui.videoApp != d.ui.videoApp || kept.ui.chatApp != d.ui.chatApp) {
+                add(CONTACT_BUTTONS)
+            }
+            if (kept.sos != d.sos) add(SOS)
+            if (kept.country.isNotEmpty()) add(COUNTRY)
+        }
+        return kept to sections
+    }
+
+    /**
      * La configuración que llega del servidor con lo cambiado aquí que aún no ha subido (si no, se perdería al
      * traerla). Normalmente no hay nada: se sube justo antes.
      */
