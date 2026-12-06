@@ -19,8 +19,8 @@ android {
         applicationId = "com.estudiofenix.cerca"
         minSdk = 29          // Android 10: RoleManager (inicio + teléfono) y filtrado de llamadas
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.0.21"
+        versionCode = 23
+        versionName = "1.0.22"
         val serverUrl = (project.findProperty("cerca.serverUrl") as String?) ?: "https://cerca.tudominio.com"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }

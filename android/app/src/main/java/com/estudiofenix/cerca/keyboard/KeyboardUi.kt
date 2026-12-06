@@ -69,10 +69,6 @@ internal class KeyboardState {
     var extra by mutableStateOf(",")
     /** Lo que pone la tecla verde («Enviar», «Buscar»…); null: salto de línea. */
     var action by mutableStateOf<String?>(null)
-    /** Contraseña: no se enseña en grande lo pulsado. */
-    var secret by mutableStateOf(false)
-    /** Lo último pulsado, en grande arriba durante un momento: se ve qué ha tocado. */
-    var flash by mutableStateOf<String?>(null)
 }
 
 /** Lo que hacen las teclas (en [SeniorKeyboard]). */
@@ -130,7 +126,6 @@ internal fun KeyboardUi(state: KeyboardState, input: KeyboardInput, highContrast
                 .padding(horizontal = 3.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(GAP),
         ) {
-            TopStrip(state, c)
             when (state.page) {
                 Page.LETTERS -> Letters(state, input, c)
                 Page.SYMBOLS -> Symbols(state, input, c)
@@ -297,15 +292,4 @@ private fun RowScope.Key(
             },
         contentAlignment = Alignment.Center,
     ) { content(if (pressed && kind != Kind.NORMAL && kind != Kind.SPECIAL) c.text else fg) }
-}
-
-/** Arriba: el aviso de la tilde o, durante un momento, la letra recién pulsada en grande (se ve qué ha tocado). */
-@Composable
-private fun TopStrip(state: KeyboardState, c: KeyColors) {
-    Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-        when {
-            state.accent -> Text(stringResource(R.string.keyboard_accent_hint), color = c.text, fontSize = 22.sp, maxLines = 1)
-            state.flash != null -> Text(state.flash!!, color = c.text, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-    }
 }

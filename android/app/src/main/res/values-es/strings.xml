@@ -108,7 +108,6 @@
 
     <!-- Menú de la familia -->
     <string name="keyboard_name">Teclado grande (Grandpa)</string>
-    <string name="keyboard_accent_hint">Ahora la vocal: á é í ó ú</string>
     <string name="keyboard_space">espacio</string>
     <string name="keyboard_delete">Borrar</string>
     <string name="keyboard_shift">Mayúsculas</string>

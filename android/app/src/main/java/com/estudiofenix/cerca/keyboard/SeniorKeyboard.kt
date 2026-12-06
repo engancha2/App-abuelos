@@ -1,8 +1,6 @@
 package com.estudiofenix.cerca.keyboard
 
 import android.inputmethodservice.InputMethodService
-import android.os.Handler
-import android.os.Looper
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
@@ -33,18 +31,12 @@ import com.estudiofenix.cerca.data.Store
  */
 class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryOwner, KeyboardInput {
 
-    private companion object {
-        const val FLASH_MS = 700L
-    }
-
     private val registry = LifecycleRegistry(this)
     private val saved = SavedStateRegistryController.create(this)
     override val lifecycle: Lifecycle get() = registry
     override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
 
     private val state = KeyboardState()
-    private val handler = Handler(Looper.getMainLooper())
-    private val clearFlash = Runnable { state.flash = null }
 
     override fun onCreate() {
         super.onCreate()
@@ -80,9 +72,6 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
             InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> Page.NUMBERS
             else -> Page.LETTERS
         }
-        state.secret = (cls == InputType.TYPE_CLASS_TEXT && variation in setOf(
-            InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-        )) || (cls == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
         state.extra = if (cls != InputType.TYPE_CLASS_TEXT) "," else when (variation) {
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> "@"
             InputType.TYPE_TEXT_VARIATION_URI -> "/"
@@ -90,7 +79,6 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
         }
         state.action = actionLabel(info)
         state.accent = false
-        state.flash = null
         if (!restarting) state.shift = Shift.OFF
         updateShift()
     }
@@ -101,7 +89,6 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
     }
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
         registry.currentState = Lifecycle.State.DESTROYED
         super.onDestroy()
     }
@@ -128,13 +115,6 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
         }
     }
 
-    private fun flash(text: String) {
-        if (state.secret) return
-        state.flash = text
-        handler.removeCallbacks(clearFlash)
-        handler.postDelayed(clearFlash, FLASH_MS)
-    }
-
     // ---------------------------------------------------------------- teclas
 
     override fun type(key: String) {
@@ -150,7 +130,6 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
             if (state.shift == Shift.ONCE) state.shift = Shift.OFF
         }
         ic.commitText(text, 1)
-        flash(text)
     }
 
     override fun delete() {
