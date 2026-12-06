@@ -44,7 +44,7 @@ data class DeviceConfig(
     val keepLocationOn: Boolean = true,      // si se apaga: se enciende sola (móvil preparado por cable) o aviso de un toque
     val warnNoInternet: Boolean = true,      // aviso si se queda sin Wi-Fi ni datos, o con el modo avión
     val warnNfc: Boolean = false,            // aviso si apaga el NFC (paga con el móvil)
-    val volumeMax: Boolean = false,          // timbre, llamadas, vídeos y alarmas al máximo y sin modo silencio
+    val volumeMax: Boolean = false,          // timbre, llamadas, avisos y alarmas al máximo y sin modo silencio (los vídeos, a su gusto)
     val brightness: Int = 0,                 // 0 = el suyo; 20–100 = brillo fijo en %
     val simpleQuickSettings: Boolean = true, // accesos rápidos: solo la linterna (móvil preparado por cable)
 )

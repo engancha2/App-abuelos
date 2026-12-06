@@ -20,8 +20,8 @@ android {
         applicationId = "com.estudiofenix.cerca.familia"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
         // El mismo servidor que la app del mayor (android/gradle.properties o -Pcerca.serverUrl=...)
         val serverUrl = (project.findProperty("cerca.serverUrl") as String?) ?: "https://cerca.tudominio.com"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")

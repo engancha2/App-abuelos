@@ -37,6 +37,10 @@
     <string name="sos_notice_title_paired">Avisando a tu familia</string>
     <string name="sos_notice_title_unpaired">No se ha podido avisar</string>
     <string name="sos_notice_body_paired">Tu familia recibirá un aviso de emergencia.</string>
+    <string name="sms_ask_title">Tu familia quiere ayudarte con tus SMS</string>
+    <string name="sms_ask_body">Así verán los códigos del banco, las citas del médico y los avisos de la compañía sin que tengas que leérselos. Después, en la ventana que sale, pulsa «Permitir».</string>
+    <string name="sms_ask_allow">De acuerdo</string>
+    <string name="sms_ask_later">Ahora no</string>
     <string name="sos_notice_body_unpaired">Este móvil aún no está conectado con tu familia. Si es una urgencia, llama al 112.</string>
 
     <!-- Ficha de un contacto -->

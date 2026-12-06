@@ -39,6 +39,10 @@
     <string name="sos_notice_title_paired">Alerting your family</string>
     <string name="sos_notice_title_unpaired">Couldn\'t send the alert</string>
     <string name="sos_notice_body_paired">Your family will get an emergency alert.</string>
+    <string name="sms_ask_title">Your family wants to help with your texts</string>
+    <string name="sms_ask_body">That way they’ll see bank codes, doctor’s appointments and phone company notices without you having to read them out. Then, in the window that appears, tap “Allow”.</string>
+    <string name="sms_ask_allow">OK</string>
+    <string name="sms_ask_later">Not now</string>
     <string name="sos_notice_body_unpaired">This phone isn\'t connected to your family yet. If it\'s an emergency, call 112.</string>
 
     <!-- Ficha de un contacto -->

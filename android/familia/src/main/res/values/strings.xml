@@ -590,7 +590,7 @@
     <string name="settings_warn_nfc">Pays with their phone (NFC)</string>
     <string name="settings_warn_nfc_hint">A notice if they turn off NFC, which is needed to pay by holding the phone near the card reader.</string>
     <string name="settings_volume_max">Volume always at maximum</string>
-    <string name="settings_volume_max_hint">Ringtone, calls, videos and alarms, and no silent mode (except with “Do not disturb”).</string>
+    <string name="settings_volume_max_hint">Ringtone, calls, notifications and alarms, and no silent mode (except with “Do not disturb”). Video and music volume is up to them.</string>
     <string name="settings_quick_settings">Simple quick settings</string>
     <string name="settings_quick_settings_hint">Swiping down from the top only shows the flashlight, so they can\'t turn off location or turn on airplane mode by mistake. Only on phones set up with a computer.</string>
     <string name="settings_quick_settings_hint_not_ready">Swiping down from the top only shows the flashlight, so they can\'t turn off location or turn on airplane mode by mistake. Only on phones set up with a computer (theirs isn\'t).</string>
@@ -726,7 +726,7 @@
     <string name="sms_intro_text">If you handle their bank, doctor or phone company, you’ll see the texts they get here right away (codes, appointments, notices), with a notification, without them having to read them to you.</string>
     <string name="sms_intro_hint">Only you see them. They delete themselves after 7 days. It needs Grandpa from the website (not the Google Play one).</string>
     <string name="sms_turn_on">Turn on their texts</string>
-    <string name="sms_no_permission">Grandpa is missing the SMS permission on their phone: until it’s given, none will arrive.</string>
+    <string name="sms_no_permission">Grandpa is missing the SMS permission on their phone: it’s asked for on their home screen (tap “Allow”). If they refused it, give it in Settings → Apps → Grandpa → Permissions → SMS.</string>
     <string name="sms_too_old">Their phone can’t do it yet: it needs Grandpa from the website, 1.0.10 or later (it updates itself).</string>
     <string name="sms_hint">They arrive right away. They delete themselves after 7 days.</string>
     <string name="sms_empty">None has arrived yet.</string>

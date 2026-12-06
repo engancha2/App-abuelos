@@ -195,7 +195,7 @@ export const DEFAULT_CONFIG = Object.freeze({
     keepLocationOn: true,       // si apaga la ubicación: se vuelve a encender sola (móvil preparado por cable) o aviso de un toque
     warnNoInternet: true,       // aviso en su inicio si apaga el Wi-Fi y los datos, o pone el modo avión
     warnNfc: false,             // aviso si apaga el NFC (paga con el móvil)
-    volumeMax: false,           // timbre, llamadas, vídeos y alarmas siempre al máximo y sin modo silencio
+    volumeMax: false,           // timbre, llamadas, avisos y alarmas siempre al máximo y sin modo silencio (los vídeos, a su gusto)
     brightness: 0,              // 0 = el suyo (automático); 20–100 = brillo fijo en %
     simpleQuickSettings: true,  // accesos rápidos: solo la linterna (solo en móviles preparados por cable)
   },

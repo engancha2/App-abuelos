@@ -588,7 +588,7 @@
     <string name="settings_warn_nfc">Paga con el móvil (NFC)</string>
     <string name="settings_warn_nfc_hint">Aviso si apaga el NFC, que es lo que hace falta para pagar acercando el móvil.</string>
     <string name="settings_volume_max">Volumen siempre al máximo</string>
-    <string name="settings_volume_max_hint">Timbre, llamadas, vídeos y alarmas, y sin modo silencio (salvo con «No molestar»).</string>
+    <string name="settings_volume_max_hint">Timbre, llamadas, avisos y alarmas, y sin modo silencio (salvo con «No molestar»). El de vídeos y música lo pone él.</string>
     <string name="settings_quick_settings">Accesos rápidos sencillos</string>
     <string name="settings_quick_settings_hint">Al deslizar desde arriba solo queda la linterna, para que no apague sin querer la ubicación ni ponga el modo avión. Solo en móviles preparados con el ordenador.</string>
     <string name="settings_quick_settings_hint_not_ready">Al deslizar desde arriba solo queda la linterna, para que no apague sin querer la ubicación ni ponga el modo avión. Solo en móviles preparados con el ordenador (el suyo no lo está).</string>
@@ -724,7 +724,7 @@
     <string name="sms_intro_text">Si le gestionas el banco, el médico o la compañía de teléfono, verás aquí al momento los SMS que le lleguen (códigos, citas, avisos), con una notificación, sin que tenga que leértelos.</string>
     <string name="sms_intro_hint">Solo los ves tú. Se borran solos a los 7 días. Hace falta la Grandpa de la web (no la de Google Play).</string>
     <string name="sms_turn_on">Activar sus SMS</string>
-    <string name="sms_no_permission">En su móvil falta el permiso de SMS para Grandpa: hasta que se dé, no llegan.</string>
+    <string name="sms_no_permission">En su móvil falta el permiso de SMS para Grandpa: se le pide en su pantalla de inicio (pulsa «Permitir»). Si lo rechazó, dáselo en Ajustes → Aplicaciones → Grandpa → Permisos → SMS.</string>
     <string name="sms_too_old">Su móvil aún no lo sabe hacer: necesita la Grandpa de la web 1.0.10 o posterior (se actualiza sola).</string>
     <string name="sms_hint">Llegan al momento. Se borran solos a los 7 días.</string>
     <string name="sms_empty">Aún no le ha llegado ninguno.</string>

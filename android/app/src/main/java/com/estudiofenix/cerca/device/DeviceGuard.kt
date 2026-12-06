@@ -111,11 +111,15 @@ object DeviceGuard {
         }
     }
 
+    /**
+     * Lo que tiene que oír siempre: el timbre, la voz en las llamadas, los avisos y las alarmas. El de vídeos y música
+     * (STREAM_MUSIC) no: ese lo pone él a su gusto (con TikTok o YouTube al máximo se queda sordo él y la casa).
+     */
     private fun maxVolume(ctx: Context) {
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
         runCatching { if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) audio.ringerMode = AudioManager.RINGER_MODE_NORMAL }
         for (stream in listOf(
-            AudioManager.STREAM_RING, AudioManager.STREAM_VOICE_CALL, AudioManager.STREAM_MUSIC,
+            AudioManager.STREAM_RING, AudioManager.STREAM_VOICE_CALL,
             AudioManager.STREAM_ALARM, AudioManager.STREAM_NOTIFICATION,
         )) {
             val max = audio.getStreamMaxVolume(stream)

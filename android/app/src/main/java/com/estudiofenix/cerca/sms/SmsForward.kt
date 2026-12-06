@@ -9,6 +9,7 @@ import android.util.Log
 import com.estudiofenix.cerca.BuildConfig
 import com.estudiofenix.cerca.data.Api
 import com.estudiofenix.cerca.data.Store
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -33,6 +34,7 @@ object SmsForward {
     private const val TAG = "SmsForward"
     private const val BACKFILL_MS = 7 * 86_400_000L
     private const val MAX_QUEUE = 300
+    private const val ASK_EVERY_MS = 6 * 3_600_000L // «Ahora no»: se le vuelve a preguntar como mucho cada 6 h
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
     private val listSerializer = ListSerializer(SmsRecord.serializer())
@@ -47,6 +49,30 @@ object SmsForward {
     private fun granted(ctx: Context, permission: String) = ctx.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     private fun sharing(ctx: Context) = prefs(ctx).getBoolean("share", false)
+
+    /**
+     * El titular lo ha activado y a su móvil le falta el permiso: el inicio se lo pide ([HomeActivity], primero con
+     * una explicación con letra grande y luego la ventana de Android). Se actualiza en cada latido.
+     */
+    val needsPermission = MutableStateFlow(false)
+
+    /** Toca pedírselo: hace falta, no se le ha pedido en las últimas [ASK_EVERY_MS] y Android aún deja preguntar. */
+    fun shouldAsk(ctx: Context): Boolean {
+        if (!needsPermission.value || allowed(ctx)) return false
+        val p = prefs(ctx)
+        return !p.getBoolean("ask_blocked", false) && System.currentTimeMillis() - p.getLong("asked_at", 0) > ASK_EVERY_MS
+    }
+
+    fun markAsked(ctx: Context) = prefs(ctx).edit().putLong("asked_at", System.currentTimeMillis()).apply()
+
+    /**
+     * La respuesta a la ventana de Android. Si lo ha rechazado y Android ya no deja volver a preguntar (dos veces
+     * «No permitir»), no se le pide más: la familia ve que falta y se lo da en Ajustes. Volver a activarlo lo reinicia.
+     */
+    fun onAskResult(ctx: Context, granted: Boolean, canAskAgain: Boolean) {
+        needsPermission.value = sharing(ctx) && !allowed(ctx)
+        if (!granted && !canAskAgain) prefs(ctx).edit().putBoolean("ask_blocked", true).apply()
+    }
 
     /** Ha llegado un SMS ([SmsReceiver]): a la cola y al servidor. */
     suspend fun onReceived(ctx: Context, intent: Intent) {
@@ -68,7 +94,11 @@ object SmsForward {
     /** En cada latido: si el titular lo ha activado o quitado, y lo que quede en la cola. */
     suspend fun onHeartbeat(ctx: Context, share: Boolean) {
         val p = prefs(ctx)
-        if (share != p.getBoolean("share", false)) p.edit().putBoolean("share", share).putBoolean("backfilled", false).apply()
+        if (share != p.getBoolean("share", false)) {
+            // Activado o quitado: si vuelven a activarlo, se le vuelve a pedir el permiso al momento
+            p.edit().putBoolean("share", share).putBoolean("backfilled", false).remove("asked_at").remove("ask_blocked").apply()
+        }
+        needsPermission.value = share && !allowed(ctx)
         if (!share) {
             queueFile(ctx).delete()
             return

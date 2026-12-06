@@ -459,6 +459,26 @@ private fun SosNotice(paired: Boolean, onDismiss: () -> Unit) {
     )
 }
 
+/**
+ * Su familia ha activado lo de ver sus SMS: para qué es, con letra grande, antes de la ventana de Android (que solo
+ * dice «¿Permitir que Grandpa envíe y vea mensajes SMS?» y asusta). «Ahora no» se lo vuelve a preguntar más tarde.
+ */
+@Composable
+fun SmsPermissionAsk(onAllow: () -> Unit, onLater: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onLater,
+        title = { Text(stringResource(R.string.sms_ask_title), fontSize = 28.sp, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.sms_ask_body), fontSize = 22.sp)
+                BigButton(stringResource(R.string.sms_ask_allow), Palette.brand, height = 72.dp, onClick = onAllow)
+                BigButton(stringResource(R.string.sms_ask_later), Palette.back, height = 64.dp, onClick = onLater)
+            }
+        },
+        confirmButton = {},
+    )
+}
+
 /** Foto de la agenda de cada favorito sin foto de la familia ("" = no tiene): así el inicio no parpadea cada vez. */
 private val bookPhotos = mutableMapOf<String, String>()
 

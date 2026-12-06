@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import com.estudiofenix.cerca.device.DeviceGuard
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.location.LocationRequest
@@ -24,7 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.estudiofenix.cerca.calls.CallManager
 import com.estudiofenix.cerca.calls.DialerActivity
 import com.estudiofenix.cerca.calls.InCallActivity
@@ -35,6 +38,7 @@ import com.estudiofenix.cerca.data.Uninstaller
 import com.estudiofenix.cerca.location.CercaService
 import com.estudiofenix.cerca.setup.DeviceChecks
 import com.estudiofenix.cerca.setup.SetupActivity
+import com.estudiofenix.cerca.sms.SmsForward
 import com.estudiofenix.cerca.ui.CercaTheme
 import com.estudiofenix.cerca.ui.cercaSystemBars
 import kotlinx.coroutines.launch
@@ -66,6 +70,16 @@ class HomeActivity : ComponentActivity() {
     private val screen = mutableStateOf<Screen>(Screen.Home)
     // SOS que llama a emergencias: primero 5 segundos para cancelarlo (SosCountdown)
     private val sosCountdown = mutableStateOf(false)
+    // Su familia ha activado lo de sus SMS y falta el permiso: primero para qué es (SmsPermissionAsk), luego Android
+    private val smsAsk = mutableStateOf(false)
+    private val smsPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val granted = result.isNotEmpty() && result.values.all { it } && SmsForward.allowed(this)
+        val canAskAgain = shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS) ||
+            shouldShowRequestPermissionRationale(Manifest.permission.RECEIVE_SMS)
+        SmsForward.onAskResult(applicationContext, granted, canAskAgain)
+        // Que la familia lo vea ya y le lleguen también los de los últimos 7 días
+        if (granted) lifecycleScope.launch { Sync.syncNow(applicationContext) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -151,9 +165,30 @@ class HomeActivity : ComponentActivity() {
                     onCancel = { sosCountdown.value = false },
                     onCall = { sosCountdown.value = false; Sos.trigger(this@HomeActivity, "emergency") },
                 )
+                if (smsAsk.value) SmsPermissionAsk(
+                    onAllow = {
+                        smsAsk.value = false
+                        smsPermissions.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS))
+                    },
+                    onLater = { smsAsk.value = false },
+                )
               }
             }
         }
+        // Sus SMS para el titular: en cuanto lo active se le pide aquí el permiso (si está en otra app, al volver)
+        if (BuildConfig.DIRECTA) lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                SmsForward.needsPermission.collect { need -> if (need) askSmsIfDue() }
+            }
+        }
+    }
+
+    /** Nunca con una llamada, con la cuenta atrás del SOS o sin vincular; y como mucho cada 6 h (SmsForward). */
+    private fun askSmsIfDue() {
+        if (smsAsk.value || sosCountdown.value || !Store.isPaired || CallManager.state.value.primary != null) return
+        if (!SmsForward.shouldAsk(this)) return
+        SmsForward.markAsked(this)
+        smsAsk.value = true
     }
 
     override fun onNewIntent(intent: Intent) {
