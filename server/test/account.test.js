@@ -64,7 +64,14 @@ test('web pública en dos idiomas: la portada según el dominio; privacidad y bo
   // Las apps y Google Play enlazan a /privacidad y /borrar-cuenta de findmygrandpa.com: en español
   assert.equal(lang(await inject('GET', '/privacidad', null, { host: 'findmygrandpa.com' })), 'es');
   assert.equal(lang(await inject('GET', '/borrar-cuenta', null, { host: 'findmygrandpa.com' })), 'es');
-  for (const url of ['/en', '/privacy', '/delete-account']) assert.equal(lang(await inject('GET', url)), 'en', url);
+  for (const url of ['/en', '/privacy', '/delete-account', '/downloads']) assert.equal(lang(await inject('GET', url)), 'en', url);
+  // Las descargas: en inglés en findmygrandpa.com; con su botón para cada app (la versión la pone la página)
+  assert.equal(lang(await inject('GET', '/descargas', null, { host: 'findmygrandpa.com' })), 'en');
+  const dl = await inject('GET', '/descargas', null, { host: 'dondeestamiabuelo.com' });
+  assert.equal(lang(dl), 'es');
+  assert.ok(dl.body.includes('href="/descargas/grandpa.apk"'));
+  assert.ok(dl.body.includes('href="/descargas/find-my-grandpa.apk"'));
+  assert.ok(dl.body.includes('/api/apps/latest'));
   assert.equal(lang(await inject('GET', '/es', null, { host: 'findmygrandpa.com' })), 'es');
   // Las imágenes que usan las páginas están
   for (const img of ['/logo-web-es.png', '/logo-web-en.png', '/icon-web-192.png', '/icon-web-apple.png', '/icon-grandpa-192.png', '/icon-hijos-192.png']) {

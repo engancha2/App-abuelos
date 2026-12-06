@@ -256,8 +256,9 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
     .replace('src="/i18n.js"', `src="/i18n.js?v=${panelVersion}"`)
     .replace('src="/app.js"', `src="/app.js?v=${panelVersion}"`);
   app.get('/panel', async (req, reply) => reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(panelHtml));
-  // Provisional, mientras las apps no están en Google Play
-  app.get('/descargas', async (req, reply) => reply.sendFile('descargas.html'));
+  // Las descargas (mientras las apps no están en Google Play): en inglés en findmygrandpa.com y en /downloads
+  app.get('/descargas', async (req, reply) => html(englishHost(req) ? 'en/downloads' : 'descargas')(req, reply));
+  app.get('/downloads', html('en/downloads'));
   // Autoactualización de las APK de la web (mientras las apps no están en Google Play): cada app pregunta aquí y, si
   // hay una versión más nueva que la suya, la descarga de /descargas y se instala sola. La versión se lee de la propia
   // APK (src/apkinfo.js): para publicar una versión nueva basta con copiarla a descargas. DESCARGAS_DIR, para pruebas.

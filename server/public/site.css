@@ -196,6 +196,14 @@ html[data-world="grandpa"] .world-familia, html[data-world="familia"] .world-gra
 .app-card .go { margin-top: auto; font-weight: 700; text-decoration: none; }
 .app-card .go.familia { color: var(--accent); }
 
+/* Descargas: cada app con su botón (la versión y el tamaño los pone la página al cargar) */
+.dl-hero { padding: 48px 0 24px; }
+.dl-hero h1 { font-size: clamp(2rem, 4.5vw, 3rem); }
+.dl-card .head .pill { margin-top: 6px; }
+.dl-card .dl-btn { width: 100%; margin-top: auto; justify-content: flex-start; padding: 16px 20px; font-size: 1.1rem; }
+.dl-card .dl-btn::before { content: "⬇"; font-size: 1.4rem; margin-right: 4px; }
+.dl-card .dl-req { margin: 0; font-size: .92rem; }
+
 /* Todo lo que hace: tarjetas pequeñas */
 .benefits { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
 .benefits .card { padding: 18px 20px; }
@@ -211,6 +219,20 @@ html[data-world="grandpa"] .world-familia, html[data-world="familia"] .world-gra
 .price .card.featured { border: 2px solid var(--brand); box-shadow: var(--shadow); }
 .price .big { font-size: 2rem; font-weight: 800; margin: 4px 0 4px; color: var(--ink); letter-spacing: -.02em; }
 .price .per { color: var(--muted); margin-bottom: 8px; }
+/* Precio: Grandpa, gratis para siempre (verde); Find My Grandpa, la única de pago (naranja) */
+.price .card { position: relative; }
+.price .head { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+.price .head img { width: 52px; height: 52px; border-radius: 13px; }
+.price .head h3 { margin: 0; font-size: 1.3rem; }
+.price .card.price-grandpa { border: 2px solid var(--brand); }
+.price .card.price-grandpa .big { color: var(--brand); }
+.price .card.price-familia { border: 2px solid var(--accent); box-shadow: var(--shadow); }
+.price .big small { font-size: 1rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.ribbon { position: absolute; top: -14px; right: 20px; background: var(--accent); color: #fff; font-weight: 800; font-size: .85rem; padding: 5px 12px; border-radius: 999px; }
+html[data-theme="dark"] .ribbon { color: #1a0f08; }
+.pill { display: inline-block; font-size: .78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-top: 4px; }
+.pill.free { background: var(--brand-soft); color: var(--brand); }
+.pill.paid { background: var(--accent-soft); color: var(--accent); }
 .check-list { list-style: none; padding: 0; margin: 14px 0 0; }
 .check-list li { padding-left: 28px; position: relative; margin: 7px 0; color: var(--ink); }
 .check-list li::before { content: "✓"; position: absolute; left: 0; color: var(--brand); font-weight: 800; }

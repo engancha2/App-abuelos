@@ -8,12 +8,24 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.view.MotionEvent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ZoomOutMap
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.estudiofenix.cerca.familia.R
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -31,7 +43,8 @@ import org.osmdroid.views.overlay.Marker
 
 /**
  * Vista general: todos sus familiares en un mapa, cada uno con su inicial y su nombre (verde si está conectado ahora).
- * Tocar a uno abre su ficha. Se encuadra para que se vean todos. Para quien cuida de varios (la abuela, el padre…).
+ * Tocar a uno abre su ficha. Se encuadra para que se vean todos y, si lo mueves o lo acercas, el botón de arriba a la
+ * derecha lo vuelve a encuadrar. Para quien cuida de varios (la abuela, el padre…).
  */
 @SuppressLint("ClickableViewAccessibility")
 @Composable
@@ -74,7 +87,16 @@ fun FamilyMap(seniors: List<SeniorSummary>, onOpen: (Long) -> Unit, modifier: Mo
 
     val online = FamiliaColors.ok.toArgb()
     val offline = FamiliaColors.brand.toArgb()
-    AndroidView({ map }, modifier) { view ->
+    val points = placed.map { GeoPoint(it.lastLocation!!.lat, it.lastLocation!!.lng) }
+    // Que se vean todos (con [animate], al pulsar el botón)
+    val fit: (MapView, Boolean) -> Unit = { m, animate ->
+        when {
+            points.size == 1 -> { m.controller.setZoom(15.0); if (animate) m.controller.animateTo(points[0]) else m.controller.setCenter(points[0]) }
+            points.size > 1 -> m.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(points), animate, (56 * m.resources.displayMetrics.density).toInt(), 16.0, null)
+        }
+    }
+  Box(modifier) {
+    AndroidView({ map }, Modifier.matchParentSize()) { view ->
         view.overlays.removeAll { it is Marker }
         placed.forEach { s ->
             val loc = s.lastLocation!!
@@ -87,16 +109,17 @@ fun FamilyMap(seniors: List<SeniorSummary>, onOpen: (Long) -> Unit, modifier: Mo
                 setOnMarkerClickListener { _, _ -> open(s.id); true }
             })
         }
-        val points = placed.map { GeoPoint(it.lastLocation!!.lat, it.lastLocation!!.lng) }
-        val fit: (MapView) -> Unit = { m ->
-            when {
-                points.size == 1 -> { m.controller.setZoom(15.0); m.controller.setCenter(points[0]) }
-                points.size > 1 -> m.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(points), false, (56 * m.resources.displayMetrics.density).toInt(), 16.0, null)
-            }
-        }
-        if (view.width > 0 && view.height > 0) fit(view) else view.addOnFirstLayoutListener { _, _, _, _, _ -> fit(view) }
+        if (view.width > 0 && view.height > 0) fit(view, false) else view.addOnFirstLayoutListener { _, _, _, _, _ -> fit(view, false) }
         view.invalidate()
     }
+    if (points.isNotEmpty()) FilledTonalIconButton(
+        onClick = { fit(map, true) },
+        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Icon(Icons.Outlined.ZoomOutMap, contentDescription = stringResource(R.string.family_map_fit))
+    }
+  }
 }
 
 /** El marcador: un círculo con su inicial y, debajo, una etiqueta con su nombre (para saber quién es de un vistazo). */

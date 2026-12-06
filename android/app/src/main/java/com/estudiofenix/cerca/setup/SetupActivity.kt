@@ -109,6 +109,21 @@ private fun SetupScreen(onDone: () -> Unit) {
     val battery = remember(revision) { DeviceChecks.ignoringBatteryOptimizations(ctx) }
     val fullScreen = remember(revision) { DeviceChecks.fullScreenAllowed(ctx) }
     val ringtone = remember(revision) { Ringer.allowed(ctx) }
+    // «Ajustes restringidos»: solo en los móviles a los que les puede pasar (Grandpa descargada de internet)
+    val showRestricted = remember { DeviceChecks.restrictedSettingsMayBlock(ctx) }
+    // Para que Android deje permitirlo hay que provocar antes su aviso («Se ha denegado el acceso…»): se pide ser la
+    // app de teléfono y, al cerrarlo, se abre la ficha de Grandpa, donde ya está ⋮ → «Permitir ajustes restringidos»
+    val restrictedTry = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        refresh()
+        if (!DeviceChecks.isDefaultDialer(ctx)) appSettings()
+    }
+    // Los pasos que salen en este móvil, numerados seguidos (1 y 2 son conectar y el país); algunos no salen en todos
+    val order = buildList {
+        add("permissions"); if (showRestricted) add("restricted"); add("dialer"); add("location"); add("battery")
+        if (Build.VERSION.SDK_INT >= 34) add("fullscreen")
+        add("ringtone"); add("home")
+    }
+    val numbered = @Composable { key: String, title: Int -> "${order.indexOf(key) + 3}. ${stringResource(title)}" }
     // Lo que se hará (pedir el permiso de ubicación) si aceptan el aviso
     var locationDisclosure by remember { mutableStateOf<(() -> Unit)?>(null) }
 
@@ -138,7 +153,7 @@ private fun SetupScreen(onDone: () -> Unit) {
         item { CountryStep(paired) }
 
         item {
-            Step(stringResource(R.string.setup_step_permissions), phonePerms,
+            Step(numbered("permissions", R.string.setup_step_permissions), phonePerms,
                 stringResource(R.string.setup_step_permissions_body), settings = appSettings) {
                 val list = mutableListOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE,
                     Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
@@ -146,14 +161,23 @@ private fun SetupScreen(onDone: () -> Unit) {
                 permissions.launch(list.toTypedArray())
             }
         }
+        if (showRestricted) item {
+            Step(
+                numbered("restricted", R.string.setup_step_restricted), dialer, // permitido o no, no se puede leer: hecho al ser la app de teléfono
+                stringResource(R.string.setup_step_restricted_body),
+                actionLabel = stringResource(R.string.setup_restricted_start), settings = appSettings,
+            ) {
+                restrictedTry.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+            }
+        }
         item {
-            Step(stringResource(R.string.setup_step_dialer), dialer, stringResource(R.string.setup_step_dialer_body)) {
+            Step(numbered("dialer", R.string.setup_step_dialer), dialer, stringResource(R.string.setup_step_dialer_body)) {
                 activityResult.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
             }
         }
         item {
             Step(
-                stringResource(R.string.setup_step_location), location == "always",
+                numbered("location", R.string.setup_step_location), location == "always",
                 stringResource(
                     when (location) {
                         "none" -> R.string.setup_location_none
@@ -176,7 +200,7 @@ private fun SetupScreen(onDone: () -> Unit) {
             }
         }
         item {
-            Step(stringResource(R.string.setup_step_battery), battery, stringResource(R.string.setup_step_battery_body)) {
+            Step(numbered("battery", R.string.setup_step_battery), battery, stringResource(R.string.setup_step_battery_body)) {
                 try {
                     activityResult.launch(
                         Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")),
@@ -191,7 +215,7 @@ private fun SetupScreen(onDone: () -> Unit) {
         }
         if (Build.VERSION.SDK_INT >= 34) {
             item {
-                Step(stringResource(R.string.setup_step_fullscreen), fullScreen, stringResource(R.string.setup_step_fullscreen_body)) {
+                Step(numbered("fullscreen", R.string.setup_step_fullscreen), fullScreen, stringResource(R.string.setup_step_fullscreen_body)) {
                     // Si el sistema no tiene esa pantalla, la de la app (antes se cerraba Cerca)
                     DeviceChecks.startFirst(ctx, listOf(DeviceChecks.fullScreenSettings(ctx), DeviceChecks.appDetails(ctx)))
                 }
@@ -199,7 +223,7 @@ private fun SetupScreen(onDone: () -> Unit) {
         }
 
         item {
-            Step(stringResource(R.string.setup_step_ringtone), ringtone, stringResource(R.string.setup_step_ringtone_body)) {
+            Step(numbered("ringtone", R.string.setup_step_ringtone), ringtone, stringResource(R.string.setup_step_ringtone_body)) {
                 DeviceChecks.startFirst(ctx, listOf(
                     Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${ctx.packageName}")),
                     DeviceChecks.appDetails(ctx),
@@ -249,7 +273,7 @@ private fun SetupScreen(onDone: () -> Unit) {
 
         // La pantalla de inicio, la última: al activarla Android abre Grandpa y se sale del asistente
         item {
-            Step(stringResource(R.string.setup_step_home), home, stringResource(R.string.setup_step_home_body)) {
+            Step(numbered("home", R.string.setup_step_home), home, stringResource(R.string.setup_step_home_body)) {
                 if (roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
                     activityResult.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
                 } else {

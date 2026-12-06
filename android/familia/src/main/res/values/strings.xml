@@ -268,11 +268,14 @@
     <string name="buttons_line_video">Video calls with %1$s</string>
     <string name="buttons_outdated">Their phone has Grandpa %1$s: these buttons only reach it from version %2$s. Install the new version from the downloads page (it installs over the old one, nothing is lost). Until then, “Messages” and “Contacts” are still updated.</string>
     <string name="buttons_home_title">Home screen</string>
-    <string name="buttons_home_hint">The buttons at the bottom, in this order. The very bottom is the easiest place for the finger to reach: put what they use most there. Each one can take up the full row (bigger, easier to read) or go two by two.</string>
+    <string name="buttons_home_hint">The buttons at the bottom, in this order. The very bottom is the easiest place for the finger to reach: put what they use most there. Choose each one’s size and see above how it looks.</string>
     <string name="buttons_home_empty">No buttons: only their contacts and SOS.</string>
     <string name="buttons_app_missing">No longer on their phone: not shown</string>
     <string name="buttons_opens_app">Opens the app</string>
-    <string name="buttons_full_row">Full row</string>
+    <string name="buttons_size_normal">Normal</string>
+    <string name="buttons_size_wide">Large</string>
+    <string name="buttons_size_normal_hint">Shares the row with another button (they go two by two; if one is left over, it goes alone at the top).</string>
+    <string name="buttons_size_wide_hint">Takes up the whole row: bigger and easier to tap. For what they use most.</string>
     <string name="buttons_move_up">Move up</string>
     <string name="buttons_move_down">Move down</string>
     <string name="buttons_add">Add a button</string>
@@ -461,7 +464,7 @@
     <string name="calls_auto_answer_on">On call %1$d in a row (after %2$d unanswered)</string>
     <string name="calls_ringtone_play_failed">Couldn\'t play the ringtone</string>
     <string name="calls_ringtone_hint">Loud ringtones that are easy to hear. Their phone sets it as the ringtone as soon as it gets the change.</string>
-    <string name="calls_ringtone_permission">A permission is missing on their phone: Family menu → Setup assistant → “8. Ringtone” → turn on “Modify system settings”.</string>
+    <string name="calls_ringtone_permission">A permission is missing on their phone: Family menu → Setup assistant → “Ringtone” → turn on “Modify system settings”.</string>
     <string name="calls_ringtones_loading">Loading ringtones…</string>
     <string name="calls_ringtone_stop">■ Stop</string>
     <string name="calls_ringtone_listen">▶ Listen</string>
@@ -749,4 +752,5 @@
     <string name="theme_auto">Automatic (like the phone)</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="family_map_fit">Show everyone on the map</string>
 </resources>

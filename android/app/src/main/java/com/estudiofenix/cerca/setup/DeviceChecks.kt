@@ -6,6 +6,7 @@ import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.Uri
@@ -27,6 +28,28 @@ object DeviceChecks {
 
     fun isDefaultDialer(ctx: Context): Boolean =
         ctx.getSystemService(TelecomManager::class.java).defaultDialerPackage == ctx.packageName
+
+    /**
+     * «Ajustes restringidos» (Android 13+): a una app que no viene de una tienda Android no le deja ser la app de
+     * teléfono («Se ha denegado el acceso…») hasta que en su ficha se toca ⋮ → «Permitir ajustes restringidos», opción
+     * que solo aparece después de que Android lo haya denegado una vez. Si ya está permitido no se puede saber (solo
+     * lo leen las apps del sistema): esto dice si puede pasar, por cómo se instaló. Por cable (adb) o desde una
+     * tienda, no; descargada de internet o actualizada por ella misma (la APK de la web), sí.
+     */
+    fun restrictedSettingsMayBlock(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val info = runCatching { ctx.packageManager.getInstallSourceInfo(ctx.packageName) }.getOrNull() ?: return false
+        if (info.packageSource == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE ||
+            info.packageSource == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE
+        ) return true
+        val installer = info.installingPackageName ?: return false // por cable
+        return installer !in STORES
+    }
+
+    private val STORES = setOf(
+        "com.android.vending", "com.google.android.feedback", "com.xiaomi.market", "com.xiaomi.mipicks",
+        "com.huawei.appmarket", "com.sec.android.app.samsungapps", "com.amazon.venezia",
+    )
 
     /** "always" | "foreground" | "none" */
     fun locationPermission(ctx: Context): String = when {

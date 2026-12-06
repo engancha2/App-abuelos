@@ -1,5 +1,11 @@
 package com.estudiofenix.cerca.familia.ui.tabs
 
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -190,16 +196,12 @@ fun ButtonsPage(vm: SeniorViewModel) {
             if (home.isEmpty()) Hint(stringResource(R.string.buttons_home_empty))
             home.forEachIndexed { i, key ->
                 if (i > 0) HorizontalDivider()
+              Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(buttonLabel(key, byPkg), fontWeight = FontWeight.SemiBold)
                         val missing = key.startsWith("app:") && apps.isNotEmpty() && key.removePrefix("app:") !in byPkg
                         Hint(if (missing) stringResource(R.string.buttons_app_missing) else FIXED_HINTS[key] ?: stringResource(R.string.buttons_opens_app))
-                        FilterChip(
-                            selected = key in wide,
-                            onClick = { edit { it.copy(homeWide = home.filter { k -> if (k == key) k !in wide else k in wide }) } },
-                            label = { Text(stringResource(R.string.buttons_full_row)) },
-                        )
                     }
                     IconButton(onClick = { edit { it.copy(homeButtons = home.move(i, -1)) } }, enabled = i > 0) {
                         Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.buttons_move_up))
@@ -211,6 +213,21 @@ fun ButtonsPage(vm: SeniorViewModel) {
                         Icon(Icons.Filled.Close, stringResource(R.string.common_remove), tint = MaterialTheme.colorScheme.error)
                     }
                 }
+                // Su tamaño en el inicio: «Normal» comparte la fila con otro; «Grande» ocupa toda la fila
+                val isWide = key in wide
+                val setWide = { v: Boolean -> edit { it.copy(homeWide = home.filter { k -> if (k == key) v else k in wide }) } }
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = !isWide, onClick = { setWide(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        icon = { Icon(Icons.Outlined.GridView, null, Modifier.size(18.dp)) },
+                    ) { Text(stringResource(R.string.buttons_size_normal)) }
+                    SegmentedButton(
+                        selected = isWide, onClick = { setWide(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        icon = { Icon(Icons.Outlined.ViewAgenda, null, Modifier.size(18.dp)) },
+                    ) { Text(stringResource(R.string.buttons_size_wide)) }
+                }
+                Hint(stringResource(if (isWide) R.string.buttons_size_wide_hint else R.string.buttons_size_normal_hint))
+              }
             }
             if (home.size < UiConfig.MAX_HOME_BUTTONS) {
                 OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) {

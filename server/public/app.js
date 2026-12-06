@@ -212,8 +212,20 @@ async function renderHome() {
         .addTo(map);
       return p;
     });
-    if (points.length === 1) map.setView(points[0], 15);
-    else map.fitBounds(points, { padding: [48, 48], maxZoom: 16 });
+    const fitAll = () => (points.length === 1 ? map.setView(points[0], 15) : map.fitBounds(points, { padding: [48, 48], maxZoom: 16 }));
+    fitAll();
+    // Si lo mueves o lo acercas, este botón (debajo del + y el −) vuelve a encuadrarlos a todos
+    const FitControl = L.Control.extend({
+      options: { position: "topleft" },
+      onAdd() {
+        const box = L.DomUtil.create("div", "leaflet-bar");
+        const a = L.DomUtil.create("a", "map-fit", box);
+        a.href = "#"; a.role = "button"; a.title = t("home_map_fit"); a.setAttribute("aria-label", t("home_map_fit")); a.textContent = "⤢";
+        L.DomEvent.on(a, "click", (e) => { L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e); fitAll(); });
+        return box;
+      },
+    });
+    map.addControl(new FitControl());
   }
   $('#addform').onsubmit = async (e) => {
     e.preventDefault();
@@ -1589,7 +1601,10 @@ function renderButtons() {
     ${home.map((k, i) => `<div class="row" style="justify-content:space-between;gap:8px;margin:6px 0">
         <span><b>${esc(label(k))}</b> <small class="muted">${k.startsWith('app:') && missing(k) ? t('buttons_app_missing') : esc(HOME_FIXED[k]?.[1] ?? t('buttons_opens_app'))}</small></span>
         <span class="row" style="gap:4px">
-          <button type="button" class="btn small ${wide.has(k) ? 'primary' : ''}" data-wide="${esc(k)}" title="${t('buttons_full_row_title')}">${t('buttons_full_row')}</button>
+          <span class="seg" role="group" aria-label="${t('buttons_size')}">
+            <button type="button" class="btn small ${wide.has(k) ? '' : 'primary'}" data-size="${esc(k)}" data-w="0" title="${t('buttons_size_normal_hint')}">▦ ${t('buttons_size_normal')}</button>
+            <button type="button" class="btn small ${wide.has(k) ? 'primary' : ''}" data-size="${esc(k)}" data-w="1" title="${t('buttons_size_wide_hint')}">▬ ${t('buttons_size_wide')}</button>
+          </span>
           <button type="button" class="btn small" data-move="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="${t('buttons_up')}">↑</button>
           <button type="button" class="btn small" data-move="${i}" data-d="1" ${i === home.length - 1 ? 'disabled' : ''} title="${t('buttons_down')}">↓</button>
           <button type="button" class="btn small danger" data-del="${i}" title="${t('common_remove')}">✕</button>
@@ -1624,9 +1639,11 @@ function renderButtons() {
 
   const setHome = (list) => { change((x) => (x.ui.homeButtons = list)); renderButtons(); };
   const setSos = (patch) => { change((x) => (x.sos = { ...sos, ...patch })); renderButtons(); };
-  box.querySelectorAll('[data-wide]').forEach((b) => (b.onclick = () => {
-    const k = b.dataset.wide;
-    change((x) => (x.ui.homeWide = home.filter((h) => (h === k ? !wide.has(h) : wide.has(h)))));
+  // Tamaño de cada botón en su inicio: «Normal» (de dos en dos) o «Grande» (toda la fila)
+  box.querySelectorAll('[data-size]').forEach((b) => (b.onclick = () => {
+    const k = b.dataset.size;
+    const on = b.dataset.w === '1';
+    change((x) => (x.ui.homeWide = home.filter((h) => (h === k ? on : wide.has(h)))));
     renderButtons();
   }));
   $('#sosshow').onchange = (e) => setSos({ show: e.target.checked });

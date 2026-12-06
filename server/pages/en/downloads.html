@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download Grandpa and Find My Grandpa · Find My Grandpa?</title>
+  <meta name="description" content="Download Grandpa (free forever) for your relative’s phone and Find My Grandpa for yours. They update themselves.">
+  <meta name="theme-color" content="#0b7a71">
+  <link rel="icon" href="/icon-web-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icon-web-apple.png">
+  <link rel="alternate" hreflang="es" href="/descargas">
+  <link rel="stylesheet" href="/site.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/"><img class="brand-logo" src="/logo-web-en.png" alt="Find My Grandpa?"></a>
+      <nav>
+        <a class="hide-sm" href="/">Home</a>
+        <button class="theme-toggle" type="button" aria-label="Dark mode">🌙</button>
+        <a class="cta" href="/panel">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero dl-hero">
+      <div class="wrap narrow center" style="display:block">
+        <h1>Download the apps</h1>
+        <p class="lead" style="margin-left:auto;margin-right:auto">One for their phone and one for yours. Until they’re on Google Play you download them here, and then they update themselves.</p>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:8px">
+      <div class="wrap">
+        <div class="two">
+          <div class="card app-card dl-card">
+            <div class="head"><img src="/icon-grandpa-192.png" alt=""><div><h3>Grandpa</h3><span class="muted">For your mum’s, dad’s or grandparent’s phone</span> <span class="pill free">Free forever</span></div></div>
+            <ul>
+              <li>Their family’s faces on huge buttons</li>
+              <li>Calling and answering made simple</li>
+              <li>SOS button and scam filter</li>
+            </ul>
+            <a class="btn primary dl-btn" href="/descargas/grandpa.apk" download="grandpa.apk" data-app="grandpa" data-name="Grandpa" data-file="grandpa">
+              <span class="stack"><span data-label>Download Grandpa</span><small data-meta>Latest version</small></span>
+            </a>
+            <p class="muted dl-req">Android 10 or later. Download it on their phone.</p>
+          </div>
+          <div class="card app-card dl-card">
+            <div class="head"><img src="/icon-hijos-192.png" alt=""><div><h3>Find My Grandpa</h3><span class="muted">For your phone (and the rest of the family’s)</span> <span class="pill paid">1 month free</span></div></div>
+            <ul>
+              <li>Where they are and where they’ve been</li>
+              <li>Instant alerts: SOS, leaving home…</li>
+              <li>Their phone, remotely: contacts, buttons, apps</li>
+            </ul>
+            <a class="btn accent dl-btn" href="/descargas/find-my-grandpa.apk" download="find-my-grandpa.apk" data-app="familia" data-name="Find My Grandpa" data-file="find-my-grandpa">
+              <span class="stack"><span data-label>Download Find My Grandpa</span><small data-meta>Latest version</small></span>
+            </a>
+            <p class="muted dl-req">Android 8 or later. Have an iPhone? Use the <a href="/panel">web panel</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block alt">
+      <div class="wrap">
+        <div class="center">
+          <span class="eyebrow">How to install</span>
+          <h2>In three steps</h2>
+          <p class="sub">The same for both. Do it on the phone each one is for.</p>
+        </div>
+        <div class="steps">
+          <div class="card"><h3>Download it</h3><p>Tap the button. If Chrome warns that the file may be harmful, tap “Download anyway”.</p></div>
+          <div class="card"><h3>Open it</h3><p>Tap the downloaded file. The first time, Android asks you to allow installing apps from Chrome: turn it on and go back.</p></div>
+          <div class="card"><h3>Install it</h3><p>Tap “Install”. Grandpa opens a wizard that guides you step by step; in Find My Grandpa, create your account.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap narrow">
+        <h2 class="center">If something gets stuck</h2>
+        <details><summary>Google Play Protect blocks it</summary><p>Tap “More details” and “Install anyway”. If that option isn’t there: open the Play Store, tap your photo → Play Protect → ⚙️ and turn off “Scan apps with Play Protect”; install it and turn it back on. It happens because Grandpa asks for sensitive permissions (like reading texts, so the family can see bank codes if you turn it on).</p></details>
+        <details><summary>“Access denied” when making it the phone app</summary><p>It’s an Android protection for apps downloaded from the internet. Grandpa’s wizard has a step, “Allow restricted settings”, that sorts it out: follow it before “Phone app”.</p></details>
+        <details><summary>How do they update?</summary><p>By themselves. When we publish a new version, the apps download it and install it without anyone going over: on Android 12 or later without asking; on Android 11 or earlier it asks for one tap on “Update”.</p></details>
+        <details><summary>And when they’re on Google Play?</summary><p>We’ll let you know. To switch to the store version you’ll need to uninstall this one first.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <span class="grow">© {{LEGAL_NAME}}</span>
+      <a href="/privacy">Privacy</a>
+      <a href="/delete-account">Delete my account</a>
+      <a href="mailto:{{LEGAL_EMAIL}}">{{LEGAL_EMAIL}}</a>
+      <a href="/descargas" hreflang="es" lang="es">Español</a>
+    </div>
+  </footer>
+
+  <script>
+    // La versión y el tamaño de cada APK, de lo que hay ahora en el servidor (las apps se actualizan desde ahí)
+    (async () => {
+      const mb = (b) => (b / 1048576).toLocaleString('en', { maximumFractionDigits: 1 }) + ' MB';
+      try {
+        const latest = await (await fetch('/api/apps/latest', { cache: 'no-store' })).json();
+        document.querySelectorAll('[data-app]').forEach((a) => {
+          const info = latest[a.dataset.app];
+          if (!info) return;
+          a.href = info.url;
+          a.setAttribute('download', a.dataset.file + '-' + info.versionName + '.apk');
+          a.querySelector('[data-label]').textContent = 'Download ' + a.dataset.name + ' ' + info.versionName;
+          a.querySelector('[data-meta]').textContent = 'Version ' + info.versionName + ' · ' + mb(info.size);
+        });
+      } catch { /* sin conexión con el servidor: se queda «la última versión» */ }
+    })();
+  </script>
+</body>
+</html>

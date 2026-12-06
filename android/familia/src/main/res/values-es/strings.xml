@@ -266,11 +266,14 @@
     <string name="buttons_line_video">Videollamadas con %1$s</string>
     <string name="buttons_outdated">Su móvil tiene Grandpa %1$s: estos botones le llegan desde la %2$s. Instálale la nueva desde la página de descargas (se instala encima, sin perder nada). Hasta entonces, «Mensajes» y «Contactos» sí le cambian.</string>
     <string name="buttons_home_title">Pantalla de inicio</string>
-    <string name="buttons_home_hint">Los botones de abajo, en este orden. Abajo del todo es donde mejor llega el dedo: pon ahí lo que más usa. Cada uno puede ocupar toda la fila (más grande, más fácil de leer) o ir de dos en dos.</string>
+    <string name="buttons_home_hint">Los botones de abajo, en este orden. Abajo del todo es donde mejor llega el dedo: pon ahí lo que más usa. Elige el tamaño de cada uno y mira arriba cómo queda.</string>
     <string name="buttons_home_empty">Ningún botón: solo sus contactos y el SOS.</string>
     <string name="buttons_app_missing">Ya no está en su móvil: no sale</string>
     <string name="buttons_opens_app">Abre la app</string>
-    <string name="buttons_full_row">Fila entera</string>
+    <string name="buttons_size_normal">Normal</string>
+    <string name="buttons_size_wide">Grande</string>
+    <string name="buttons_size_normal_hint">Comparte la fila con otro botón (van de dos en dos; si sobra uno, va solo arriba).</string>
+    <string name="buttons_size_wide_hint">Ocupa toda la fila: más grande y fácil de pulsar. Para lo que más usa.</string>
     <string name="buttons_move_up">Subir</string>
     <string name="buttons_move_down">Bajar</string>
     <string name="buttons_add">Añadir un botón</string>
@@ -459,7 +462,7 @@
     <string name="calls_auto_answer_on">A la %1$dª llamada seguida (tras %2$d sin respuesta)</string>
     <string name="calls_ringtone_play_failed">No se ha podido reproducir el timbre</string>
     <string name="calls_ringtone_hint">Timbres fuertes y fáciles de oír. Su móvil lo pone como tono de llamada en cuanto recibe el cambio.</string>
-    <string name="calls_ringtone_permission">Falta un permiso en su móvil: menú de la familia → Asistente → «8. Timbre» → activar «Modificar ajustes del sistema».</string>
+    <string name="calls_ringtone_permission">Falta un permiso en su móvil: menú de la familia → Asistente de configuración → «Timbre» → activar «Modificar ajustes del sistema».</string>
     <string name="calls_ringtones_loading">Cargando timbres…</string>
     <string name="calls_ringtone_stop">■ Parar</string>
     <string name="calls_ringtone_listen">▶ Escuchar</string>
@@ -747,4 +750,5 @@
     <string name="theme_auto">Automático (como el móvil)</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
+    <string name="family_map_fit">Ver a todos en el mapa</string>
 </resources>
