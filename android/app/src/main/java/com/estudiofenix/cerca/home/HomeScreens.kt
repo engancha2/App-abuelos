@@ -113,6 +113,7 @@ import com.estudiofenix.cerca.data.Phone
 import com.estudiofenix.cerca.data.PhoneBook
 import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.device.DeviceGuard
+import com.estudiofenix.cerca.keyboard.KeyboardEntry
 import com.estudiofenix.cerca.settings.CustomizeEntries
 import com.estudiofenix.cerca.settings.CustomizePage
 import com.estudiofenix.cerca.setup.DeviceChecks
@@ -1112,6 +1113,11 @@ fun AdminScreen(
         item { AdminButton(stringResource(R.string.admin_all_apps), onAllApps) }
         item { AdminButton(stringResource(R.string.admin_android_settings), onAndroidSettings) }
         item { AdminButton(stringResource(R.string.admin_change_launcher), onChooseLauncher) }
+        // Teclado grande para todo el móvil (keyboard/)
+        item {
+            Spacer(Modifier.height(16.dp))
+            KeyboardEntry(revision)
+        }
         item {
             Spacer(Modifier.height(8.dp))
             BackButton(onBack)

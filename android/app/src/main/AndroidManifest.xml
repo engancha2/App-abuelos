@@ -41,6 +41,8 @@
     <!-- Solo en móviles preparados por cable (adb shell pm grant … WRITE_SECURE_SETTINGS): volver a encender la
          ubicación sola y dejar solo la linterna en los accesos rápidos. Una app normal no lo puede tener. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- El micrófono del teclado grande (keyboard/), para dictar: solo cuando se pulsa «Hablar» -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Android 11+: ver qué apps hay instaladas para "Mis aplicaciones" -->
     <queries>
@@ -56,6 +58,10 @@
         <package android:name="org.telegram.messenger.web" />
         <package android:name="org.thoughtcrime.securesms" />
         <package android:name="com.viber.voip" />
+        <!-- El reconocimiento de voz del móvil, para dictar con el teclado grande -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <application
@@ -165,6 +171,25 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Teclado grande para todo el móvil (keyboard/SeniorKeyboard.kt); se activa desde el menú de la familia -->
+        <service
+            android:name=".keyboard.SeniorKeyboard"
+            android:exported="true"
+            android:label="@string/keyboard_name"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+        <!-- El permiso del micrófono para dictar: una pantalla transparente que pregunta y se cierra -->
+        <activity
+            android:name=".keyboard.MicPermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
     </application>
 </manifest>
