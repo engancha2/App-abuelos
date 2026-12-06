@@ -109,13 +109,6 @@
 
     <!-- Menú de la familia -->
     <string name="keyboard_name">Big keyboard (Grandpa)</string>
-    <string name="keyboard_speak">Speak</string>
-    <string name="keyboard_stop">Stop</string>
-    <string name="keyboard_listening">Speak now…</string>
-    <string name="keyboard_no_match">I didn\'t catch that. Please try again.</string>
-    <string name="keyboard_no_network">Dictation needs internet.</string>
-    <string name="keyboard_no_mic_permission">Microphone permission is missing.</string>
-    <string name="keyboard_dictation_error">Dictation isn\'t available right now. Please try again.</string>
     <string name="keyboard_accent_hint">Now the vowel: á é í ó ú</string>
     <string name="keyboard_space">space</string>
     <string name="keyboard_delete">Delete</string>
@@ -129,7 +122,7 @@
     <string name="keyboard_action_done">OK</string>
     <string name="keyboard_action_previous">Back</string>
     <string name="admin_keyboard_title">Big keyboard</string>
-    <string name="admin_keyboard_hint">Big keys all over the phone (WhatsApp, messages…), no autocorrect, and a microphone for dictation. Nothing typed is stored or sent anywhere.</string>
+    <string name="admin_keyboard_hint">Big keys all over the phone (WhatsApp, messages…) and no autocorrect: what you tap is what you get. Nothing typed is stored or sent anywhere.</string>
     <string name="admin_keyboard_state_on">On</string>
     <string name="admin_keyboard_state_off">Off: the usual keyboard shows up</string>
     <string name="admin_keyboard_enable_hint">Android\'s keyboard list will open: turn on “Big keyboard (Grandpa)” and accept the warning. Then come back here and tap “Use the big keyboard”.</string>

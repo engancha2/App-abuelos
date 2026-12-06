@@ -108,13 +108,6 @@
 
     <!-- Menú de la familia -->
     <string name="keyboard_name">Teclado grande (Grandpa)</string>
-    <string name="keyboard_speak">Hablar</string>
-    <string name="keyboard_stop">Parar</string>
-    <string name="keyboard_listening">Habla ahora…</string>
-    <string name="keyboard_no_match">No te he entendido. Prueba otra vez.</string>
-    <string name="keyboard_no_network">Para dictar hace falta internet.</string>
-    <string name="keyboard_no_mic_permission">Falta el permiso del micrófono.</string>
-    <string name="keyboard_dictation_error">Ahora no se puede dictar. Prueba otra vez.</string>
     <string name="keyboard_accent_hint">Ahora la vocal: á é í ó ú</string>
     <string name="keyboard_space">espacio</string>
     <string name="keyboard_delete">Borrar</string>
@@ -128,7 +121,7 @@
     <string name="keyboard_action_done">OK</string>
     <string name="keyboard_action_previous">Anterior</string>
     <string name="admin_keyboard_title">Teclado grande</string>
-    <string name="admin_keyboard_hint">Teclas grandes en todo el móvil (WhatsApp, mensajes…), sin autocorrector y con micrófono para dictar. No guarda ni envía nada de lo que se escribe.</string>
+    <string name="admin_keyboard_hint">Teclas grandes en todo el móvil (WhatsApp, mensajes…) y sin autocorrector: lo que se pulsa es lo que sale. No guarda ni envía nada de lo que se escribe.</string>
     <string name="admin_keyboard_state_on">Puesto</string>
     <string name="admin_keyboard_state_off">No puesto: sale el teclado de siempre</string>
     <string name="admin_keyboard_enable_hint">Se abrirá la lista de teclados de Android: activa «Teclado grande (Grandpa)» y acepta el aviso. Luego vuelve aquí y pulsa «Usar el teclado grande».</string>

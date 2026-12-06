@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -32,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -42,7 +39,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -63,13 +59,6 @@ enum class Page { LETTERS, SYMBOLS, NUMBERS }
 /** Mayúsculas: no, solo la siguiente letra, o todas (pulsando dos veces). */
 internal enum class Shift { OFF, ONCE, LOCKED }
 
-/** El dictado: apagado, escuchando (con lo entendido hasta ahora) o con un aviso. */
-internal sealed interface Listen {
-    data object Off : Listen
-    data class On(val partial: String) : Listen
-    data class Failed(val message: String) : Listen
-}
-
 /** Lo que enseña el teclado; lo cambia [SeniorKeyboard] según el campo y lo pulsado. */
 internal class KeyboardState {
     var page by mutableStateOf(Page.LETTERS)
@@ -84,8 +73,6 @@ internal class KeyboardState {
     var secret by mutableStateOf(false)
     /** Lo último pulsado, en grande arriba durante un momento: se ve qué ha tocado. */
     var flash by mutableStateOf<String?>(null)
-    var micAvailable by mutableStateOf(false)
-    var listen by mutableStateOf<Listen>(Listen.Off)
 }
 
 /** Lo que hacen las teclas (en [SeniorKeyboard]). */
@@ -97,7 +84,6 @@ internal interface KeyboardInput {
     fun toggleShift()
     fun toggleAccent()
     fun showPage(page: Page)
-    fun mic()
     /** La lista de teclados de Android (dejando el dedo en el espacio): para la familia. */
     fun picker()
 }
@@ -144,7 +130,7 @@ internal fun KeyboardUi(state: KeyboardState, input: KeyboardInput, highContrast
                 .padding(horizontal = 3.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(GAP),
         ) {
-            TopStrip(state, input, c)
+            TopStrip(state, c)
             when (state.page) {
                 Page.LETTERS -> Letters(state, input, c)
                 Page.SYMBOLS -> Symbols(state, input, c)
@@ -313,48 +299,13 @@ private fun RowScope.Key(
     ) { content(if (pressed && kind != Kind.NORMAL && kind != Kind.SPECIAL) c.text else fg) }
 }
 
-/** Arriba: el micrófono para dictar y, al lado, lo dictado, el aviso de la tilde o la letra recién pulsada en grande. */
+/** Arriba: el aviso de la tilde o, durante un momento, la letra recién pulsada en grande (se ve qué ha tocado). */
 @Composable
-private fun TopStrip(state: KeyboardState, input: KeyboardInput, c: KeyColors) {
-    Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (state.micAvailable) {
-            val listening = state.listen is Listen.On
-            Row(Modifier.width(140.dp).fillMaxHeight()) {
-                Key(
-                    1f, if (listening) Kind.ACTIVE else Kind.SPECIAL,
-                    if (listening) c.withActive(Palette.red) else c, onTap = input::mic,
-                ) { fg ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (listening) STOP else CercaIcons.Mic, contentDescription = null, tint = fg, modifier = Modifier.size(28.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(if (listening) R.string.keyboard_stop else R.string.keyboard_speak), color = fg, fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-        }
-        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-            val text = c.text
-            when (val l = state.listen) {
-                is Listen.On -> Text(
-                    l.partial.takeLast(80).ifEmpty { stringResource(R.string.keyboard_listening) },
-                    color = text, fontSize = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                is Listen.Failed -> Text(l.message, color = if (c.border != null) Color(0xFFFFEB3B) else Palette.red, fontSize = 18.sp, maxLines = 2)
-                Listen.Off -> when {
-                    state.accent -> Text(stringResource(R.string.keyboard_accent_hint), color = text, fontSize = 20.sp, maxLines = 1)
-                    state.flash != null -> Text(state.flash!!, color = text, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                        modifier = Modifier.fillMaxWidth().padding(end = if (state.micAvailable) 150.dp else 0.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            }
+private fun TopStrip(state: KeyboardState, c: KeyColors) {
+    Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+        when {
+            state.accent -> Text(stringResource(R.string.keyboard_accent_hint), color = c.text, fontSize = 22.sp, maxLines = 1)
+            state.flash != null -> Text(state.flash!!, color = c.text, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
-
-private fun KeyColors.withActive(color: Color) =
-    KeyColors(bg, key, text, special, action, actionText, color, Color.White, pressed, border)
-
-/** Cuadrado de «Parar» mientras escucha. */
-private val STOP: ImageVector = CercaIcons.Stop

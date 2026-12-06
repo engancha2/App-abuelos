@@ -1,12 +1,8 @@
 package com.estudiofenix.cerca.keyboard
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
-import android.speech.SpeechRecognizer
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
@@ -25,24 +21,20 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.data.Store
-import java.util.Locale
 
 /**
  * «Teclado grande»: el teclado de Grandpa para todo el móvil (WhatsApp, mensajes, el buscador…). Teclas grandes, sin
  * autocorrector, sin sugerencias y sin deslizar: lo que se pulsa es lo que sale. Tildes con «´» antes de la vocal,
- * como en las máquinas de escribir; en los campos de teléfono y de números, un teclado de números enorme; y un
- * micrófono para dictar.
+ * como en las máquinas de escribir; y en los campos de teléfono y de números, un teclado de números enorme.
+ * Sin micrófono: así no pide ese permiso.
  *
  * No guarda ni manda a ningún sitio nada de lo que se escribe: solo se lo pasa a la app donde se está escribiendo.
  * Se activa desde el menú de la familia ([KeyboardSetup]).
  */
 class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryOwner, KeyboardInput {
 
-    companion object {
-        /** Se ha dado el permiso del micrófono ([MicPermissionActivity]): al volver, a escuchar. */
-        @Volatile var listenOnReturn = false
-        private const val FLASH_MS = 700L
-        private const val FAILED_MS = 4000L
+    private companion object {
+        const val FLASH_MS = 700L
     }
 
     private val registry = LifecycleRegistry(this)
@@ -53,8 +45,6 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
     private val state = KeyboardState()
     private val handler = Handler(Looper.getMainLooper())
     private val clearFlash = Runnable { state.flash = null }
-    private val clearFailed = Runnable { if (state.listen is Listen.Failed) state.listen = Listen.Off }
-    private var dictation: Dictation? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -102,20 +92,7 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
         state.accent = false
         state.flash = null
         if (!restarting) state.shift = Shift.OFF
-        // Las contraseñas, mejor escritas que dictadas en voz alta
-        state.micAvailable = !state.secret && SpeechRecognizer.isRecognitionAvailable(this)
         updateShift()
-        if (listenOnReturn) {
-            listenOnReturn = false
-            if (state.micAvailable) mic()
-        }
-    }
-
-    override fun onFinishInputView(finishingInput: Boolean) {
-        // Lo que se estaba dictando no va a parar a otro sitio
-        dictation?.cancel()
-        state.listen = Listen.Off
-        super.onFinishInputView(finishingInput)
     }
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
@@ -124,7 +101,6 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
     }
 
     override fun onDestroy() {
-        dictation?.destroy()
         handler.removeCallbacksAndMessages(null)
         registry.currentState = Lifecycle.State.DESTROYED
         super.onDestroy()
@@ -220,52 +196,5 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
 
     override fun picker() {
         getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
-    }
-
-    // ---------------------------------------------------------------- dictado
-
-    override fun mic() {
-        val d = dictation ?: Dictation(
-            this,
-            onPartial = { if (state.listen is Listen.On) state.listen = Listen.On(it) },
-            onResult = { text ->
-                state.listen = Listen.Off
-                commitDictation(text)
-            },
-            onError = ::dictationFailed,
-        ).also { dictation = it }
-        if (state.listen is Listen.On) {
-            d.stop()
-            return
-        }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            runCatching { startActivity(Intent(this, MicPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            return
-        }
-        handler.removeCallbacks(clearFailed)
-        state.listen = Listen.On("")
-        runCatching { d.start() }.onFailure { dictationFailed(SpeechRecognizer.ERROR_CLIENT) }
-    }
-
-    /** Lo dictado, con un espacio delante si hace falta y en mayúscula si empieza una frase. */
-    private fun commitDictation(said: String) {
-        val ic = currentInputConnection ?: return
-        var text = said.trim()
-        if (text.isEmpty()) return
-        if (state.shift != Shift.OFF) text = text.replaceFirstChar { it.titlecase(Locale.getDefault()) }
-        val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
-        ic.commitText((if (before.isNotEmpty() && !before.last().isWhitespace()) " " else "") + text, 1)
-    }
-
-    private fun dictationFailed(error: Int) {
-        val message = when (error) {
-            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.keyboard_no_match
-            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> R.string.keyboard_no_network
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.keyboard_no_mic_permission
-            else -> R.string.keyboard_dictation_error
-        }
-        state.listen = Listen.Failed(getString(message))
-        handler.removeCallbacks(clearFailed)
-        handler.postDelayed(clearFailed, FAILED_MS)
     }
 }
