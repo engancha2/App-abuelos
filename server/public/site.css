@@ -154,6 +154,48 @@ section.block p.sub { color: var(--muted); margin: 0 0 36px; font-size: 1.12rem;
 .sms-demo { display: flex; flex-direction: column; gap: 12px; padding: 28px; border-radius: 28px; background: linear-gradient(160deg, var(--brand-soft), var(--accent-soft)); width: 100%; max-width: 380px; }
 .sms-demo .notif { max-width: none; }
 
+/* Los dos mundos de la portada (worlds.js): «Su móvil» (Grandpa, verde) y «Tu móvil» (Find My Grandpa, naranja).
+   Las pestañas se quedan bajo la cabecera mientras se baja por ellos; sin JavaScript, se ven los dos seguidos. */
+.world-tabs { position: sticky; top: 68px; z-index: 15; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+html:not([data-world]) .world-tabs { display: none; }
+.world-tabs .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+.world-tabs button { font: inherit; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px; border-radius: 14px; cursor: pointer;
+  border: 2px solid var(--line); background: var(--card); color: var(--muted); }
+.world-tabs button img { width: 40px; height: 40px; border-radius: 10px; flex: none; opacity: .65; }
+.world-tabs button b { display: block; font-size: 1.1rem; line-height: 1.2; }
+.world-tabs button small { display: block; font-size: .85rem; line-height: 1.3; }
+.world-tabs button:hover { border-color: var(--brand); }
+.world-tabs button[aria-selected="true"] { color: var(--ink); }
+.world-tabs button[aria-selected="true"] img { opacity: 1; }
+.world-tabs button.wt-grandpa[aria-selected="true"] { border-color: var(--brand); background: var(--brand-soft); }
+.world-tabs button.wt-familia[aria-selected="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.world-tabs button.wt-familia:hover { border-color: var(--accent); }
+@media (max-width: 560px) {
+  .world-tabs .wrap { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .world-tabs button { padding: 8px 10px; gap: 8px; }
+  .world-tabs button img { width: 32px; height: 32px; }
+  .world-tabs button small { display: none; }
+}
+html[data-world="grandpa"] .world-familia, html[data-world="familia"] .world-grandpa { display: none; }
+.world { scroll-margin-top: 150px; }
+.world-familia .eyebrow { color: var(--accent); }
+.world-familia section.block { background: linear-gradient(180deg, var(--accent-soft), var(--bg) 340px); }
+.world-grandpa section.block { background: linear-gradient(180deg, var(--brand-soft), var(--bg) 340px); }
+.world .benefits { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: 18px; }
+.world h3.more { text-align: center; font-size: 1.35rem; margin: 48px 0 0; }
+/* Al final de cada mundo, el paso al otro */
+.world-next { display: flex; align-items: center; gap: 16px; margin: 44px auto 0; max-width: 640px; padding: 18px 22px; border-radius: 20px; text-decoration: none; color: var(--ink);
+  background: var(--card); border: 2px solid var(--line); box-shadow: var(--shadow); }
+.world-next img { width: 52px; height: 52px; border-radius: 13px; flex: none; }
+.world-next b { display: block; font-size: 1.15rem; }
+.world-next small { display: block; color: var(--muted); font-size: .95rem; }
+.world-next .arrow { margin-left: auto; font-size: 1.6rem; color: var(--brand); }
+.world-next.to-familia:hover { border-color: var(--accent); }
+.world-next.to-familia .arrow { color: var(--accent); }
+.world-next.to-grandpa:hover { border-color: var(--brand); }
+.app-card .go { margin-top: auto; font-weight: 700; text-decoration: none; }
+.app-card .go.familia { color: var(--accent); }
+
 /* Todo lo que hace: tarjetas pequeñas */
 .benefits { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
 .benefits .card { padding: 18px 20px; }

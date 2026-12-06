@@ -152,15 +152,6 @@ private fun SetupScreen(onDone: () -> Unit) {
             }
         }
         item {
-            Step(stringResource(R.string.setup_step_home), home, stringResource(R.string.setup_step_home_body)) {
-                if (roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                    activityResult.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
-                } else {
-                    DeviceChecks.startFirst(ctx, listOf(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_SETTINGS)))
-                }
-            }
-        }
-        item {
             Step(
                 stringResource(R.string.setup_step_location), location == "always",
                 stringResource(
@@ -253,6 +244,17 @@ private fun SetupScreen(onDone: () -> Unit) {
                     "xiaomi_lock", stringResource(R.string.setup_xiaomi_lock),
                     stringResource(R.string.setup_xiaomi_lock_body), revision, action = null,
                 )
+            }
+        }
+
+        // La pantalla de inicio, la última: al activarla Android abre Grandpa y se sale del asistente
+        item {
+            Step(stringResource(R.string.setup_step_home), home, stringResource(R.string.setup_step_home_body)) {
+                if (roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                    activityResult.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                } else {
+                    DeviceChecks.startFirst(ctx, listOf(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_SETTINGS)))
+                }
             }
         }
 
