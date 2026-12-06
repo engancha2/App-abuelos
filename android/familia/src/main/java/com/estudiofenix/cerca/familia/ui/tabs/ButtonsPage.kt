@@ -71,19 +71,52 @@ import com.estudiofenix.cerca.familia.ui.spanish
 const val BUTTONS_TITLE = "Botones"
 private const val MIN_VERSION = "1.0.6"
 
-/** Las apps de videollamada y chat: su nombre y sus paquetes (para saber si la tiene instalada). */
-private val MESSENGER_NAMES = mapOf(
-    "whatsapp" to "WhatsApp", "meet" to "Google Meet", "telegram" to "Telegram", "signal" to "Signal", "viber" to "Viber",
+/**
+ * Las apps de videollamada y mensajes que conocemos, con su nombre y sus paquetes (para saber si la tiene). Las de
+ * siempre (whatsapp, meet…) tienen su clave; las demás van como «app:<paquete>», igual que cualquier otra app suya:
+ * su móvil busca en la agenda las videollamadas y chats que haya apuntado cada una, sea cual sea.
+ */
+private val KNOWN_MESSENGERS = listOf(
+    Triple("whatsapp", "WhatsApp", listOf("com.whatsapp", "com.whatsapp.w4b")),
+    Triple("meet", "Google Meet", listOf("com.google.android.apps.tachyon")),
+    Triple("telegram", "Telegram", listOf("org.telegram.messenger", "org.telegram.messenger.web")),
+    Triple("signal", "Signal", listOf("org.thoughtcrime.securesms")),
+    Triple("viber", "Viber", listOf("com.viber.voip")),
+    Triple("app:com.facebook.orca", "Messenger", listOf("com.facebook.orca")),
+    Triple("app:com.tencent.mm", "WeChat", listOf("com.tencent.mm")),
+    Triple("app:com.tencent.mobileqq", "QQ", listOf("com.tencent.mobileqq")),
+    Triple("app:jp.naver.line.android", "LINE", listOf("jp.naver.line.android")),
+    Triple("app:com.imo.android.imoim", "imo", listOf("com.imo.android.imoim")),
+    Triple("app:im.thebot.messenger", "Botim", listOf("im.thebot.messenger")),
+    Triple("app:com.kakao.talk", "KakaoTalk", listOf("com.kakao.talk")),
+    Triple("app:com.zing.zalo", "Zalo", listOf("com.zing.zalo")),
+    Triple("app:ch.threema.app", "Threema", listOf("ch.threema.app")),
+    Triple("app:im.vector.app", "Element", listOf("im.vector.app")),
+    Triple("app:org.thunderdog.challegram", "Telegram X", listOf("org.thunderdog.challegram")),
+    Triple("app:com.google.android.apps.dynamite", "Google Chat", listOf("com.google.android.apps.dynamite")),
+    Triple("app:com.discord", "Discord", listOf("com.discord")),
+    Triple("app:com.instagram.android", "Instagram", listOf("com.instagram.android")),
+    Triple("app:com.snapchat.android", "Snapchat", listOf("com.snapchat.android")),
+    Triple("app:us.zoom.videomeetings", "Zoom", listOf("us.zoom.videomeetings")),
+    Triple("app:com.microsoft.teams", "Teams", listOf("com.microsoft.teams")),
 )
-private val MESSENGER_PACKAGES = mapOf(
-    "whatsapp" to listOf("com.whatsapp", "com.whatsapp.w4b"),
-    "meet" to listOf("com.google.android.apps.tachyon"),
-    "telegram" to listOf("org.telegram.messenger", "org.telegram.messenger.web"),
-    "signal" to listOf("org.thoughtcrime.securesms"),
-    "viber" to listOf("com.viber.voip"),
-)
+/** Solo para videollamadas (no tienen chats con una persona por su número). */
+private val VIDEO_ONLY = setOf("meet", "app:us.zoom.videomeetings", "app:com.microsoft.teams")
+private val MESSENGER_NAMES = KNOWN_MESSENGERS.associate { it.first to it.second }
+private val MESSENGER_PACKAGES = KNOWN_MESSENGERS.associate { it.first to it.third }
 /** Las apps de mensajería salen las primeras al añadir un botón: son las que más se ponen en el inicio. */
-private val POPULAR = MESSENGER_PACKAGES.values.flatten() + listOf("jp.naver.line.android", "com.tencent.mm", "com.facebook.orca")
+private val POPULAR = KNOWN_MESSENGERS.flatMap { it.third }
+
+/**
+ * Qué apps ofrecer: las conocidas que tiene en su móvil (más la elegida, aunque no la tenga). Si su móvil aún no ha
+ * mandado su lista, las de siempre.
+ */
+private fun messengerOptions(video: Boolean, selected: String, byPkg: Map<String, AppEntry>): List<String> {
+    val known = KNOWN_MESSENGERS.map { it.first }.filter { video || it !in VIDEO_ONLY }
+    val installed = known.filter { k -> MESSENGER_PACKAGES.getValue(k).any { it in byPkg } }
+    val base = if (byPkg.isEmpty()) (if (video) UiConfig.VIDEO_APPS else UiConfig.CHAT_APPS) else installed
+    return (base + listOfNotNull(selected.takeIf { it in known })).distinct()
+}
 
 private val FIXED_LABELS = mapOf(
     "phone" to "Teléfono", "contacts" to "Contactos", "apps" to "Aplicaciones", "sms" to "Mensajes",
@@ -125,7 +158,7 @@ fun ButtonsPage(vm: SeniorViewModel) {
     val byPkg = remember(apps) { apps.associateBy { it.pkg } }
     fun edit(change: (UiConfig) -> UiConfig) = vm.edit { it.copy(ui = change(it.ui)) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var picking by rememberSaveable { mutableStateOf(false) } // otra app para las videollamadas
+    var picking by rememberSaveable { mutableStateOf<String?>(null) } // otra app para «video» o «chat»
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
         outdated(vm, MIN_VERSION)?.let {
@@ -222,17 +255,18 @@ fun ButtonsPage(vm: SeniorViewModel) {
         if ("video" in contact) {
             SectionTitle("App para las videollamadas")
             MessengerChoice(
-                options = UiConfig.VIDEO_APPS, selected = ui.videoApp, apps = apps, byPkg = byPkg,
+                options = messengerOptions(video = true, ui.videoApp, byPkg), selected = ui.videoApp, apps = apps, byPkg = byPkg,
                 labels = mapOf("meet" to "Google Meet (la de Android)"),
                 onSelect = { v -> edit { it.copy(videoApp = v) } },
-                onOther = { picking = true },
+                onOther = { picking = "video" },
             )
         }
         if ("chat" in contact) {
             SectionTitle("App para enviar mensajes")
             MessengerChoice(
-                options = UiConfig.CHAT_APPS, selected = ui.chatApp, apps = apps, byPkg = byPkg,
+                options = messengerOptions(video = false, ui.chatApp, byPkg), selected = ui.chatApp, apps = apps, byPkg = byPkg,
                 onSelect = { v -> edit { it.copy(chatApp = v) } },
+                onOther = { picking = "chat" },
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -248,11 +282,18 @@ fun ButtonsPage(vm: SeniorViewModel) {
         onDismiss = { adding = false },
         onAdd = { key -> adding = false; edit { it.copy(homeButtons = (ui.home + key).distinct()) } },
     )
-    if (picking) AppPickerDialog(
-        title = "Otra app para las videollamadas", apps = apps,
-        onDismiss = { picking = false },
-        onPick = { pkg -> picking = false; edit { it.copy(videoApp = "app:$pkg") } },
-    )
+    picking?.let { what ->
+        AppPickerDialog(
+            title = if (what == "video") "Otra app para las videollamadas" else "Otra app para enviar mensajes", apps = apps,
+            onDismiss = { picking = null },
+            onPick = { pkg ->
+                picking = null
+                // Si es una de las conocidas, con su clave (whatsapp, telegram…); si no, como «app:<paquete>»
+                val key = KNOWN_MESSENGERS.firstOrNull { pkg in it.third }?.first ?: "app:$pkg"
+                edit { if (what == "video") it.copy(videoApp = key) else it.copy(chatApp = key) }
+            },
+        )
+    }
 }
 
 private fun List<String>.move(i: Int, delta: Int): List<String> {
@@ -308,7 +349,7 @@ private fun MessengerChoice(
                 FilterChip(selected = selected == key, onClick = { onSelect(key) }, label = { Text(labels[key] ?: MESSENGER_NAMES[key] ?: key) })
             }
             if (onOther != null) {
-                val other = selected.startsWith("app:")
+                val other = selected !in options
                 FilterChip(selected = other, onClick = onOther, label = { Text(if (other) buttonLabel(selected, byPkg) else "Otra app…") })
             }
         }

@@ -1,5 +1,6 @@
 package com.estudiofenix.cerca.calls
 
+import android.accounts.AccountManager
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,10 @@ import com.estudiofenix.cerca.data.PhoneBook
  * de Android, para cada contacto que la usa, filas como «Videollamada» o «Mensaje» (las que salen en la ficha de
  * Contactos). Abrir esa fila con su app hace eso directamente. Solo existen si el contacto está en la agenda del
  * móvil; si no, se abre el chat (y la videollamada es la cámara de arriba) o, como mucho, la app.
+ *
+ * Con cualquier otra app («app:<paquete>»: WeChat, LINE, imo, Botim, Threema…) se buscan igual las filas que haya
+ * apuntado en la agenda, reconociéndolas por su cuenta de Android (la que crea la app), así que funciona también con
+ * apps nuevas. Las que no apuntan nada (WeChat, Messenger, LINE…) solo se pueden abrir.
  */
 object Messengers {
     /**
@@ -36,7 +41,8 @@ object Messengers {
     )
 
     private fun hasVideo(mime: String) = "video" in mime
-    private fun isMessage(mime: String) = ("profile" in mime || "message" in mime || mime.endsWith(".contact")) && "call" !in mime
+    private fun isMessage(mime: String) =
+        ("profile" in mime || "message" in mime || "chat" in mime || mime.endsWith(".contact")) && "call" !in mime && "video" !in mime
 
     val ALL = listOf(
         App("whatsapp", "WhatsApp", listOf("com.whatsapp", "com.whatsapp.w4b"), "whatsapp", ::hasVideo, ::isMessage,
@@ -74,12 +80,33 @@ object Messengers {
         )
     }
 
-    /** Sus filas en la agenda para esos números: las del mismo contacto y, en WhatsApp, también por su identificador. */
+    /** Los tipos de cuenta de Android que crea esa app: sus filas en la agenda son de una cuenta de ese tipo. */
+    private fun accountTypes(ctx: Context, packages: List<String>): Set<String> = runCatching {
+        AccountManager.get(ctx).authenticatorTypes.filter { it.packageName in packages }.map { it.type }.toSet()
+    }.getOrDefault(emptySet())
+
+    /**
+     * Sus filas en la agenda para esos números: las del mismo contacto que sean de la app (por su tipo, o por su
+     * cuenta de Android) y, en WhatsApp, también por su identificador.
+     */
     private fun rows(ctx: Context, app: App, numbers: List<String>): List<Pair<Uri, String>> = runCatching {
         val keys = numbers.mapNotNull(Phone::matchKey).toSet()
         if (keys.isEmpty()) return emptyList()
         val contactIds = numbers.flatMap { contactIdsFor(ctx, it) }.toSet()
         val out = mutableListOf<Pair<Uri, String>>()
+        // Todas las filas de ese contacto que sean de una cuenta de la app (así sirve para cualquier app)
+        val types = accountTypes(ctx, app.packages)
+        if (types.isNotEmpty() && contactIds.isNotEmpty()) ctx.contentResolver.query(
+            ContactsContract.Data.CONTENT_URI,
+            arrayOf(ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.ACCOUNT_TYPE_AND_DATA_SET),
+            "${ContactsContract.Data.CONTACT_ID} IN (${contactIds.joinToString(",")})", null, null,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val mime = c.getString(1) ?: continue
+                val account = c.getString(2)?.substringBefore('/') ?: continue
+                if (account in types) out += ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, c.getLong(0)) to mime
+            }
+        }
         ctx.contentResolver.query(
             ContactsContract.Data.CONTENT_URI,
             arrayOf(ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.CONTACT_ID, ContactsContract.Data.DATA1),
@@ -94,7 +121,7 @@ object Messengers {
                 }
             }
         }
-        out
+        out.distinctBy { it.first }
     }.getOrDefault(emptyList())
 
     private fun contactIdsFor(ctx: Context, number: String): List<Long> = runCatching {

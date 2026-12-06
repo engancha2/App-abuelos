@@ -1317,11 +1317,24 @@ const HOME_FIXED = {
   sms: ['Mensajes', 'Los SMS, con la app de mensajes de su móvil'],
 };
 const MAX_HOME_BUTTONS = 6;
-const MESSENGER_NAMES = { whatsapp: 'WhatsApp', meet: 'Google Meet (la de Android)', telegram: 'Telegram', signal: 'Signal', viber: 'Viber' };
-const MESSENGER_PACKAGES = {
-  whatsapp: ['com.whatsapp', 'com.whatsapp.w4b'], meet: ['com.google.android.apps.tachyon'],
-  telegram: ['org.telegram.messenger', 'org.telegram.messenger.web'], signal: ['org.thoughtcrime.securesms'], viber: ['com.viber.voip'],
-};
+// Las de videollamada y mensajes que conocemos (como KNOWN_MESSENGERS en la app de la familia). Las de siempre con
+// su clave; las demás, «app:<paquete>», como cualquier otra app suya (su móvil busca lo que apunten en la agenda)
+const KNOWN_MESSENGERS = [
+  ['whatsapp', 'WhatsApp', ['com.whatsapp', 'com.whatsapp.w4b']], ['meet', 'Google Meet (la de Android)', ['com.google.android.apps.tachyon']],
+  ['telegram', 'Telegram', ['org.telegram.messenger', 'org.telegram.messenger.web']], ['signal', 'Signal', ['org.thoughtcrime.securesms']],
+  ['viber', 'Viber', ['com.viber.voip']], ['app:com.facebook.orca', 'Messenger', ['com.facebook.orca']],
+  ['app:com.tencent.mm', 'WeChat', ['com.tencent.mm']], ['app:com.tencent.mobileqq', 'QQ', ['com.tencent.mobileqq']],
+  ['app:jp.naver.line.android', 'LINE', ['jp.naver.line.android']], ['app:com.imo.android.imoim', 'imo', ['com.imo.android.imoim']],
+  ['app:im.thebot.messenger', 'Botim', ['im.thebot.messenger']], ['app:com.kakao.talk', 'KakaoTalk', ['com.kakao.talk']],
+  ['app:com.zing.zalo', 'Zalo', ['com.zing.zalo']], ['app:ch.threema.app', 'Threema', ['ch.threema.app']],
+  ['app:im.vector.app', 'Element', ['im.vector.app']], ['app:org.thunderdog.challegram', 'Telegram X', ['org.thunderdog.challegram']],
+  ['app:com.google.android.apps.dynamite', 'Google Chat', ['com.google.android.apps.dynamite']], ['app:com.discord', 'Discord', ['com.discord']],
+  ['app:com.instagram.android', 'Instagram', ['com.instagram.android']], ['app:com.snapchat.android', 'Snapchat', ['com.snapchat.android']],
+  ['app:us.zoom.videomeetings', 'Zoom', ['us.zoom.videomeetings']], ['app:com.microsoft.teams', 'Teams', ['com.microsoft.teams']],
+];
+const VIDEO_ONLY = ['meet', 'app:us.zoom.videomeetings', 'app:com.microsoft.teams'];
+const MESSENGER_NAMES = Object.fromEntries(KNOWN_MESSENGERS.map(([k, n]) => [k, n]));
+const MESSENGER_PACKAGES = Object.fromEntries(KNOWN_MESSENGERS.map(([k, , p]) => [k, p]));
 const VIDEO_APPS = ['whatsapp', 'meet', 'telegram', 'signal', 'viber'];
 const CHAT_APPS = ['whatsapp', 'telegram', 'signal', 'viber'];
 const CONTACT_BUTTONS = [
@@ -1357,9 +1370,18 @@ function renderButtons() {
   const sortedApps = [...apps].sort((a, b) => a.label.localeCompare(b.label, 'es'));
   const appOptions = (taken) => sortedApps.filter((a) => !taken.includes(`app:${a.pkg}`))
     .map((a) => `<option value="app:${esc(a.pkg)}">${esc(a.label)}</option>`).join('');
+  // Las conocidas que tiene en su móvil (y la elegida); si su móvil aún no ha mandado sus apps, las de siempre
+  const messengerOptions = (video, value) => {
+    const known = KNOWN_MESSENGERS.map(([k]) => k).filter((k) => video || !VIDEO_ONLY.includes(k));
+    const installed = known.filter((k) => MESSENGER_PACKAGES[k].some((p) => byPkg[p]));
+    return [...new Set([...(apps.length ? installed : video ? VIDEO_APPS : CHAT_APPS), ...(known.includes(value) ? [value] : [])])];
+  };
   const messengerSelect = (id, options, value, other) => `<select id="${id}">
       ${options.map((k) => `<option value="${k}" ${value === k ? 'selected' : ''}>${esc(MESSENGER_NAMES[k])}</option>`).join('')}
-      ${other && apps.length ? `<optgroup label="Otra app de su móvil">${sortedApps.map((a) => `<option value="app:${esc(a.pkg)}" ${value === `app:${a.pkg}` ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</optgroup>` : ''}
+      ${other && apps.length ? `<optgroup label="Otra app de su móvil">${sortedApps
+        // Sin repetir las que ya salen arriba (ni WhatsApp, Telegram… con otro nombre)
+        .filter((a) => !options.includes(`app:${a.pkg}`) && !KNOWN_MESSENGERS.some(([k, , p]) => !k.startsWith('app:') && p.includes(a.pkg)))
+        .map((a) => `<option value="app:${esc(a.pkg)}" ${value === `app:${a.pkg}` ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</optgroup>` : ''}
       ${other && value.startsWith('app:') && !byPkg[value.slice(4)] ? `<option value="${esc(value)}" selected>${esc(value.slice(4))}</option>` : ''}
     </select>`;
   box.innerHTML = `
@@ -1398,9 +1420,9 @@ function renderButtons() {
     <p class="hint" style="margin:4px 0">Lo que sale al tocar a alguien del inicio o de su agenda.</p>
     ${CONTACT_BUTTONS.map(([k, name, hint]) => `<label class="check"><input type="checkbox" data-cb="${k}" ${contact.includes(k) ? 'checked' : ''}><span>${name}<small>${
       k === 'video' ? `Con ${esc(appName(ui.videoApp ?? 'whatsapp'))}.` : k === 'chat' ? `Abre su chat de ${esc(appName(ui.chatApp ?? 'whatsapp'))} para escribirle.` : hint}</small></span></label>`).join('')}
-    ${contact.includes('video') ? `<label class="field"><span>App para las videollamadas</span>${messengerSelect('videoapp', VIDEO_APPS, ui.videoApp ?? 'whatsapp', true)}</label>
+    ${contact.includes('video') ? `<label class="field"><span>App para las videollamadas</span>${messengerSelect('videoapp', messengerOptions(true, ui.videoApp ?? 'whatsapp'), ui.videoApp ?? 'whatsapp', true)}</label>
       ${missing(ui.videoApp ?? 'whatsapp') ? '<p class="hint warn">No está instalada en su móvil: hasta que la instales, este botón no sale.</p>' : ''}` : ''}
-    ${contact.includes('chat') ? `<label class="field"><span>App para enviar mensajes</span>${messengerSelect('chatapp', CHAT_APPS, ui.chatApp ?? 'whatsapp', false)}</label>
+    ${contact.includes('chat') ? `<label class="field"><span>App para enviar mensajes</span>${messengerSelect('chatapp', messengerOptions(false, ui.chatApp ?? 'whatsapp'), ui.chatApp ?? 'whatsapp', true)}</label>
       ${missing(ui.chatApp ?? 'whatsapp') ? '<p class="hint warn">No está instalada en su móvil: hasta que la instales, este botón no sale.</p>' : ''}` : ''}
     <p class="hint">Con WhatsApp, los botones solo salen en quien lo tenga (lo dice su agenda o lo marcas en Contactos). Para que la videollamada empiece directamente, la persona tiene que estar guardada en la agenda de su móvil; si no, se abre su chat y se pulsa la cámara.</p>`;
 

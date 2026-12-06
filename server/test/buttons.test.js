@@ -102,3 +102,10 @@ test('inicio: cada botón ocupa toda la fila o va de dos en dos', async (t) => {
   // Lo de antes («uno por fila» para todos) se entiende como todos anchos
   assert.deepEqual(sanitizeUi({ homeButtons: ['apps', 'phone'], homeColumns: 1 }).homeWide, ['apps', 'phone']);
 });
+
+test('mensajes y videollamadas: cualquier app de su móvil', () => {
+  const ui = sanitizeUi({ videoApp: 'app:com.tencent.mm', chatApp: 'app:jp.naver.line.android' });
+  assert.equal(ui.videoApp, 'app:com.tencent.mm');
+  assert.equal(ui.chatApp, 'app:jp.naver.line.android');
+  assert.equal(sanitizeUi({ chatApp: 'app:no vale' }).chatApp, 'whatsapp');
+});

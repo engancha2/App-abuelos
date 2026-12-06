@@ -153,7 +153,7 @@ data class UiConfig(
     val homeColumns: Int = 2,            // de antes (1.0.8): 1 = todos uno por fila; ahora manda homeWide
     val homeWide: List<String>? = null,  // botones del inicio que ocupan toda la fila (los demás, de dos en dos)
     val videoApp: String = "whatsapp",    // whatsapp | meet | telegram | signal | viber | app:<paquete>
-    val chatApp: String = "whatsapp",     // whatsapp | telegram | signal | viber
+    val chatApp: String = "whatsapp",     // whatsapp | telegram | signal | viber | app:<paquete>
 ) {
     /** Los del inicio; sin elegir, los de siempre según «Contactos» y «Mensajes» (igual que sanitizeUi del servidor). */
     val home: List<String>
