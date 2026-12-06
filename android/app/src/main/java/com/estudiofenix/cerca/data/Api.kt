@@ -73,6 +73,10 @@ object Api {
         call<Unit>("POST", "/api/device/locations", json.encodeToString(ListSerializer(LocationFix.serializer()), fixes), null)
     }
 
+    suspend fun uploadCalls(calls: List<CallRecord>) {
+        call<Unit>("POST", "/api/device/calls", json.encodeToString(ListSerializer(CallRecord.serializer()), calls), null)
+    }
+
     suspend fun alert(req: AlertRequest) {
         call<Unit>("POST", "/api/device/alert", json.encodeToString(AlertRequest.serializer(), req), null)
     }

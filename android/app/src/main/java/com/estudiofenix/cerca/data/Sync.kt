@@ -12,7 +12,10 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.estudiofenix.cerca.BuildConfig
+import com.estudiofenix.cerca.calls.CallHistory
 import com.estudiofenix.cerca.calls.Ringer
+import com.estudiofenix.cerca.device.DeviceGuard
+import com.estudiofenix.cerca.device.Quiet
 import com.estudiofenix.cerca.location.CercaService
 import com.estudiofenix.cerca.location.Locator
 import com.estudiofenix.cerca.setup.DeviceChecks
@@ -54,8 +57,11 @@ object Sync {
             if (forceConfig || hb.configVersion != Store.configVersion) pullConfig(ctx)
             if (hb.locate) Locator.locateAndSend(ctx, "request")
             flushLocations()
+            CallHistory.flush()
             // El timbre elegido por la familia (y el volumen, si lo han bajado)
             Ringer.apply(ctx, Store.config.value.calls)
+            // «Su móvil» y «No molestar»
+            DeviceGuard.apply(ctx)
         } catch (e: ApiException) {
             if (e.code == 401) {
                 Log.w(TAG, "El servidor ya no reconoce este móvil: se desempareja")
@@ -123,6 +129,13 @@ object Sync {
             contactsAllowed = contactsAllowed,
             contactsWritable = contactsWritable,
             phoneBook = if (bookHash != null) book else null,
+            wifiEnabled = DeviceGuard.wifiEnabled(ctx),
+            mobileDataEnabled = DeviceGuard.mobileDataEnabled(ctx),
+            airplaneMode = DeviceGuard.airplaneMode(ctx),
+            nfcEnabled = DeviceGuard.nfcEnabled(ctx),
+            quietActive = Store.config.value.quiet.activeAt(),
+            dndAccess = Quiet.dndAccess(ctx),
+            secureSettings = DeviceGuard.secureSettings(ctx),
         )
         return Outgoing(heartbeat, appsHash, bookHash)
     }

@@ -179,6 +179,16 @@ class SeniorViewModel(val seniorId: Long) : ViewModel() {
         draft = draft?.let(change)
     }
 
+    /**
+     * Un cambio que ya ha guardado el servidor por su cuenta (bloquear un número, «No molestar» ahora): se pone en
+     * lo guardado y en el borrador, sin tocar los demás cambios a medias.
+     */
+    fun applySaved(change: (Config) -> Config) {
+        val wasDirty = dirty
+        detail = detail?.let { it.copy(config = change(it.config)) }
+        draft = if (wasDirty) draft?.let(change) else detail?.config
+    }
+
     fun discard() {
         draft = detail?.config
     }

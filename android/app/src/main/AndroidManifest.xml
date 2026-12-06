@@ -32,6 +32,16 @@
     <!-- Poner como tono de llamada el timbre que elija la familia (permiso especial "Modificar ajustes del sistema") -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
+    <!-- «Su móvil» (device/DeviceGuard.kt): saber si el Wi-Fi y el NFC están encendidos para avisarle -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <!-- «No molestar» con horario (device/Quiet.kt): silenciar también los avisos, si la familia le da el acceso -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Solo en móviles preparados por cable (adb shell pm grant … WRITE_SECURE_SETTINGS): volver a encender la
+         ubicación sola y dejar solo la linterna en los accesos rápidos. Una app normal no lo puede tener. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+
     <!-- Android 11+: ver qué apps hay instaladas para "Mis aplicaciones" -->
     <queries>
         <intent>

@@ -21,12 +21,74 @@ data class Config(
     val pinHash: String? = null,      // solo llega al móvil de la persona mayor
     val hasPin: Boolean = false,      // solo llega a la familia (en vez del hash); el servidor lo ignora al guardar
     val alerts: AlertsConfig = AlertsConfig(),
+    val device: DeviceConfig = DeviceConfig(),
+    val quiet: QuietConfig = QuietConfig(),
 ) {
     val sosContact: Contact? get() = contacts.firstOrNull { it.id == sosContactId } ?: contacts.firstOrNull()
 
     fun contactForNumber(number: String?): Contact? {
         val key = Phone.matchKey(number) ?: return null
         return contacts.firstOrNull { Phone.matchKey(it.phone) == key }
+    }
+
+    fun isBlocked(number: String?): Boolean = Phone.matchKey(number)?.let { k -> calls.blockedNumbers.any { Phone.matchKey(it) == k } } == true
+    fun isAllowed(number: String?): Boolean = Phone.matchKey(number)?.let { k -> calls.allowedNumbers.any { Phone.matchKey(it) == k } } == true
+}
+
+/** Su móvil: lo que Grandpa mantiene encendido o avisa para encender. Igual que DEFAULT_CONFIG.device en el servidor. */
+@Serializable
+data class DeviceConfig(
+    val keepLocationOn: Boolean = true,      // si se apaga: se enciende sola (móvil preparado por cable) o aviso de un toque
+    val warnNoInternet: Boolean = true,      // aviso si se queda sin Wi-Fi ni datos, o con el modo avión
+    val warnNfc: Boolean = false,            // aviso si apaga el NFC (paga con el móvil)
+    val volumeMax: Boolean = false,          // timbre, llamadas, vídeos y alarmas al máximo y sin modo silencio
+    val brightness: Int = 0,                 // 0 = el suyo; 20–100 = brillo fijo en %
+    val simpleQuickSettings: Boolean = true, // accesos rápidos: solo la linterna (móvil preparado por cable)
+)
+
+/**
+ * «No molestar»: solo suenan los contactos del inicio y los números permitidos (y quien insiste, si está activado).
+ * Con horario y/o a mano desde la familia. Igual que DEFAULT_CONFIG.quiet y quietActive() en el servidor.
+ */
+@Serializable
+data class QuietConfig(
+    val scheduled: Boolean = false,
+    val from: String = "23:00",
+    val to: String = "08:00",
+    val days: List<Int> = listOf(1, 2, 3, 4, 5, 6, 7), // 1 = lunes … 7 = domingo (el día en que empieza)
+    val manual: String? = null,              // "on" | "off" a mano; null = según el horario
+    val manualUntil: Long? = null,           // hasta cuándo (ms); null = hasta que lo quiten
+) {
+    /** Si está puesto en ese momento (hora local de este móvil). */
+    fun activeAt(cal: java.util.Calendar = java.util.Calendar.getInstance()): Boolean {
+        val nowMs = cal.timeInMillis
+        if (manual != null && (manualUntil == null || manualUntil > nowMs)) return manual == "on"
+        if (!scheduled || from == to) return false
+        val start = minutes(from) ?: return false
+        val end = minutes(to) ?: return false
+        val cur = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        fun isoDay(c: java.util.Calendar) = (c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 + 1 // domingo = 7
+        if (start < end) return cur in start until end && isoDay(cal) in days
+        // Pasa la medianoche (23:00 → 08:00): cuenta el día en que empezó
+        if (cur >= start) return isoDay(cal) in days
+        if (cur < end) return isoDay((cal.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_MONTH, -1) }) in days
+        return false
+    }
+
+    /** Hasta qué hora ("08:00") dura el que está puesto ahora, para enseñarlo; null si es a mano sin fin o no está puesto. */
+    fun untilLabel(cal: java.util.Calendar = java.util.Calendar.getInstance()): String? {
+        if (!activeAt(cal)) return null
+        if (manual == "on") {
+            val until = manualUntil ?: return null
+            val c = java.util.Calendar.getInstance().apply { timeInMillis = until }
+            return "%02d:%02d".format(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
+        }
+        return to
+    }
+
+    private fun minutes(t: String): Int? {
+        val (h, m) = t.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return null
+        return h * 60 + m
     }
 }
 
@@ -52,6 +114,8 @@ data class CallsConfig(
     val autoAnswerOnCall: Int = 0,
     val ringtone: String = "system",   // timbre de server/src/ringtones.js; "system" = el que ya tenga el móvil
     val ringMax: Boolean = false,      // timbre siempre a todo volumen
+    val blockedNumbers: List<String> = emptyList(), // no suenan nunca: se rechazan
+    val allowedNumbers: List<String> = emptyList(), // suenan siempre, aunque no estén en Contactos (médico, farmacia…)
 )
 
 @Serializable
@@ -154,6 +218,25 @@ data class Heartbeat(
     val contactsAllowed: Boolean? = null, // false: falta el permiso de Contactos (la familia no puede ver su agenda)
     val contactsWritable: Boolean? = null, // false: no se pueden borrar contactos de su agenda (falta el permiso)
     val phoneBook: List<BookContact>? = null, // su agenda, solo cuando ha cambiado (o el servidor la pide)
+    // «Su móvil» (null = no se sabe, p. ej. sin NFC)
+    val wifiEnabled: Boolean? = null,
+    val mobileDataEnabled: Boolean? = null,
+    val airplaneMode: Boolean? = null,
+    val nfcEnabled: Boolean? = null,
+    val quietActive: Boolean? = null,     // «No molestar» puesto ahora
+    val dndAccess: Boolean? = null,       // tiene «Acceso a No molestar»: también silencia los avisos
+    val secureSettings: Boolean? = null,  // preparado por cable: enciende la ubicación sola y simplifica los accesos rápidos
+)
+
+/** Una llamada de su registro: la manda al acabar (o, sin conexión, más tarde). */
+@Serializable
+data class CallRecord(
+    val number: String,                   // "" = oculto
+    val direction: String,                // in | out
+    val result: String,                   // answered | missed | rejected | silenced | blocked
+    val reason: String? = null,           // blocked_number | unknown | quiet
+    val duration: Int? = null,            // segundos, si se contestó
+    val ts: Long,
 )
 
 @Serializable

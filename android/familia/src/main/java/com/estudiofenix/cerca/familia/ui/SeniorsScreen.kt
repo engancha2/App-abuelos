@@ -3,7 +3,9 @@ package com.estudiofenix.cerca.familia.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,9 +13,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
@@ -84,31 +99,45 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { load() } }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Find My Grandpa") },
+                title = { Text("Find My Grandpa", fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = { menu = true }) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Más opciones") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text("Cerrar sesión (${Session.email.orEmpty()})") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
                             // Con el token, este móvil deja de recibir los avisos de esta cuenta
                             onClick = { menu = false; scope.launch { FamilyApi.logout(Session.fcmToken) } },
                         )
                         DropdownMenuItem(
                             text = { Text("Privacidad") },
+                            leadingIcon = { Icon(Icons.Outlined.PrivacyTip, contentDescription = null) },
                             onClick = { menu = false; openUrl(context, FamilyApi.privacyUrl()) },
                         )
                         DropdownMenuItem(
                             text = { Text("Borrar mi cuenta", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Outlined.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                             onClick = { menu = false; deleting = true },
                         )
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { adding = true }) { Text("＋  Añadir familiar") }
+            ExtendedFloatingActionButton(
+                onClick = { adding = true },
+                icon = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
+                text = { Text("Añadir familiar") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -130,7 +159,7 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
                     contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(list, key = { it.id }) { s -> SeniorCard(s) { onOpen(s.id, if (s.paired) "mapa" else "ajustes") } }
+                    items(list, key = { it.id }) { s -> SeniorCard(s) { onOpen(s.id, if (s.paired) "mapa" else "ajustes/emparejar") } }
                     if (error != null) item { Hint(error!!) }
                 }
             }
@@ -156,7 +185,7 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
                     try {
                         val id = FamilyApi.createSenior(name)
                         adding = false
-                        onOpen(id, "ajustes") // lo primero: generar el código para su móvil
+                        onOpen(id, "ajustes/emparejar") // lo primero: generar el código para su móvil
                     } catch (e: Exception) {
                         snackbar.showSnackbar(friendlyError(e))
                     }
@@ -170,12 +199,29 @@ fun SeniorsScreen(onOpen: (id: Long, tab: String) -> Unit) {
 private fun SeniorCard(s: SeniorSummary, onClick: () -> Unit) {
     Card(
         onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusDot(s.online)
-            Spacer(Modifier.width(12.dp))
+            // Su inicial en un círculo, con el punto verde (conectado) o gris en la esquina
+            Box {
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        s.name.trim().firstOrNull()?.uppercase() ?: "?",
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center,
+                ) { StatusDot(s.online) }
+            }
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 val status = s.status
@@ -191,6 +237,7 @@ private fun SeniorCard(s: SeniorSummary, onClick: () -> Unit) {
                 )
             }
             if (s.pendingAlerts > 0) Badge { Text("${s.pendingAlerts}") }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
         }
     }
 }

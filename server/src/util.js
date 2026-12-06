@@ -96,6 +96,41 @@ const clampInt = (n, min, max, fallback) => Math.round(clamp(n, min, max, fallba
 const str = (s, max = 200) => String(s ?? '').trim().slice(0, max);
 /** Nombre de paquete de Android (com.whatsapp). */
 const PKG = /^[\w.]{3,150}$/;
+/** Hora "HH:MM" de 00:00 a 23:59. */
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Lista de números (bloqueados, permitidos): solo dígitos y +, uno por persona (comparando como phoneKey). */
+export function sanitizeNumbers(list, max = 200) {
+  const seen = new Set();
+  const out = [];
+  for (const n of Array.isArray(list) ? list : []) {
+    const number = str(n, 30).replace(/[^\d+]/g, '');
+    const key = phoneKey(number);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(number);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/**
+ * Si «No molestar» está puesto ahora mismo. Misma lógica que Quiet.kt en su móvil (que es quien manda: usa su
+ * hora). `date` en la hora local de su móvil; el servidor solo lo usa para enseñarlo a la familia.
+ */
+export function quietActive(quiet, date = new Date(), nowMs = date.getTime()) {
+  if (!quiet) return false;
+  if (quiet.manual && (quiet.manualUntil == null || quiet.manualUntil > nowMs)) return quiet.manual === 'on';
+  if (!quiet.scheduled || quiet.from === quiet.to) return false;
+  const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const from = mins(quiet.from), to = mins(quiet.to), cur = date.getHours() * 60 + date.getMinutes();
+  const isoDay = (d) => ((d.getDay() + 6) % 7) + 1; // 1 = lunes
+  if (from < to) return cur >= from && cur < to && quiet.days.includes(isoDay(date));
+  // Pasa la medianoche (23:00 → 08:00): cuenta el día en que empezó
+  if (cur >= from) return quiet.days.includes(isoDay(date));
+  if (cur < to) return quiet.days.includes(isoDay(new Date(date.getTime() - 86400_000)));
+  return false;
+}
 
 /** Normaliza y valida la configuración que llega del panel. Lanza Error con mensaje legible. */
 export function sanitizeConfig(input, defaults) {
@@ -151,6 +186,19 @@ export function sanitizeConfig(input, defaults) {
     .filter((k) => typeof k === 'string' && (PKG.test(k) || (k.startsWith('folder:') && folderIds.has(k.slice(7))))))]
     .slice(0, 400);
 
+  // Bloqueados y permitidos: si un número está en las dos, gana bloqueado
+  const blockedNumbers = sanitizeNumbers(c.calls?.blockedNumbers);
+  const blockedKeys = new Set(blockedNumbers.map(phoneKey));
+  const allowedNumbers = sanitizeNumbers(c.calls?.allowedNumbers).filter((n) => !blockedKeys.has(phoneKey(n)));
+
+  const brightness = clampInt(c.device?.brightness, 0, 100, defaults.device.brightness);
+  const days = [...new Set((Array.isArray(c.quiet?.days) ? c.quiet.days : []).map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7))]
+    .sort((a, b) => a - b);
+  const manual = ['on', 'off'].includes(c.quiet?.manual) ? c.quiet.manual : null;
+  const manualUntil = Number(c.quiet?.manualUntil);
+  // Lo de a mano caducado ya no cuenta: vuelve el horario
+  const manualAlive = manual && (c.quiet?.manualUntil == null || (Number.isFinite(manualUntil) && manualUntil > Date.now()));
+
   return {
     contacts,
     sosContactId,
@@ -160,6 +208,24 @@ export function sanitizeConfig(input, defaults) {
       autoAnswerOnCall: autoAnswerOnCall === 1 ? 2 : autoAnswerOnCall,
       ringtone: RINGTONE_IDS.includes(c.calls?.ringtone) ? c.calls.ringtone : defaults.calls.ringtone,
       ringMax: c.calls?.ringMax === true,
+      blockedNumbers,
+      allowedNumbers,
+    },
+    device: {
+      keepLocationOn: c.device?.keepLocationOn !== false,
+      warnNoInternet: c.device?.warnNoInternet !== false,
+      warnNfc: c.device?.warnNfc === true,
+      volumeMax: c.device?.volumeMax === true,
+      brightness: brightness === 0 ? 0 : Math.max(20, brightness), // nunca tan oscuro que no se vea
+      simpleQuickSettings: c.device?.simpleQuickSettings !== false,
+    },
+    quiet: {
+      scheduled: c.quiet?.scheduled === true,
+      from: TIME.test(c.quiet?.from) ? c.quiet.from : defaults.quiet.from,
+      to: TIME.test(c.quiet?.to) ? c.quiet.to : defaults.quiet.to,
+      days: days.length ? days : [...defaults.quiet.days],
+      manual: manualAlive ? manual : null,
+      manualUntil: manualAlive && c.quiet?.manualUntil != null ? Math.round(manualUntil) : null,
     },
     location: {
       mode,

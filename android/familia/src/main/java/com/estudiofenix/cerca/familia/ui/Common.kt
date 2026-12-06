@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -17,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,8 +55,15 @@ fun StatusDot(on: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(10.dp).clip(CircleShape).background(if (on) FamiliaColors.ok else MaterialTheme.colorScheme.outline))
 }
 
+/** El título de la página abierta (arriba, en la barra): un apartado que se llame igual no lo repite. */
+val LocalPageTitle = staticCompositionLocalOf<String?> { null }
+
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    if (text == LocalPageTitle.current) {
+        Spacer(modifier.height(12.dp))
+        return
+    }
     Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground, modifier = modifier.padding(top = 20.dp, bottom = 8.dp))
 }
@@ -68,8 +79,9 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }

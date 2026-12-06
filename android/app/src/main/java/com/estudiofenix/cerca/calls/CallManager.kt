@@ -88,6 +88,9 @@ object CallManager {
         _callScreenVisible.value = visible
     }
 
+    /** Hay una llamada sonando: entonces la pantalla de llamada tiene que estar delante, siempre. */
+    fun isRinging(): Boolean = _state.value.calls.any { it.stateCompat == Call.STATE_RINGING }
+
     private var service: WeakReference<InCallService>? = null
 
     private val callback = object : Call.Callback() {

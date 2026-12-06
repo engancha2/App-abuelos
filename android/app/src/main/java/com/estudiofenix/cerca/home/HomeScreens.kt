@@ -102,6 +102,7 @@ import com.estudiofenix.cerca.data.Favorites
 import com.estudiofenix.cerca.data.Phone
 import com.estudiofenix.cerca.data.PhoneBook
 import com.estudiofenix.cerca.data.Store
+import com.estudiofenix.cerca.device.DeviceGuard
 import com.estudiofenix.cerca.setup.DeviceChecks
 import com.estudiofenix.cerca.ui.Avatar
 import com.estudiofenix.cerca.ui.BackButton
@@ -169,6 +170,7 @@ fun HomeScreen(
     onApps: () -> Unit,
     onSos: () -> Boolean,
     onAdmin: () -> Unit,
+    onFixProblem: (DeviceGuard.Problem) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -181,6 +183,15 @@ fun HomeScreen(
             delay(1000L * (60 - (System.currentTimeMillis() / 1000 % 60)).coerceAtLeast(1L))
         }
     }
+    // «Su móvil»: lo que ha apagado sin querer (desde arriba no se nota que la pantalla de inicio se pausa: se mira a menudo)
+    var problems by remember { mutableStateOf(emptyList<DeviceGuard.Problem>()) }
+    LaunchedEffect(cfg.device) {
+        while (true) {
+            problems = withContext(Dispatchers.IO) { runCatching { DeviceGuard.problems(ctx, cfg) }.getOrDefault(emptyList()) }
+            delay(3000)
+        }
+    }
+    val quietUntil = remember(now, cfg.quiet) { if (cfg.quiet.activeAt()) cfg.quiet.untilLabel().orEmpty() else null }
     val adminHold = remember { Animatable(0f) }
     val sosHold = remember { Animatable(0f) }
     var showPin by remember { mutableStateOf(false) }
@@ -219,12 +230,25 @@ fun HomeScreen(
                     fontSize = 22.sp, textAlign = TextAlign.Center, color = Palette.red, fontWeight = FontWeight.Bold,
                 )
             }
+            // «No molestar» de la familia: que sepa por qué no suena (y que su familia sí sonará)
+            if (quietUntil != null) {
+                Text(
+                    if (quietUntil.isEmpty()) "🌙 No molestar · solo suena tu familia" else "🌙 No molestar hasta las $quietUntil · solo suena tu familia",
+                    fontSize = 20.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
             if (adminHold.value > 0f) {
                 Box(Modifier.fillMaxWidth(adminHold.value).height(4.dp).background(MaterialTheme.colorScheme.primary))
             }
         }
 
         Spacer(Modifier.height(12.dp))
+
+        // ---- Lo más grave que haya apagado, con un botón para encenderlo ----
+        problems.firstOrNull()?.let { p ->
+            ProblemCard(p) { tap(); onFixProblem(p) }
+            Spacer(Modifier.height(12.dp))
+        }
 
         // ---- Llamada en curso: si se ha salido de la pantalla de llamada (p. ej. con el botón de inicio) ----
         if (inCall) {
@@ -302,6 +326,26 @@ fun HomeScreen(
 
     if (showPin) PinDialog(onDismiss = { showPin = false }, onOk = { showPin = false; onAdmin() })
     if (sosNotice) SosNotice(paired) { sosNotice = false }
+}
+
+/** Algo apagado que su familia quiere encendido (DeviceGuard): qué pasa, en sus palabras, y el botón que lo arregla. */
+@Composable
+private fun ProblemCard(problem: DeviceGuard.Problem, onFix: () -> Unit) {
+    val (text, button) = when (problem) {
+        DeviceGuard.Problem.AIRPLANE -> "✈️ Está puesto el modo avión: no te pueden llamar." to "Quitar el modo avión"
+        DeviceGuard.Problem.INTERNET -> "📶 Sin Wi-Fi ni datos: tu familia no sabe de ti." to "Encender internet"
+        DeviceGuard.Problem.LOCATION -> "📍 La ubicación está apagada." to "Encender la ubicación"
+        DeviceGuard.Problem.NFC -> "💳 El pago con el móvil está apagado." to "Encenderlo"
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.red.copy(alpha = 0.12f))
+            .border(2.dp, Palette.red, RoundedCornerShape(20.dp)).padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(8.dp))
+        BigButton(button, Palette.red, height = 64.dp, onClick = onFix)
+    }
 }
 
 /** Si el SOS no ha podido llamar a nadie, que al menos se vea que ha hecho algo. */

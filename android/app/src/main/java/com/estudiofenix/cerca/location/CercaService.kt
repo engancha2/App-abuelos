@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.estudiofenix.cerca.CercaApp
 import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.data.Api
+import com.estudiofenix.cerca.device.DeviceGuard
 import com.estudiofenix.cerca.data.Commands
 import com.estudiofenix.cerca.data.LocationConfig
 import com.estudiofenix.cerca.data.Store
@@ -121,6 +122,13 @@ class CercaService : LifecycleService() {
             while (isActive) {
                 delay(10 * 60_000L)
                 Sync.syncNow(applicationContext)
+            }
+        }
+        // «No molestar» empieza y acaba a su hora, y «Su móvil» (volumen, ubicación…) se vuelve a poner si lo cambian
+        lifecycleScope.launch {
+            while (isActive) {
+                DeviceGuard.apply(applicationContext)
+                delay(60_000L)
             }
         }
     }

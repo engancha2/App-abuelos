@@ -29,8 +29,39 @@ data class DeviceStatus(
     val ringtoneAllowed: Boolean? = null,     // false: falta "Modificar ajustes del sistema" para poner el timbre
     val contactsAllowed: Boolean? = null,     // false: falta el permiso de Contactos (no llega su agenda)
     val contactsWritable: Boolean? = null,    // false: no se pueden borrar contactos de su agenda
+    // «Su móvil» (null = versión vieja de Grandpa, o sin NFC)
+    val wifiEnabled: Boolean? = null,
+    val mobileDataEnabled: Boolean? = null,
+    val airplaneMode: Boolean? = null,
+    val nfcEnabled: Boolean? = null,
+    val quietActive: Boolean? = null,         // «No molestar» puesto ahora
+    val dndAccess: Boolean? = null,           // false: los avisos (WhatsApp…) siguen sonando con «No molestar»
+    val secureSettings: Boolean? = null,      // preparado por cable: enciende la ubicación sola
     val ts: Long? = null,
 )
+
+/** Una llamada de su registro, con quién es (si se sabe) y pistas de spam (server.js: GET /calls). */
+@Serializable
+data class CallLogEntry(
+    val id: Long,
+    val number: String,                       // "" = oculto
+    val name: String? = null,
+    val known: String? = null,                // family | phonebook | null
+    val direction: String = "in",             // in | out
+    val result: String,                       // answered | missed | rejected | silenced | blocked
+    val reason: String? = null,               // blocked_number | unknown | quiet
+    val duration: Int? = null,
+    val ts: Long,
+    val list: String? = null,                 // blocked | allowed | null
+    val hints: List<String> = emptyList(),
+    val suspect: Boolean = false,
+)
+
+@Serializable
+data class NumbersResponse(val blockedNumbers: List<String> = emptyList(), val allowedNumbers: List<String> = emptyList())
+
+@Serializable
+data class QuietResponse(val quiet: com.estudiofenix.cerca.data.QuietConfig = com.estudiofenix.cerca.data.QuietConfig())
 
 /** Un timbre de la biblioteca (server/src/ringtones.js). "system" = el que ya tenga su móvil. */
 @Serializable

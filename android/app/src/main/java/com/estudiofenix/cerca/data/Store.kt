@@ -169,6 +169,42 @@ object Store {
         prefs.edit().remove("miss_$key").apply()
     }
 
+    // ---- «No molestar» y «Su móvil» (device/Quiet.kt, device/DeviceGuard.kt) ----
+    /** Grandpa ha puesto el «No molestar» de Android: solo entonces lo quita (si lo puso ella, se respeta). */
+    var quietApplied: Boolean
+        get() = prefs.getBoolean("quietApplied", false)
+        set(v) = prefs.edit().putBoolean("quietApplied", v).apply()
+
+    /** Las normas de «No molestar» que tenía el móvil antes de poner las de Grandpa (para devolverlas). */
+    var savedZenPolicy: String?
+        get() = prefs.getString("savedZenPolicy", null)
+        set(v) = prefs.edit().putString("savedZenPolicy", v).apply()
+
+    /** Los accesos rápidos que tenía antes de dejar solo la linterna (para devolverlos si la familia lo quita). */
+    var originalQsTiles: String?
+        get() = prefs.getString("originalQsTiles", null)
+        set(v) = prefs.edit().putString("originalQsTiles", v).apply()
+
+    // ---- Cola del registro de llamadas pendiente de subir ----
+    private val callsFile get() = File(dir, "call-queue.json")
+    private val callList = ListSerializer(CallRecord.serializer())
+
+    @Synchronized
+    fun enqueueCall(call: CallRecord) {
+        val list = readCalls() + call
+        callsFile.writeText(json.encodeToString(callList, list.takeLast(500)))
+    }
+
+    @Synchronized
+    fun readCalls(): List<CallRecord> =
+        runCatching { json.decodeFromString(callList, callsFile.readText()) }.getOrDefault(emptyList())
+
+    @Synchronized
+    fun dropCalls(count: Int) {
+        val rest = readCalls().drop(count)
+        if (rest.isEmpty()) callsFile.delete() else callsFile.writeText(json.encodeToString(callList, rest))
+    }
+
     // ---- Cola de ubicaciones pendientes de subir (sin cobertura) ----
     private val fixList = ListSerializer(LocationFix.serializer())
 

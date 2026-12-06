@@ -74,7 +74,7 @@ private const val FAST_POLL_MS = 3_000L   // durante el minuto siguiente a "¿D�
 private const val FAST_WINDOW_MS = 60_000L
 
 /** "Modo actual: …", con las mismas etiquetas que el panel. */
-private fun modeLabel(loc: LocationConfig): String = when (loc.mode) {
+internal fun modeLabel(loc: LocationConfig): String = when (loc.mode) {
     "continuous" -> "Continua (cada ${loc.continuousSeconds} s)"
     "interval" -> "Cada ${loc.intervalMinutes} min"
     "zone" -> "Solo si sale de una zona"
@@ -95,10 +95,15 @@ private fun locationProblem(status: DeviceStatus?): String? = when {
  * Mientras se ve, se actualiza sola cada 10 s (cada 3 s durante el minuto siguiente a pedir la ubicación).
  */
 @Composable
-fun MapTab(vm: SeniorViewModel) {
+fun MapTab(vm: SeniorViewModel, onPair: () -> Unit) {
     val detail = vm.detail ?: return
     if (!detail.paired) {
-        EmptyState("Su móvil aún no está emparejado", "Primero empareja el móvil desde la pestaña Ajustes.")
+        EmptyState(
+            "Su móvil aún no está emparejado",
+            "Instala Grandpa en su móvil y conéctalo con un código. Después verás aquí dónde está.",
+            "Emparejar su móvil",
+            onPair,
+        )
         return
     }
     val context = LocalContext.current
@@ -271,7 +276,7 @@ fun MapTab(vm: SeniorViewModel) {
             buildAnnotatedString {
                 append("Modo actual: ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(saved) }
-                append(". Lo cambias en la pestaña Ubicación.")
+                append(". Lo cambias en Ajustes → «Ubicación y zonas».")
                 if (pending != null && pending != saved) append(" Tienes sin guardar: $pending.")
             },
             style = MaterialTheme.typography.bodyMedium,

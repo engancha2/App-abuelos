@@ -63,7 +63,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.FilterChip
 import com.estudiofenix.cerca.data.AlertsConfig
+import com.estudiofenix.cerca.data.DeviceConfig
 import com.estudiofenix.cerca.data.UiConfig
 import com.estudiofenix.cerca.familia.data.DeviceStatus
 import com.estudiofenix.cerca.familia.data.FamilyApi
@@ -85,25 +88,30 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 /**
- * Pestaña «Ajustes», como tabSettings del panel: su móvil (emparejar), la pantalla, el PIN, los avisos,
- * la familia, el nombre y, para quien lo creó, eliminarlo. [onDeleted]: tras eliminar a la persona, volver a la lista.
- * Pantalla y avisos van al borrador (se envían con "Guardar"); lo demás se hace al momento en el servidor.
+ * Una página del menú «Ajustes» (lo de tabSettings del panel, cada cosa por separado): [page] es lo que va tras
+ * «ajustes/» en la ruta. [onDeleted]: tras eliminar a la persona, volver a la lista.
+ * Pantalla, conexiones y avisos van al borrador (se envían con "Guardar"); lo demás se hace al momento en el servidor.
  */
 @Composable
-fun SettingsTab(vm: SeniorViewModel, onDeleted: () -> Unit) {
+fun SettingsPage(vm: SeniorViewModel, page: String, onDeleted: () -> Unit) {
     val detail = vm.detail ?: return
     val draft = vm.draft ?: return
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
     ) {
-        PhoneSection(vm, detail, locationOn = draft.location.mode != "off")
-        SubscriptionSection(vm)
-        ScreenSection(vm, draft.ui)
-        PinSection(vm, detail.config.hasPin)
-        AlertSettingsSection(vm, draft.alerts)
-        MembersSection(vm, detail)
-        NameSection(vm, detail.name)
-        if (detail.isOwner) DangerSection(vm, detail.name, onDeleted)
+        when (page) {
+            "emparejar" -> PhoneSection(vm, detail, locationOn = draft.location.mode != "off")
+            "suscripcion" -> SubscriptionSection(vm)
+            "pantalla" -> ScreenSection(vm, draft.ui)
+            "conexiones" -> DeviceSection(vm, draft.device, detail.status)
+            "pin" -> PinSection(vm, detail.config.hasPin)
+            "avisos" -> AlertSettingsSection(vm, draft.alerts)
+            "familia" -> MembersSection(vm, detail)
+            "nombre" -> {
+                NameSection(vm, detail.name)
+                if (detail.isOwner) DangerSection(vm, detail.name, onDeleted)
+            }
+        }
     }
 }
 
@@ -176,7 +184,7 @@ private fun PhoneSection(vm: SeniorViewModel, detail: SeniorDetail, locationOn: 
         }
     }
 
-    SectionTitle("Móvil")
+    SectionTitle(pairTitle(detail.paired))
     SectionCard {
         if (detail.paired) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -340,7 +348,7 @@ private fun ScreenSection(vm: SeniorViewModel, ui: UiConfig) {
         }
         SwitchRow(
             "Botón «Contactos» en el inicio",
-            "Abre la agenda completa del móvil. Los de la pestaña Contactos salen siempre en grande en el inicio.",
+            "Abre la agenda completa del móvil. Los de «Contactos» salen siempre en grande en el inicio.",
             ui.showContacts,
         ) { v -> vm.edit { it.copy(ui = it.ui.copy(showContacts = v)) } }
         SwitchRow(
@@ -353,6 +361,70 @@ private fun ScreenSection(vm: SeniorViewModel, ui: UiConfig) {
             "Quítala cuando ya esté todo configurado. El menú se sigue abriendo manteniendo pulsada la hora 3 segundos (con el PIN, si lo hay).",
             ui.showMenuButton,
         ) { v -> vm.edit { it.copy(ui = it.ui.copy(showMenuButton = v)) } }
+    }
+}
+
+// ---------------------------------------------------------------- Su móvil
+
+/**
+ * «Su móvil», como en el panel: lo que Grandpa mantiene bien. Android no deja a ninguna app encender el Wi-Fi,
+ * los datos o el NFC: si los apaga, le sale en el inicio un aviso grande con un botón para encenderlos.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeviceSection(vm: SeniorViewModel, d: DeviceConfig, st: DeviceStatus?) {
+    fun change(update: (DeviceConfig) -> DeviceConfig) = vm.edit { it.copy(device = update(it.device)) }
+    SectionTitle(CONNECTIONS_TITLE)
+    Hint("Lo que Grandpa mantiene bien en su móvil. Android no deja que ninguna app encienda el Wi-Fi, los datos o el NFC: si los apaga, le sale en el inicio un aviso grande con un botón para volver a encenderlos.")
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        if (st?.wifiEnabled != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (st.airplaneMode == true) Pill("✈️ Modo avión", false)
+                Pill(if (st.wifiEnabled == true) "Wi-Fi ✓" else "Wi-Fi apagado", st.wifiEnabled)
+                Pill(if (st.mobileDataEnabled == true) "Datos ✓" else "Datos apagados", st.mobileDataEnabled)
+                st.nfcEnabled?.let { Pill(if (it) "NFC ✓" else "NFC apagado", it) }
+                if (st.quietActive == true) Pill("🌙 No molestar", null)
+            }
+        }
+        SwitchRow(
+            "Ubicación siempre encendida",
+            if (st?.secureSettings == true) "Si la apaga, se vuelve a encender sola." else "Si la apaga, le sale un aviso para encenderla con un toque.",
+            d.keepLocationOn,
+        ) { v -> change { it.copy(keepLocationOn = v) } }
+        SwitchRow(
+            "Avisarle si se queda sin internet",
+            "Si apaga el Wi-Fi y los datos, o pone el modo avión: así no os quedáis sin saber de su móvil.",
+            d.warnNoInternet,
+        ) { v -> change { it.copy(warnNoInternet = v) } }
+        SwitchRow(
+            "Paga con el móvil (NFC)",
+            "Aviso si apaga el NFC, que es lo que hace falta para pagar acercando el móvil.",
+            d.warnNfc,
+        ) { v -> change { it.copy(warnNfc = v) } }
+        SwitchRow(
+            "Volumen siempre al máximo",
+            "Timbre, llamadas, vídeos y alarmas, y sin modo silencio (salvo con «No molestar»).",
+            d.volumeMax,
+        ) { v -> change { it.copy(volumeMax = v) } }
+        SwitchRow(
+            "Accesos rápidos sencillos",
+            "Al deslizar desde arriba solo queda la linterna, para que no apague sin querer la ubicación ni ponga el modo avión. " +
+                "Solo en móviles preparados con el ordenador" + if (st?.secureSettings == false) " (el suyo no lo está)." else ".",
+            d.simpleQuickSettings,
+        ) { v -> change { it.copy(simpleQuickSettings = v) } }
+        HorizontalDivider()
+        Text("Brillo de la pantalla", style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (listOf(0, 40, 60, 80, 100) + listOfNotNull(d.brightness.takeIf { it > 0 })).distinct().sorted().forEach { v ->
+                FilterChip(
+                    selected = d.brightness == v,
+                    onClick = { change { it.copy(brightness = v) } },
+                    label = { Text(if (v == 0) "El suyo" else "$v %") },
+                )
+            }
+        }
+        Hint(if (d.brightness == 0) "No se toca: el que tenga puesto (o el automático)." else "Siempre al ${d.brightness} %" + if (d.brightness == 100) ": gasta más batería." else ".")
     }
 }
 
@@ -666,7 +738,7 @@ private fun DeleteDialog(vm: SeniorViewModel, name: String, onDismiss: () -> Uni
 
 /** Etiqueta redondeada: verde si va bien, roja si no, neutra con [ok] = null. */
 @Composable
-private fun Pill(text: String, ok: Boolean?) {
+internal fun Pill(text: String, ok: Boolean?) {
     val bg = when (ok) {
         true -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
         false -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)

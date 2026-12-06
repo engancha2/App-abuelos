@@ -194,6 +194,24 @@ object FamilyApi {
 
     suspend fun alerts(id: Long): List<Alert> = call("GET", "/api/seniors/$id/alerts", out = ListSerializer(Alert.serializer()))!!
 
+    /** Su registro de llamadas de los últimos [days] días, lo más reciente primero. */
+    suspend fun calls(id: Long, days: Int = 7): List<CallLogEntry> =
+        call("GET", "/api/seniors/$id/calls?days=$days", out = ListSerializer(CallLogEntry.serializer()))!!
+
+    /** Bloquear ("blocked"), permitir ("allowed") o quitar de las listas (null) un número. Va ya a su móvil. */
+    suspend fun setNumberList(id: Long, number: String, list: String?): NumbersResponse =
+        call("POST", "/api/seniors/$id/numbers", body {
+            put("number", number)
+            put("list", list)
+        }, NumbersResponse.serializer())!!
+
+    /** «No molestar» a mano: "on" / "off" durante [minutes] (null = hasta que lo quiten), o null = según el horario. */
+    suspend fun setQuiet(id: Long, manual: String?, minutes: Int?): QuietResponse =
+        call("POST", "/api/seniors/$id/quiet", body {
+            put("manual", manual)
+            minutes?.let { put("minutes", it) }
+        }, QuietResponse.serializer())!!
+
     suspend fun ackAlerts(id: Long) {
         call<Unit>("POST", "/api/seniors/$id/alerts/ack")
     }

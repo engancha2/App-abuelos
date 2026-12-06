@@ -112,6 +112,31 @@ export function openDb(dataDir) {
       updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_subs_senior ON subscriptions(senior_id, expires_at);
+
+    -- Registro de llamadas de su móvil (lo manda Grandpa al acabar cada llamada), para que la familia vea
+    -- quién le llama y pueda bloquear o permitir números
+    CREATE TABLE IF NOT EXISTS calls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      senior_id INTEGER NOT NULL REFERENCES seniors(id) ON DELETE CASCADE,
+      number TEXT NOT NULL,          -- como lo da Android ('' = número oculto)
+      number_key TEXT,               -- phoneKey (9 últimos dígitos); null = oculto
+      direction TEXT NOT NULL,       -- in | out
+      result TEXT NOT NULL,          -- answered | missed | rejected | silenced | blocked
+      reason TEXT,                   -- por qué se silenció o bloqueó: blocked_number | unknown | quiet
+      duration INTEGER,              -- segundos, si se contestó
+      ts INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_calls_senior_ts ON calls(senior_id, ts);
+    -- Su móvil reintenta los envíos: la misma llamada no se guarda dos veces
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_calls_unique ON calls(senior_id, ts, number, direction);
+
+    -- Números que ha bloqueado alguna familia: si lo han bloqueado otras, a las demás les sale como posible spam
+    CREATE TABLE IF NOT EXISTS spam_reports (
+      number_key TEXT NOT NULL,
+      senior_id INTEGER NOT NULL REFERENCES seniors(id) ON DELETE CASCADE,
+      ts INTEGER NOT NULL,
+      PRIMARY KEY (number_key, senior_id)
+    );
   `);
 
   // Migraciones de columnas en bases de datos ya creadas
@@ -145,6 +170,26 @@ export const DEFAULT_CONFIG = Object.freeze({
     autoAnswerOnCall: 0,        // si un favorito llama N veces seguidas sin respuesta, la N-ésima se contesta sola en manos libres (0 = no)
     ringtone: 'system',         // timbre (src/ringtones.js); "system" = el que ya tenga el móvil
     ringMax: false,             // timbre siempre a todo volumen
+    blockedNumbers: [],         // números que no suenan nunca: se rechazan (la familia los bloquea desde el registro)
+    allowedNumbers: [],         // números que suenan siempre, aunque no estén en Contactos (médico, farmacia…)
+  },
+  // Su móvil: lo que Grandpa mantiene encendido o avisa para encender
+  device: {
+    keepLocationOn: true,       // si apaga la ubicación: se vuelve a encender sola (móvil preparado por cable) o aviso de un toque
+    warnNoInternet: true,       // aviso en su inicio si apaga el Wi-Fi y los datos, o pone el modo avión
+    warnNfc: false,             // aviso si apaga el NFC (paga con el móvil)
+    volumeMax: false,           // timbre, llamadas, vídeos y alarmas siempre al máximo y sin modo silencio
+    brightness: 0,              // 0 = el suyo (automático); 20–100 = brillo fijo en %
+    simpleQuickSettings: true,  // accesos rápidos: solo la linterna (solo en móviles preparados por cable)
+  },
+  // No molestar: solo suena la familia (los contactos del inicio). Con horario y/o activado a mano
+  quiet: {
+    scheduled: false,           // con horario
+    from: '23:00',
+    to: '08:00',
+    days: [1, 2, 3, 4, 5, 6, 7], // 1 = lunes … 7 = domingo (el día en que empieza)
+    manual: null,               // 'on' | 'off' = activado o quitado a mano desde la familia; null = según el horario
+    manualUntil: null,          // hasta cuándo dura lo de a mano (ms); null = hasta que lo quiten
   },
   location: {
     mode: 'off',                // off | continuous | interval | zone

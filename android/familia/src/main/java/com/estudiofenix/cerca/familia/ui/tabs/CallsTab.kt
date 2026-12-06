@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -49,7 +50,7 @@ import com.estudiofenix.cerca.familia.ui.SectionTitle
 import com.estudiofenix.cerca.familia.ui.SeniorViewModel
 
 /** Las tres opciones del filtro de llamadas entrantes: valor, título y explicación (las del panel). */
-private val CALL_FILTERS = listOf(
+internal val CALL_FILTERS = listOf(
     Triple("all", "Todo el mundo", "Suenan todas las llamadas, como en un móvil normal."),
     Triple("silence_unknown", "Desconocidos en silencio",
         "Las llamadas de números que no están en Contactos entran sin sonar. Quedan en el registro."),
@@ -57,7 +58,10 @@ private val CALL_FILTERS = listOf(
         "Se rechazan las llamadas de números desconocidos. La mejor protección contra estafas telefónicas."),
 )
 
-/** Pestaña «Llamadas», como tabCalls del panel: quién puede llamarle y qué pasa si no contesta. */
+/**
+ * Ajustes → «Llamadas», como tabCalls del panel: quién puede llamarle, los números bloqueados y permitidos
+ * y qué pasa si no contesta. El registro está en «Su móvil» y «No molestar» tiene su propia página.
+ */
 @Composable
 fun CallsTab(vm: SeniorViewModel) {
     val calls = vm.draft?.calls ?: return
@@ -88,6 +92,8 @@ fun CallsTab(vm: SeniorViewModel) {
                 }
             }
         }
+
+        NumbersSection(vm) {}
 
         SectionTitle("Si no contesta")
         Text(

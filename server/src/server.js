@@ -17,7 +17,7 @@ import { RINGTONES, ringtoneWav } from './ringtones.js';
 import { createPages, pageVars, missingVars } from './pages.js';
 import {
   now, sha256, randomToken, hashPassword, verifyPassword, parseCookies, haversineMeters, sanitizeConfig, phoneKey,
-  sanitizePhoneBook, versionAtLeast,
+  sanitizePhoneBook, versionAtLeast, sanitizeNumbers,
 } from './util.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -82,6 +82,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
   };
 
   const cfgOf = (senior) => mergeConfig(DEFAULT_CONFIG, JSON.parse(senior.config_json));
+  const optBool = (v) => (typeof v === 'boolean' ? v : null);
 
   // ---------- Mes gratis y suscripción (src/billing.js) ----------
   /** La suscripción que más dura de esta persona (si hay varias, p. ej. porque han pagado dos hermanos). */
@@ -483,7 +484,118 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       return reply.code(400).send({ error: err.message });
     }
     cfg.pinHash = cfgOf(ctx.senior).pinHash; // el PIN solo cambia por su propio endpoint
+    syncSpamReports(ctx.senior.id, cfg.calls.blockedNumbers);
     return { ok: true, version: saveConfig(ctx.senior, cfg) };
+  });
+
+  /** Los números que ha bloqueado esta familia cuentan como aviso de spam para las demás. */
+  function syncSpamReports(seniorId, blockedNumbers) {
+    const keys = new Set(blockedNumbers.map(phoneKey).filter(Boolean));
+    const current = db.prepare(`SELECT number_key FROM spam_reports WHERE senior_id = ?`).all(seniorId).map((r) => r.number_key);
+    for (const k of current) if (!keys.has(k)) db.prepare(`DELETE FROM spam_reports WHERE senior_id = ? AND number_key = ?`).run(seniorId, k);
+    for (const k of keys) db.prepare(`INSERT OR IGNORE INTO spam_reports(number_key, senior_id, ts) VALUES (?,?,?)`).run(k, seniorId, now());
+  }
+
+  /**
+   * Cambios al momento desde el registro de llamadas o el botón de «No molestar»: se guardan sin pasar por el
+   * borrador del panel (que, si tiene otros cambios a medias, sigue con ellos).
+   */
+  function patchConfig(senior, fn) {
+    const cfg = sanitizeConfig(fn(cfgOf(senior)), DEFAULT_CONFIG);
+    cfg.pinHash = cfgOf(senior).pinHash;
+    syncSpamReports(senior.id, cfg.calls.blockedNumbers);
+    return { cfg, version: saveConfig(senior, cfg) };
+  }
+
+  // Bloquear, permitir o dejar como estaba un número: { number, list: 'blocked' | 'allowed' | null }
+  app.post('/api/seniors/:id/numbers', async (req, reply) => {
+    const ctx = requireSenior(req, reply);
+    if (!ctx) return;
+    const [number] = sanitizeNumbers([req.body?.number]);
+    if (!number) return reply.code(400).send({ error: 'Número no válido' });
+    const list = req.body?.list ?? null;
+    if (![null, 'blocked', 'allowed'].includes(list)) return reply.code(400).send({ error: 'Lista no válida' });
+    const key = phoneKey(number);
+    const { cfg, version } = patchConfig(ctx.senior, (c) => {
+      const without = (l) => l.filter((n) => phoneKey(n) !== key);
+      c.calls.blockedNumbers = without(c.calls.blockedNumbers);
+      c.calls.allowedNumbers = without(c.calls.allowedNumbers);
+      if (list === 'blocked') c.calls.blockedNumbers.unshift(number);
+      if (list === 'allowed') c.calls.allowedNumbers.unshift(number);
+      return c;
+    });
+    return { ok: true, version, blockedNumbers: cfg.calls.blockedNumbers, allowedNumbers: cfg.calls.allowedNumbers };
+  });
+
+  // «No molestar» a mano: { manual: 'on' | 'off' | null, minutes } (sin minutos, hasta que lo quiten)
+  app.post('/api/seniors/:id/quiet', async (req, reply) => {
+    const ctx = requireSenior(req, reply);
+    if (!ctx) return;
+    const manual = req.body?.manual ?? null;
+    if (![null, 'on', 'off'].includes(manual)) return reply.code(400).send({ error: 'Valor no válido' });
+    const minutes = Number(req.body?.minutes);
+    const until = manual && Number.isFinite(minutes) && minutes > 0 ? now() + Math.min(minutes, 7 * 24 * 60) * 60_000 : null;
+    const { cfg, version } = patchConfig(ctx.senior, (c) => ({ ...c, quiet: { ...c.quiet, manual, manualUntil: until } }));
+    return { ok: true, version, quiet: cfg.quiet };
+  });
+
+  /**
+   * Su registro de llamadas de los últimos días, con quién es (si se sabe) y pistas de spam: número oculto,
+   * extranjero, llama mucho sin que lo coja o lo han bloqueado otras familias.
+   */
+  app.get('/api/seniors/:id/calls', async (req, reply) => {
+    const ctx = requireSenior(req, reply);
+    if (!ctx) return;
+    const { senior } = ctx;
+    const days = Math.min(30, Math.max(1, Number(req.query.days) || 7));
+    const rows = db.prepare(`SELECT id, number, number_key, direction, result, reason, duration, ts FROM calls
+      WHERE senior_id = ? AND ts >= ? ORDER BY ts DESC LIMIT 500`).all(senior.id, now() - days * 86400_000);
+    const cfg = cfgOf(senior);
+    const names = new Map();
+    for (const c of senior.phonebook_json ? JSON.parse(senior.phonebook_json) : []) {
+      for (const n of c.numbers) if (phoneKey(n)) names.set(phoneKey(n), { name: c.name, known: 'phonebook' });
+    }
+    for (const c of cfg.contacts) if (phoneKey(c.phone)) names.set(phoneKey(c.phone), { name: c.name, known: 'family' });
+    const blocked = new Set(cfg.calls.blockedNumbers.map(phoneKey));
+    const allowed = new Set(cfg.calls.allowedNumbers.map(phoneKey));
+    const stats = new Map(); // por número: cuántas veces ha llamado y si alguna se ha contestado
+    for (const r of rows) {
+      if (!r.number_key || r.direction !== 'in') continue;
+      const s = stats.get(r.number_key) ?? { count: 0, answered: false };
+      s.count++;
+      if (r.result === 'answered') s.answered = true;
+      stats.set(r.number_key, s);
+    }
+    const reportsOf = db.prepare(`SELECT COUNT(*) AS n FROM spam_reports WHERE number_key = ? AND senior_id <> ?`);
+    const reports = new Map();
+    return rows.map((r) => {
+      const who = r.number_key ? names.get(r.number_key) : null;
+      const key = r.number_key;
+      if (key && !reports.has(key)) reports.set(key, reportsOf.get(key, senior.id).n);
+      const s = key ? stats.get(key) : null;
+      const hints = [];
+      if (!who) {
+        if (!key) hints.push('Número oculto');
+        // De momento las apps son para España: otro prefijo internacional es raro en quien llama a una persona mayor
+        if (/^(\+|00)/.test(r.number) && !/^(\+|00)34/.test(r.number)) hints.push('Número extranjero');
+        if (s && s.count >= 3 && !s.answered) hints.push(`Ha llamado ${s.count} veces y no lo ha cogido`);
+        if (key && reports.get(key) > 0) hints.push(`Bloqueado por ${reports.get(key)} ${reports.get(key) === 1 ? 'familia' : 'familias'} más`);
+      }
+      return {
+        id: r.id,
+        number: r.number,
+        name: who?.name ?? null,
+        known: who?.known ?? null,         // 'family' (contactos del inicio) | 'phonebook' (su agenda) | null
+        direction: r.direction,
+        result: r.result,
+        reason: r.reason,
+        duration: r.duration,
+        ts: r.ts,
+        list: key && blocked.has(key) ? 'blocked' : key && allowed.has(key) ? 'allowed' : null,
+        hints,
+        suspect: hints.length > 0,
+      };
+    });
   });
 
   app.post('/api/seniors/:id/pin', async (req, reply) => {
@@ -857,6 +969,14 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       contactsAllowed: typeof b.contactsAllowed === 'boolean' ? b.contactsAllowed : null,
       // false = no puede borrar contactos de su agenda (falta el permiso de modificar contactos)
       contactsWritable: typeof b.contactsWritable === 'boolean' ? b.contactsWritable : null,
+      // «Su móvil» (null = versión vieja de la app o el móvil no lo tiene, p. ej. sin NFC)
+      wifiEnabled: optBool(b.wifiEnabled),
+      mobileDataEnabled: optBool(b.mobileDataEnabled),
+      airplaneMode: optBool(b.airplaneMode),
+      nfcEnabled: optBool(b.nfcEnabled),
+      quietActive: optBool(b.quietActive),     // «No molestar» puesto ahora
+      dndAccess: optBool(b.dndAccess),         // tiene «Acceso a No molestar» (para silenciar también los avisos)
+      secureSettings: optBool(b.secureSettings), // preparado por cable: enciende la ubicación solo y simplifica los accesos rápidos
       ts: now(),
     };
     db.prepare(`UPDATE seniors SET status_json = ? WHERE id = ?`).run(JSON.stringify(status), senior.id);
@@ -922,6 +1042,26 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       q.insertLocation.run(senior.id, lat, lng, Number(l.accuracy) || null, Number.isFinite(l.battery) ? l.battery : null,
         String(l.source ?? 'gps').slice(0, 20), ts);
       n++;
+    }
+    return { ok: true, stored: n };
+  });
+
+  // Registro de llamadas: las manda al acabar cada una (y las que no pudo mandar, después)
+  const CALL_RESULTS = ['answered', 'missed', 'rejected', 'silenced', 'blocked'];
+  app.post('/api/device/calls', async (req, reply) => {
+    const senior = requireDevice(req, reply);
+    if (!senior) return;
+    const items = (Array.isArray(req.body) ? req.body : [req.body]).slice(0, 500);
+    const insert = db.prepare(`INSERT OR IGNORE INTO calls(senior_id, number, number_key, direction, result, reason, duration, ts)
+      VALUES (?,?,?,?,?,?,?,?)`);
+    let n = 0;
+    for (const c of items) {
+      if (!c || !CALL_RESULTS.includes(c.result)) continue;
+      const number = String(c.number ?? '').replace(/[^\d+*#]/g, '').slice(0, 30);
+      const ts = Number.isFinite(c.ts) ? Math.min(c.ts, now()) : now();
+      const reason = ['blocked_number', 'unknown', 'quiet'].includes(c.reason) ? c.reason : null;
+      const duration = Number.isFinite(c.duration) && c.duration >= 0 ? Math.round(c.duration) : null;
+      n += Number(insert.run(senior.id, number, phoneKey(number), c.direction === 'out' ? 'out' : 'in', c.result, reason, duration, ts).changes);
     }
     return { ok: true, stored: n };
   });
@@ -1007,6 +1147,7 @@ export async function buildServer({ dataDir = env.dataDir, logger = true, fcm = 
       db.prepare(`DELETE FROM locations WHERE senior_id = ? AND ts < ?`).run(s.id, now() - days * 86400_000);
     }
     db.prepare(`DELETE FROM alerts WHERE ts < ?`).run(now() - 90 * 86400_000);
+    db.prepare(`DELETE FROM calls WHERE ts < ?`).run(now() - 30 * 86400_000); // registro de llamadas: un mes
     db.prepare(`DELETE FROM sessions WHERE expires_at < ?`).run(now());
   }
 

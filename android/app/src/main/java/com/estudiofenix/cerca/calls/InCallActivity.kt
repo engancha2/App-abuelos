@@ -3,6 +3,8 @@ package com.estudiofenix.cerca.calls
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.telecom.Call
 import android.telecom.DisconnectCause
@@ -152,7 +154,19 @@ class InCallActivity : ComponentActivity() {
     override fun onStop() {
         CallManager.setCallScreenVisible(false)
         super.onStop()
+        // Sonando, nada puede taparla (el botón de inicio, recientes, otra app): vuelve delante. Con la pantalla
+        // apagada no (el botón de encendido silencia el timbre: si no, se volvería a encender sola)
+        if (!isFinishing && !isChangingConfigurations && CallManager.isRinging() && screenOn(this)) {
+            val app = applicationContext
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (CallManager.isRinging() && !CallManager.callScreenVisible.value && screenOn(app)) {
+                    runCatching { app.startActivity(intent(app)) }
+                }
+            }, 300)
+        }
     }
+
+    private fun screenOn(ctx: Context) = ctx.getSystemService(PowerManager::class.java)?.isInteractive == true
 
     override fun onDestroy() {
         updateProximity(false)

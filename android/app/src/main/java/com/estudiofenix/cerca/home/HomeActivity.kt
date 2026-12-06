@@ -7,6 +7,12 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import com.estudiofenix.cerca.device.DeviceGuard
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.Priority
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +41,7 @@ class HomeActivity : ComponentActivity() {
         private var setupAutoOpened = false
         private var lastSyncAt = 0L
         private const val ASK_WRITE_CONTACTS = 7
+        private const val ASK_LOCATION_ON = 8
 
         /** Si la pantalla de inicio está delante: solo entonces se abre la pregunta de desinstalar. */
         @Volatile var visible = false
@@ -127,6 +134,7 @@ class HomeActivity : ComponentActivity() {
                         onApps = { screen.value = Screen.Apps },
                         onSos = { Sos.trigger(this) },
                         onAdmin = { screen.value = Screen.Admin },
+                        onFixProblem = ::fixProblem,
                     )
                 }
             }
@@ -150,6 +158,12 @@ class HomeActivity : ComponentActivity() {
         visible = true
         Store.bump()
         CercaService.ensure(applicationContext)
+        // Con una llamada sonando, el inicio nunca: p. ej. alguien pulsa el botón de inicio (o el sistema lo hace)
+        // y, como Grandpa es la pantalla de inicio, taparía la llamada. Se vuelve a ella al momento.
+        if (CallManager.isRinging()) {
+            startActivity(InCallActivity.intent(this))
+            return
+        }
         if (!Store.isPaired && !setupAutoOpened) {
             setupAutoOpened = true
             startActivity(Intent(this, SetupActivity::class.java))
@@ -165,6 +179,32 @@ class HomeActivity : ComponentActivity() {
         askWriteContactsOnce()
         // La familia ha pedido desinstalar alguna app mientras no estaba el inicio delante
         if (Store.isPaired) Uninstaller.showNext(this)
+        // Volumen, brillo, «No molestar»… por si lo han cambiado mientras estaba en otra app
+        if (Store.isPaired) lifecycleScope.launch { DeviceGuard.apply(applicationContext) }
+    }
+
+    /**
+     * El botón del aviso de «Su móvil»: la ubicación con la ventanita de Google «¿Activar la ubicación?» (un solo
+     * toque en «Aceptar»); lo demás, el interruptor de Android.
+     */
+    private fun fixProblem(problem: DeviceGuard.Problem) {
+        val fallback = when (problem) {
+            DeviceGuard.Problem.NFC -> Intent(Settings.ACTION_NFC_SETTINGS)
+            DeviceGuard.Problem.LOCATION -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            else -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
+        }
+        val openSettings = { DeviceChecks.startFirst(this, listOf(DeviceGuard.fixIntent(problem), fallback)) }
+        if (problem != DeviceGuard.Problem.LOCATION) { openSettings(); return }
+        val request = LocationSettingsRequest.Builder()
+            .addLocationRequest(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 60_000).build())
+            .setAlwaysShow(true)
+            .build()
+        LocationServices.getSettingsClient(this).checkLocationSettings(request)
+            .addOnFailureListener { e ->
+                val shown = e is ResolvableApiException &&
+                    runCatching { e.startResolutionForResult(this, ASK_LOCATION_ON) }.isSuccess
+                if (!shown) openSettings()
+            }
     }
 
     override fun onPause() {

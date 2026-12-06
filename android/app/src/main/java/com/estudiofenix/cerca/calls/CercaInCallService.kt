@@ -92,6 +92,7 @@ class CercaInCallService : InCallService() {
         if (fromOtherApp(call)) return
         AutoAnswer.onCallRemoved(call)
         CallManager.remove(call)
+        CallHistory.onCallRemoved(call) // al registro para la familia
     }
 
     @Deprecated("Deprecated in Java")

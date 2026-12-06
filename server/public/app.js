@@ -682,12 +682,137 @@ function resizeImage(file, size) {
 }
 
 // ---- Llamadas
+// ---- «No molestar»: igual que quietActive() en el servidor y QuietConfig.activeAt() en su móvil
+const isoDay = (d) => ((d.getDay() + 6) % 7) + 1; // 1 = lunes
+const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+function quietActive(q, date = new Date()) {
+  if (!q) return false;
+  if (q.manual && (q.manualUntil == null || q.manualUntil > date.getTime())) return q.manual === 'on';
+  if (!q.scheduled || q.from === q.to) return false;
+  const from = mins(q.from), to = mins(q.to), cur = date.getHours() * 60 + date.getMinutes();
+  if (from < to) return cur >= from && cur < to && q.days.includes(isoDay(date));
+  if (cur >= from) return q.days.includes(isoDay(date));
+  if (cur < to) return q.days.includes(isoDay(new Date(date.getTime() - 86400_000)));
+  return false;
+}
+/** Minutos que faltan para la próxima vez que el reloj marque [t] ("08:00"). */
+function minutesUntil(t, date = new Date()) {
+  const diff = mins(t) - (date.getHours() * 60 + date.getMinutes());
+  return diff > 0 ? diff : diff + 24 * 60;
+}
+const clock = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+function quietLine(q) {
+  const manualAlive = q.manual && (q.manualUntil == null || q.manualUntil > Date.now());
+  if (quietActive(q)) {
+    if (manualAlive) return `🌙 Puesto ahora ${q.manualUntil ? `hasta las ${clock(q.manualUntil)}` : 'hasta que lo quites'}`;
+    return `🌙 Puesto ahora, hasta las ${q.to} (horario)`;
+  }
+  if (manualAlive && q.manual === 'off') return `Quitado esta vez${q.manualUntil ? ` hasta las ${clock(q.manualUntil)}` : ''}: vuelve con el horario`;
+  return q.scheduled ? `Ahora no. Con horario: de ${q.from} a ${q.to}` : 'Ahora no está puesto';
+}
+
+// ---- Registro de llamadas (lo manda su móvil al acabar cada una)
+const CALL_RESULTS = {
+  answered: ['📞', 'Contestada'], missed: ['❗', 'Perdida'], rejected: ['↩️', 'Rechazada'],
+  silenced: ['🔕', 'Silenciada'], blocked: ['🚫', 'Bloqueada'],
+};
+const CALL_REASONS = { blocked_number: 'número bloqueado', unknown: 'desconocido', quiet: 'No molestar' };
+const durFmt = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`);
+
+function callRow(r) {
+  const [icon, label] = r.direction === 'out' ? ['↗️', r.result === 'answered' ? 'Llamada suya' : 'Llamada suya sin respuesta'] : (CALL_RESULTS[r.result] ?? ['📞', r.result]);
+  const who = r.name ? `<b>${esc(r.name)}</b> <span class="muted">${esc(r.number)}</span>` : `<b>${r.number ? esc(r.number) : 'Número oculto'}</b>`;
+  const detail = [label + (r.reason ? ` (${CALL_REASONS[r.reason] ?? r.reason})` : ''), r.duration ? durFmt(r.duration) : null, timeFmt(r.ts)].filter(Boolean).join(' · ');
+  const btn = (list, text) => `<button class="btn small" data-num="${esc(r.number)}" data-list="${list}">${text}</button>`;
+  const actions = !r.number || r.known === 'family' ? '' : [
+    r.list === 'blocked' ? btn('', 'Desbloquear') : btn('blocked', '🚫 Bloquear'),
+    r.list === 'allowed' ? btn('', 'Quitar de permitidos') : r.list !== 'blocked' && !r.known ? btn('allowed', '✅ Permitir siempre') : '',
+    !r.known ? `<a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(r.number)}" target="_blank" rel="noopener noreferrer">¿Quién es?</a>` : '',
+  ].join('');
+  return `<div class="stack" style="gap:4px;padding:8px 0;border-bottom:1px solid var(--line, #e5e5e5)">
+    <div class="row"><span>${icon}</span><span class="grow">${who}</span>${r.list === 'blocked' ? '<span class="pill bad">Bloqueado</span>' : r.list === 'allowed' ? '<span class="pill good">Permitido</span>' : ''}</div>
+    <div class="muted">${esc(detail)}</div>
+    ${r.hints.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${r.hints.map((h) => `<span class="pill bad">⚠️ ${esc(h)}</span>`).join('')}</div>` : ''}
+    ${actions ? `<div class="row" style="gap:6px;flex-wrap:wrap">${actions}</div>` : ''}
+  </div>`;
+}
+
+async function renderCallLog(el) {
+  const box = $('#calllog', el);
+  if (!box) return;
+  const old = outdatedPhone('1.0.5');
+  if (old) { box.innerHTML = `<p class="hint">El registro llega desde la versión 1.0.5. ${updatePhoneHint(old)}</p>`; return; }
+  let rows;
+  try { rows = await api('GET', `/api/seniors/${state.senior.id}/calls?days=7`); }
+  catch (err) { box.innerHTML = `<p class="hint">${esc(err.message)}</p>`; return; }
+  if (!box.isConnected) return;
+  // Por número: el mismo pesado llamando tres veces es uno
+  const suspects = new Set(rows.filter((r) => r.suspect && r.list !== 'blocked').map((r) => r.number || 'oculto')).size;
+  box.innerHTML = !rows.length
+    ? '<p class="hint">Aún no hay llamadas. Salen aquí al acabar cada una, también las que su móvil silencia o bloquea.</p>'
+    : `${suspects ? `<p class="hint">⚠️ ${suspects === 1 ? 'Un número parece' : `${suspects} números parecen`} spam o sospechoso${suspects === 1 ? '' : 's'}: míralos y bloquéalos si no los conoces.</p>` : ''}
+      <div class="card">${rows.slice(0, 100).map(callRow).join('')}</div>`;
+  wireNumberButtons(box, el);
+}
+
+function wireNumberButtons(scope, el) {
+  scope.querySelectorAll('[data-num]').forEach((b) => (b.onclick = () => setNumberList(b.dataset.num, b.dataset.list || null, el)));
+}
+
+/** Bloquear / permitir / quitar: se aplica al momento (sin pasar por «Guardar») y llega ya a su móvil. */
+async function setNumberList(number, list, el) {
+  try {
+    const r = await api('POST', `/api/seniors/${state.senior.id}/numbers`, { number, list });
+    for (const cfg of [state.senior.config, state.draft]) Object.assign(cfg.calls, { blockedNumbers: r.blockedNumbers, allowedNumbers: r.allowedNumbers });
+    toast(list === 'blocked' ? 'Bloqueado: ya no le sonará' : list === 'allowed' ? 'Permitido: le sonará siempre' : 'Quitado de la lista');
+    tabCalls(el);
+  } catch (err) { toast(err.message, true); }
+}
+
+/** «No molestar» a mano: también al momento. */
+async function setQuiet(manual, minutes, el) {
+  try {
+    const r = await api('POST', `/api/seniors/${state.senior.id}/quiet`, { manual, minutes });
+    for (const cfg of [state.senior.config, state.draft]) Object.assign(cfg.quiet, { manual: r.quiet.manual, manualUntil: r.quiet.manualUntil });
+    toast(state.senior.online ? 'Hecho: ya está en su móvil' : 'Hecho. Le llegará al móvil cuando se conecte');
+    tabCalls(el);
+  } catch (err) { toast(err.message, true); }
+}
+
 function tabCalls(el) {
   const c = state.draft.calls;
+  const q = state.draft.quiet;
+  const st = state.senior.status;
   const opt = (v, title, desc) => `
     <label class="option"><input type="radio" name="filter" value="${v}" ${c.filter === v ? 'checked' : ''}>
       <span><b>${title}</b><small>${desc}</small></span></label>`;
+  const numList = (title, list) => `<div class="row" style="gap:6px;flex-wrap:wrap"><b>${title}</b>
+    ${list.length ? list.map((n) => `<span class="pill">${esc(n)} <button class="btn small" data-num="${esc(n)}" data-list="" title="Quitar">✕</button></span>`).join('') : '<span class="muted">Ninguno</span>'}</div>`;
+  const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   el.innerHTML = `
+    <h2>Registro de llamadas</h2>
+    <p class="hint">Las de los últimos 7 días. Las que parecen spam salen marcadas: bloquéalas y no le volverán a sonar.</p>
+    <div id="calllog"><p class="hint">Cargando…</p></div>
+
+    <h2>No molestar</h2>
+    <p class="hint">Solo suenan los contactos del inicio y los números permitidos (y quien insiste, si está activado más abajo). Las demás llamadas entran en silencio y salen en el registro.</p>
+    <div class="card stack">
+      <b>${quietLine(q)}</b>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <select id="quietfor"><option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option><option value="0">Hasta que lo quite</option></select>
+        <button class="btn primary small" id="quieton">Activar ahora</button>
+        ${quietActive(q) ? '<button class="btn small" id="quietoff">Quitar ahora</button>' : ''}
+      </div>
+      <label class="check"><input type="checkbox" id="qsch" ${q.scheduled ? 'checked' : ''}><span>Con horario<small>Los días marcados, a la misma hora. Si pasa de medianoche, cuenta el día en que empieza.</small></span></label>
+      <div class="row" style="gap:12px;flex-wrap:wrap">
+        <label class="field"><span>Desde</span><input type="time" id="qfrom" value="${esc(q.from)}"></label>
+        <label class="field"><span>Hasta</span><input type="time" id="qto" value="${esc(q.to)}"></label>
+      </div>
+      <div class="row" style="gap:10px;flex-wrap:wrap">${DAYS.map((d, i) => `<label class="row" style="gap:4px"><input type="checkbox" data-day="${i + 1}" ${q.days.includes(i + 1) ? 'checked' : ''}>${d}</label>`).join('')}</div>
+      ${st?.dndAccess === false ? '<p class="hint" style="margin:0">Las llamadas se silencian, pero los avisos (WhatsApp…) seguirán sonando: en su móvil falta el «Acceso a No molestar» de Grandpa.</p>' : ''}
+      ${outdatedPhone('1.0.5') ? `<p class="hint" style="margin:0">${updatePhoneHint(outdatedPhone('1.0.5'))}</p>` : ''}
+    </div>
+
     <h2>¿Quién puede llamar?</h2>
     <p class="hint">Se aplica a las llamadas entrantes. Los contactos del inicio siempre suenan.</p>
     ${opt('all', 'Todo el mundo', 'Suenan todas las llamadas, como en un móvil normal.')}
@@ -696,6 +821,17 @@ function tabCalls(el) {
     <div class="card">
       <label class="check"><input type="checkbox" id="rep" ${c.allowRepeated ? 'checked' : ''}>
         <span>Dejar pasar si insiste<small>Si un número desconocido llama 2 veces en 5 minutos, la segunda suena (por si es una urgencia: médico, hospital, vecino…).</small></span></label>
+    </div>
+
+    <h2>Números bloqueados y permitidos</h2>
+    <p class="hint">Los bloqueados no suenan nunca: se rechazan. Los permitidos suenan siempre, también con «No molestar» y aunque no estén en Contactos (el médico, la farmacia…). Se aplican al momento.</p>
+    <div class="card stack" id="numbers">
+      ${numList('🚫 Bloqueados:', c.blockedNumbers)}
+      ${numList('✅ Permitidos:', c.allowedNumbers)}
+      <form id="numform" class="row" style="gap:6px;flex-wrap:wrap">
+        <input name="num" type="tel" placeholder="Número de teléfono" class="grow" required maxlength="30">
+        <button class="btn" value="blocked">Bloquear</button><button class="btn" value="allowed">Permitir</button>
+      </form>
     </div>
 
     <h2>Si no contesta</h2>
@@ -712,6 +848,28 @@ function tabCalls(el) {
     ${lockCard('Timbres fuertes', 'Timbres que se oyen bien y siempre a todo volumen. Ahora suena el timbre normal de su móvil.')}`}`;
   el.querySelectorAll('[name=filter]').forEach((r) => (r.onchange = () => change((d) => (d.calls.filter = r.value))));
   $('#rep').onchange = (e) => change((d) => (d.calls.allowRepeated = e.target.checked));
+  // No molestar: lo de ahora va al momento; el horario, con «Guardar»
+  $('#quieton').onclick = () => { const m = Number($('#quietfor').value); setQuiet('on', m || undefined, el); };
+  const qoff = $('#quietoff');
+  if (qoff) qoff.onclick = () => {
+    const saved = state.senior.config.quiet;
+    // Si es por el horario, se salta solo esta vez (hasta la hora de fin); si era a mano, se quita
+    const bySchedule = quietActive({ ...saved, manual: null });
+    setQuiet(bySchedule ? 'off' : null, bySchedule ? minutesUntil(saved.to) : undefined, el);
+  };
+  $('#qsch').onchange = (e) => change((d) => (d.quiet.scheduled = e.target.checked));
+  $('#qfrom').onchange = (e) => e.target.value && change((d) => (d.quiet.from = e.target.value));
+  $('#qto').onchange = (e) => e.target.value && change((d) => (d.quiet.to = e.target.value));
+  el.querySelectorAll('[data-day]').forEach((b) => (b.onchange = () => change((d) => {
+    const day = Number(b.dataset.day);
+    d.quiet.days = b.checked ? [...new Set([...d.quiet.days, day])].sort() : d.quiet.days.filter((x) => x !== day);
+  })));
+  wireNumberButtons($('#numbers', el), el);
+  $('#numform').onsubmit = (e) => {
+    e.preventDefault();
+    setNumberList(e.target.num.value, e.submitter?.value === 'allowed' ? 'allowed' : 'blocked', el);
+  };
+  renderCallLog(el);
   if (!premium()) return;
   $('#autoans').onchange = (e) => change((d) => (d.calls.autoAnswerOnCall = Number(e.target.value)));
   renderRingtones(el);
@@ -1035,6 +1193,29 @@ function tabSettings(el) {
       <label class="check"><input type="checkbox" id="ss" ${d.ui.showSms ? 'checked' : ''}><span>Botón «Mensajes» (SMS)<small>Añade «Mensajes» en el inicio y «Mensaje» en cada contacto. Usa la app de SMS de su móvil.</small></span></label>
     </div>
 
+    <h2>Su móvil</h2>
+    <p class="hint">Lo que Grandpa mantiene bien en su móvil. Android no deja que ninguna app encienda el Wi-Fi, los datos o el NFC: si los apaga, le sale en el inicio un aviso grande con un botón para volver a encenderlos.</p>
+    <div class="card">
+      ${st && st.wifiEnabled != null ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        ${st.airplaneMode ? '<span class="pill bad">✈️ Modo avión</span>' : ''}
+        ${pill(st.wifiEnabled, 'Wi-Fi ✓', 'Wi-Fi apagado')}
+        ${pill(st.mobileDataEnabled, 'Datos ✓', 'Datos apagados')}
+        ${st.nfcEnabled == null ? '' : pill(st.nfcEnabled, 'NFC ✓', 'NFC apagado')}
+        ${st.quietActive ? '<span class="pill">🌙 No molestar</span>' : ''}
+      </div>` : ''}
+      ${outdatedPhone('1.0.5') ? `<p class="hint">${updatePhoneHint(outdatedPhone('1.0.5'))}</p>` : ''}
+      <label class="check"><input type="checkbox" id="dloc" ${d.device.keepLocationOn ? 'checked' : ''}><span>Ubicación siempre encendida<small>${st?.secureSettings ? 'Si la apaga, se vuelve a encender sola.' : 'Si la apaga, le sale un aviso para encenderla con un toque.'}</small></span></label>
+      <label class="check"><input type="checkbox" id="dnet" ${d.device.warnNoInternet ? 'checked' : ''}><span>Avisarle si se queda sin internet<small>Si apaga el Wi-Fi y los datos, o pone el modo avión: así no os quedáis sin saber de su móvil.</small></span></label>
+      <label class="check"><input type="checkbox" id="dnfc" ${d.device.warnNfc ? 'checked' : ''}><span>Paga con el móvil (NFC)<small>Aviso si apaga el NFC, que es lo que hace falta para pagar acercando el móvil.</small></span></label>
+      <label class="check"><input type="checkbox" id="dvol" ${d.device.volumeMax ? 'checked' : ''}><span>Volumen siempre al máximo<small>Timbre, llamadas, vídeos y alarmas, y sin modo silencio (salvo con «No molestar»).</small></span></label>
+      <label class="field"><span>Brillo de la pantalla</span>
+        <select id="dbri">
+          <option value="0" ${!d.device.brightness ? 'selected' : ''}>El suyo (no se toca)</option>
+          ${[...new Set([40, 60, 80, 100, d.device.brightness].filter(Boolean))].sort((a, b) => a - b).map((v) => `<option value="${v}" ${d.device.brightness === v ? 'selected' : ''}>Siempre al ${v}%${v === 100 ? ' (gasta más batería)' : ''}</option>`).join('')}
+        </select></label>
+      <label class="check"><input type="checkbox" id="dqs" ${d.device.simpleQuickSettings ? 'checked' : ''}><span>Accesos rápidos sencillos<small>Al deslizar desde arriba solo queda la linterna, para que no apague sin querer la ubicación ni ponga el modo avión. Solo en móviles preparados con el ordenador${st?.secureSettings === false ? ' (el suyo no lo está)' : ''}.</small></span></label>
+    </div>
+
     <h2>PIN de ajustes</h2>
     <p class="hint">Protege la salida del launcher y los ajustes del móvil. ${s.config.hasPin ? 'Ya hay un PIN puesto.' : '<b>Aún no hay PIN: cualquiera puede salir del launcher.</b>'}</p>
     <form id="pinform" class="card row">
@@ -1083,6 +1264,12 @@ function tabSettings(el) {
   $('#sc').onchange = (e) => change((x) => (x.ui.showContacts = e.target.checked));
   $('#sm').onchange = (e) => change((x) => (x.ui.showMenuButton = e.target.checked));
   $('#ss').onchange = (e) => change((x) => (x.ui.showSms = e.target.checked));
+  $('#dloc').onchange = (e) => change((x) => (x.device.keepLocationOn = e.target.checked));
+  $('#dnet').onchange = (e) => change((x) => (x.device.warnNoInternet = e.target.checked));
+  $('#dnfc').onchange = (e) => change((x) => (x.device.warnNfc = e.target.checked));
+  $('#dvol').onchange = (e) => change((x) => (x.device.volumeMax = e.target.checked));
+  $('#dbri').onchange = (e) => change((x) => (x.device.brightness = Number(e.target.value)));
+  $('#dqs').onchange = (e) => change((x) => (x.device.simpleQuickSettings = e.target.checked));
   $('#lb').onchange = (e) => change((x) => (x.alerts.lowBatteryPercent = Number(e.target.value)));
   $('#oh').onchange = (e) => change((x) => (x.alerts.offlineHours = Number(e.target.value)));
 

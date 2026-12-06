@@ -20,8 +20,8 @@ android {
         applicationId = "com.estudiofenix.cerca.familia"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.5"
         // El mismo servidor que la app del mayor (android/gradle.properties o -Pcerca.serverUrl=...)
         val serverUrl = (project.findProperty("cerca.serverUrl") as String?) ?: "https://cerca.tudominio.com"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
@@ -73,6 +73,7 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.extended) // iconos del menú de abajo y de los menús (R8 deja solo los usados)
     implementation(libs.compose.tooling.preview)
     debugImplementation(libs.compose.tooling)
     implementation(libs.okhttp)
