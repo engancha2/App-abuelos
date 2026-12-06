@@ -79,6 +79,9 @@ class SeniorKeyboard : InputMethodService(), LifecycleOwner, SavedStateRegistryO
         }
         state.action = actionLabel(info)
         state.accent = false
+        // Lo que ha elegido la familia y el país: se mira en cada campo, por si lo han cambiado
+        state.order = KeyboardSetup.order(this)
+        state.spanish = KeyboardSetup.spanish(this)
         if (!restarting) state.shift = Shift.OFF
         updateShift()
     }

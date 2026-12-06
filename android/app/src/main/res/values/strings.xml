@@ -120,6 +120,16 @@
     <string name="keyboard_action_next">Next</string>
     <string name="keyboard_action_done">OK</string>
     <string name="keyboard_action_previous">Back</string>
+    <string name="setup_step_keyboard">Big keyboard (optional)</string>
+    <string name="setup_keyboard_body">A keyboard with big keys all over the phone (WhatsApp, messages…), with no autocorrect: what you tap is what you get. Choose the order of the letters and tap “Use the big keyboard”.</string>
+    <string name="setup_keyboard_on">On. You can turn it off or change the order in the family menu.</string>
+    <string name="setup_keyboard_declined">The usual keyboard stays.</string>
+    <string name="setup_keyboard_no">No, keep the usual one</string>
+    <string name="keyboard_order_title">Order of the letters</string>
+    <string name="keyboard_order_qwerty">The usual one</string>
+    <string name="keyboard_order_qwerty_hint">Like on any phone or computer.</string>
+    <string name="keyboard_order_abc">Alphabetical order</string>
+    <string name="keyboard_order_abc_hint">Easier for someone who has never used a computer: letters are quicker to find and the keys are wider.</string>
     <string name="admin_keyboard_title">Big keyboard</string>
     <string name="admin_keyboard_hint">Big keys all over the phone (WhatsApp, messages…) and no autocorrect: what you tap is what you get. Nothing typed is stored or sent anywhere.</string>
     <string name="admin_keyboard_state_on">On</string>

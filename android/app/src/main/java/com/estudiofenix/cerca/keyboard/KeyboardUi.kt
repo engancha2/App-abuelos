@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +70,10 @@ internal class KeyboardState {
     var extra by mutableStateOf(",")
     /** Lo que pone la tecla verde («Enviar», «Buscar»…); null: salto de línea. */
     var action by mutableStateOf<String?>(null)
+    /** El orden de las letras (lo elige la familia: asistente o menú de la familia). */
+    var order by mutableStateOf(KeyOrder.QWERTY)
+    /** Donde se habla español: con Ñ y la tecla «´»; si no, sin Ñ y con «'». */
+    var spanish by mutableStateOf(true)
 }
 
 /** Lo que hacen las teclas (en [SeniorKeyboard]). */
@@ -88,9 +93,15 @@ private val KEY_HEIGHT = 60.dp
 private val GAP = 5.dp
 private val SHAPE = RoundedCornerShape(10.dp)
 
-private val ROW1 = "QWERTYUIOP".map { it.toString() }
-private val ROW2 = "ASDFGHJKLÑ".map { it.toString() }
-private val ROW3 = "ZXCVBNM".map { it.toString() }
+/**
+ * Las filas de letras. La última lleva además «⇧» y borrar. En orden alfabético son más filas pero de 7 letras: las
+ * teclas salen más anchas.
+ */
+internal fun letterRows(order: KeyOrder, spanish: Boolean): List<List<String>> = when (order) {
+    KeyOrder.QWERTY -> listOf("QWERTYUIOP", if (spanish) "ASDFGHJKLÑ" else "ASDFGHJKL", "ZXCVBNM")
+    KeyOrder.ABC -> if (spanish) listOf("ABCDEFG", "HIJKLMN", "ÑOPQRST", "UVWXYZ") else listOf("ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ")
+}.map { row -> row.map { it.toString() } }
+
 private val SYM1 = "1234567890".map { it.toString() }
 private val SYM2 = listOf("@", "#", "€", "%", "&", "-", "+", "(", ")", "/")
 private val SYM3 = listOf("¿", "?", "¡", "!", "\"", ":", ";", "ü")
@@ -145,21 +156,35 @@ private fun Letters(state: KeyboardState, input: KeyboardInput, c: KeyColors) {
     @Composable
     fun RowScope.letter(k: String) = TextKey(if (state.accent) ACCENTED[k] ?: k else k, c, onTap = { input.type(k) })
 
-    KeyRow { ROW1.forEach { letter(it) } }
-    KeyRow { ROW2.forEach { letter(it) } }
+    val rows = letterRows(state.order, state.spanish)
+    val widest = rows.maxOf { it.size }
+    rows.dropLast(1).forEach { row ->
+        // Una fila más corta (la de «ASDF…» sin Ñ), centrada como en un teclado de verdad
+        val pad = (widest - row.size) / 2f
+        KeyRow {
+            if (pad > 0) Spacer(Modifier.weight(pad))
+            row.forEach { letter(it) }
+            if (pad > 0) Spacer(Modifier.weight(pad))
+        }
+    }
+    val last = rows.last()
+    // «⇧» y borrar llenan lo que falta hasta la fila más ancha (como mínimo, una tecla cada una)
+    val side = maxOf(1f, (widest - last.size) / 2f)
     KeyRow {
         Key(
-            1.5f, if (state.shift == Shift.OFF) Kind.SPECIAL else Kind.ACTIVE, c,
+            side, if (state.shift == Shift.OFF) Kind.SPECIAL else Kind.ACTIVE, c,
             description = stringResource(R.string.keyboard_shift), onTap = input::toggleShift,
         ) { fg -> Text(if (state.shift == Shift.LOCKED) "⇪" else "⇧", color = fg, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
-        ROW3.forEach { letter(it) }
-        DeleteKey(1.5f, input, c)
+        last.forEach { letter(it) }
+        DeleteKey(side, input, c)
     }
     KeyRow {
         WordKey("123", 1.5f, Kind.SPECIAL, c) { input.showPage(Page.SYMBOLS) }
-        Key(1f, if (state.accent) Kind.ACTIVE else Kind.SPECIAL, c, description = stringResource(R.string.keyboard_accent), onTap = input::toggleAccent) { fg ->
-            Text("´", color = fg, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        }
+        if (state.spanish) {
+            Key(1f, if (state.accent) Kind.ACTIVE else Kind.SPECIAL, c, description = stringResource(R.string.keyboard_accent), onTap = input::toggleAccent) { fg ->
+                Text("´", color = fg, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            }
+        } else TextKey("'", c, onTap = { input.type("'") })
         TextKey(state.extra, c, onTap = { input.type(state.extra) })
         SpaceKey(3.5f, input, c)
         TextKey(".", c, onTap = { input.type(".") })

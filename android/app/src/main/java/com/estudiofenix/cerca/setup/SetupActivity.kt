@@ -56,6 +56,7 @@ import com.estudiofenix.cerca.calls.Ringer
 import com.estudiofenix.cerca.data.Api
 import com.estudiofenix.cerca.data.Store
 import com.estudiofenix.cerca.data.Sync
+import com.estudiofenix.cerca.keyboard.KeyboardStep
 import com.estudiofenix.cerca.location.CercaService
 import com.estudiofenix.cerca.R
 import com.estudiofenix.cerca.ui.cercaSystemBars
@@ -121,7 +122,7 @@ private fun SetupScreen(onDone: () -> Unit) {
     val order = buildList {
         add("permissions"); if (showRestricted) add("restricted"); add("dialer"); add("location"); add("battery")
         if (Build.VERSION.SDK_INT >= 34) add("fullscreen")
-        add("ringtone"); add("home")
+        add("ringtone"); add("keyboard"); add("home")
     }
     val numbered = @Composable { key: String, title: Int -> "${order.indexOf(key) + 3}. ${stringResource(title)}" }
     // Lo que se hará (pedir el permiso de ubicación) si aceptan el aviso
@@ -270,6 +271,9 @@ private fun SetupScreen(onDone: () -> Unit) {
                 )
             }
         }
+
+        // Teclado grande para todo el móvil, opcional (keyboard/KeyboardSetup.kt)
+        item { KeyboardStep(numbered("keyboard", R.string.setup_step_keyboard), revision) }
 
         // La pantalla de inicio, la última: al activarla Android abre Grandpa y se sale del asistente
         item {

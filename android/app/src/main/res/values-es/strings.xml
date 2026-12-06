@@ -119,6 +119,16 @@
     <string name="keyboard_action_next">Siguiente</string>
     <string name="keyboard_action_done">OK</string>
     <string name="keyboard_action_previous">Anterior</string>
+    <string name="setup_step_keyboard">Teclado grande (opcional)</string>
+    <string name="setup_keyboard_body">Un teclado con teclas grandes para todo el móvil (WhatsApp, mensajes…), sin autocorrector: lo que se pulsa es lo que sale. Elige el orden de las letras y pulsa «Usar el teclado grande».</string>
+    <string name="setup_keyboard_on">Puesto. Se puede quitar o cambiar el orden en el menú de la familia.</string>
+    <string name="setup_keyboard_declined">Se queda el teclado de siempre.</string>
+    <string name="setup_keyboard_no">No, dejar el de siempre</string>
+    <string name="keyboard_order_title">Orden de las letras</string>
+    <string name="keyboard_order_qwerty">Como el de siempre</string>
+    <string name="keyboard_order_qwerty_hint">El de cualquier móvil u ordenador.</string>
+    <string name="keyboard_order_abc">En orden alfabético</string>
+    <string name="keyboard_order_abc_hint">Más fácil para quien nunca ha usado un ordenador: las letras se encuentran antes y las teclas son más anchas.</string>
     <string name="admin_keyboard_title">Teclado grande</string>
     <string name="admin_keyboard_hint">Teclas grandes en todo el móvil (WhatsApp, mensajes…) y sin autocorrector: lo que se pulsa es lo que sale. No guarda ni envía nada de lo que se escribe.</string>
     <string name="admin_keyboard_state_on">Puesto</string>
